@@ -278,7 +278,7 @@ func (a *App) RequireServiceRole(minPermission organizations.MemberPermission) e
 				return utils.Error(c, 404, "service not found")
 			}
 
-			if userClaims.Role == "api" {
+			if userClaims.Role == "token" || userClaims.Role == "api" {
 				if c.Get("project_id") != svc.ProjectID {
 					return utils.Error(c, 403, "api token not authorized for this project")
 				}

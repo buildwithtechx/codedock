@@ -1,8 +1,13 @@
 package deployments
 
 import (
+	"codedock/backend/internal/utils"
 	"github.com/labstack/echo/v4"
 )
+
+func extractRole(c echo.Context) (string, string, bool) {
+	return utils.ExtractUser(c)
+}
 
 type RouteMiddleware struct {
 	Admin              echo.MiddlewareFunc
@@ -59,9 +64,37 @@ func RegisterRoutes(
 
 	// Lifecycle operations
 	if authGroup != nil && lifecycleHandler != nil {
+		serviceDeployAuth := mw.ServiceAdmin
+		if mw.ServiceAuth != nil {
+			serviceDeployAuth = func(next echo.HandlerFunc) echo.HandlerFunc {
+				return func(c echo.Context) error {
+					if _, role, ok := extractRole(c); ok && (role == "token" || role == "api") {
+						return mw.ServiceAuth(next)(c)
+					}
+					if mw.ServiceAdmin != nil {
+						return mw.ServiceAdmin(next)(c)
+					}
+					return next(c)
+				}
+			}
+		}
+		projectDeployAuth := mw.ProjectAdmin
+		if mw.ProjectAuth != nil {
+			projectDeployAuth = func(next echo.HandlerFunc) echo.HandlerFunc {
+				return func(c echo.Context) error {
+					if _, role, ok := extractRole(c); ok && (role == "token" || role == "api") {
+						return mw.ProjectAuth(next)(c)
+					}
+					if mw.ProjectAdmin != nil {
+						return mw.ProjectAdmin(next)(c)
+					}
+					return next(c)
+				}
+			}
+		}
 		authGroup.GET("/projects/:id/deployments/admission", lifecycleHandler.GetAdmission, readMw...)
-		authGroup.POST("/services/:serviceId/deploy", lifecycleHandler.Trigger, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), mw.ServiceAdmin)...)...)
-		authGroup.POST("/projects/:id/deploy", lifecycleHandler.TriggerProject, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), mw.ProjectAdmin)...)...)
+		authGroup.POST("/services/:serviceId/deploy", lifecycleHandler.Trigger, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), serviceDeployAuth)...)...)
+		authGroup.POST("/projects/:id/deploy", lifecycleHandler.TriggerProject, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), projectDeployAuth)...)...)
 		authGroup.POST("/deployments/:id/rollback", lifecycleHandler.Rollback, triggerMw...)
 		authGroup.POST("/deployments/:id/retry", lifecycleHandler.Retry, triggerMw...)
 		authGroup.POST("/deployments/:id/pin", lifecycleHandler.TogglePin, triggerMw...)

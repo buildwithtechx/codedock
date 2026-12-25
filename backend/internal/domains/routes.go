@@ -34,12 +34,12 @@ func combineMw(mws ...[]echo.MiddlewareFunc) []echo.MiddlewareFunc {
 }
 
 func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
-	if cfg.Handler != nil {
-		readScope := withRoleMw(cfg.Middleware.RequireScope, "domains:read")
-		writeScope := withRoleMw(cfg.Middleware.RequireScope, "domains:write")
-		deleteScope := withRoleMw(cfg.Middleware.RequireScope, "domains:delete")
-		projectMember := withRoleMw(cfg.Middleware.RequireProjectRole, "member")
+	readScope := withRoleMw(cfg.Middleware.RequireScope, "domains:read")
+	writeScope := withRoleMw(cfg.Middleware.RequireScope, "domains:write")
+	deleteScope := withRoleMw(cfg.Middleware.RequireScope, "domains:delete")
+	projectMember := withRoleMw(cfg.Middleware.RequireProjectRole, "member")
 
+	if cfg.Handler != nil {
 		g.GET("/domains", cfg.Handler.ListAll, readScope...)
 		g.GET("/projects/:id/domains", cfg.Handler.ListByProject, combineMw(readScope, projectMember)...)
 		g.GET("/services/:id/domains", cfg.Handler.ListByService, readScope...)
@@ -50,15 +50,15 @@ func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
 	}
 
 	if cfg.ProtectionHandler != nil {
-		g.GET("/projects/:id/route-protection", cfg.ProtectionHandler.List, withRoleMw(cfg.Middleware.RequireProjectRole, "member")...)
-		g.POST("/projects/:id/route-protection", cfg.ProtectionHandler.Change, withRoleMw(cfg.Middleware.RequireProjectRole, "admin")...)
+		g.GET("/projects/:id/route-protection", cfg.ProtectionHandler.List, combineMw(readScope, projectMember)...)
+		g.POST("/projects/:id/route-protection", cfg.ProtectionHandler.Change, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireProjectRole, "admin"))...)
 	}
 
 	if cfg.RouteRuleHandler != nil {
-		g.GET("/services/:serviceId/route-rules", cfg.RouteRuleHandler.List, withRoleMw(cfg.Middleware.RequireServiceRole, "")...)
-		g.POST("/services/:serviceId/route-rules", cfg.RouteRuleHandler.Create, withRoleMw(cfg.Middleware.RequireServiceRole, "admin")...)
-		g.PATCH("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Update, withRoleMw(cfg.Middleware.RequireServiceRole, "admin")...)
-		g.DELETE("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Delete, withRoleMw(cfg.Middleware.RequireServiceRole, "admin")...)
+		g.GET("/services/:serviceId/route-rules", cfg.RouteRuleHandler.List, combineMw(readScope, withRoleMw(cfg.Middleware.RequireServiceRole, ""))...)
+		g.POST("/services/:serviceId/route-rules", cfg.RouteRuleHandler.Create, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
+		g.PATCH("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Update, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
+		g.DELETE("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Delete, combineMw(deleteScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
 	}
 }
 

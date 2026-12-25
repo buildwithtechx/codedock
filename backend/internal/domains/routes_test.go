@@ -75,7 +75,9 @@ func TestRegisterRoutesAppliesDomainScopeMiddleware(t *testing.T) {
 	}
 
 	RegisterRoutes(g, RoutesConfig{
-		Handler: NewDomainHandler(nil, nil, nil, nil, nil),
+		Handler:           NewDomainHandler(nil, nil, nil, nil, nil),
+		ProtectionHandler: NewRouteProtectionHandler(nil),
+		RouteRuleHandler:  NewRouteRuleHandler(nil, nil),
 		Middleware: RouteMiddleware{
 			RequireScope: recordScope,
 		},
@@ -93,6 +95,12 @@ func TestRegisterRoutesAppliesDomainScopeMiddleware(t *testing.T) {
 		{http.MethodDelete, "/api/domains/d-1", "domains:delete"},
 		{http.MethodPost, "/api/domains/d-1/verify", "domains:write"},
 		{http.MethodGet, "/api/domains/d-1/verify", "domains:read"},
+		{http.MethodGet, "/api/projects/p-1/route-protection", "domains:read"},
+		{http.MethodPost, "/api/projects/p-1/route-protection", "domains:write"},
+		{http.MethodGet, "/api/services/s-1/route-rules", "domains:read"},
+		{http.MethodPost, "/api/services/s-1/route-rules", "domains:write"},
+		{http.MethodPatch, "/api/services/s-1/route-rules/r-1", "domains:write"},
+		{http.MethodDelete, "/api/services/s-1/route-rules/r-1", "domains:delete"},
 	}
 
 	for _, tc := range cases {
