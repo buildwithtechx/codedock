@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type Repository interface {
@@ -27,143 +27,244 @@ type Repository interface {
 	RunnerExistsForServer(ctx context.Context, serverID string) (bool, error)
 	CreateRunner(ctx context.Context, runner *ActionRunner) error
 	DeleteRunner(ctx context.Context, id string) (bool, error)
+
+	ListJobsByRun(ctx context.Context, runID string) ([]*ActionJobRecord, error)
+	CreateJob(ctx context.Context, job *ActionJobRecord) error
+	ListEventsByRun(ctx context.Context, runID string) ([]*ActionEventRecord, error)
+	CreateEvent(ctx context.Context, evt *ActionEventRecord) error
+	CreateRunnerSession(ctx context.Context, s *ActionRunnerSession) error
+	HeartbeatRunnerSession(ctx context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error)
+	CreateCommand(ctx context.Context, cmd *ActionCommandRecord) error
+	LeasePendingCommands(ctx context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error)
+	CompleteCommand(ctx context.Context, id, runnerID, status string, result json.RawMessage, now time.Time) (bool, error)
 }
 
 type PostgresRepository struct {
-	db *sqlx.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
 func NewRepository(db *sql.DB) *PostgresRepository {
 	if db == nil {
 		return nil
 	}
-	return &PostgresRepository{db: sqlx.NewDb(db, "pgx")}
+	return &PostgresRepository{db: db, queries: store.New(db)}
+}
+
+func nullStr(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: s != ""}
+}
+
+func nullStrPtr(s *string) sql.NullString {
+	if s == nil || *s == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
+}
+
+func strPtr(ns sql.NullString) *string {
+	if !ns.Valid {
+		return nil
+	}
+	v := ns.String
+	return &v
 }
 
 func (r *PostgresRepository) ListWorkflows(ctx context.Context) ([]*ActionWorkflow, error) {
-	list := make([]*ActionWorkflow, 0)
-	err := r.db.SelectContext(ctx, &list, `
-		SELECT id, COALESCE(project_id, '') AS project_id, name, COALESCE(description, '') AS description,
-		       trigger, COALESCE(yaml, '') AS yaml, enabled, created_at, updated_at
-		FROM action_workflows ORDER BY created_at DESC`)
-	return list, err
+	rows, err := r.queries.ListActionWorkflows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*ActionWorkflow, 0, len(rows))
+	for _, w := range rows {
+		out = append(out, &ActionWorkflow{
+			ID:          w.ID,
+			ProjectID:   w.ProjectID.String,
+			Name:        w.Name,
+			Description: w.Description,
+			Trigger:     w.Trigger,
+			YAML:        w.Yaml,
+			Enabled:     w.Enabled,
+			CreatedAt:   w.CreatedAt,
+			UpdatedAt:   w.UpdatedAt,
+		})
+	}
+	return out, nil
 }
 
 func (r *PostgresRepository) GetWorkflow(ctx context.Context, id string) (*ActionWorkflow, error) {
-	var wf ActionWorkflow
-	err := r.db.GetContext(ctx, &wf, `
-		SELECT id, COALESCE(project_id, '') AS project_id, name, COALESCE(description, '') AS description,
-		       trigger, COALESCE(yaml, '') AS yaml, enabled, created_at, updated_at
-		FROM action_workflows WHERE id = $1`, id)
+	w, err := r.queries.GetActionWorkflow(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &wf, err
+	if err != nil {
+		return nil, err
+	}
+	return &ActionWorkflow{
+		ID:          w.ID,
+		ProjectID:   w.ProjectID.String,
+		Name:        w.Name,
+		Description: w.Description,
+		Trigger:     w.Trigger,
+		YAML:        w.Yaml,
+		Enabled:     w.Enabled,
+		CreatedAt:   w.CreatedAt,
+		UpdatedAt:   w.UpdatedAt,
+	}, nil
 }
 
 func (r *PostgresRepository) CreateWorkflow(ctx context.Context, wf *ActionWorkflow) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO action_workflows (id, project_id, name, description, trigger, yaml, enabled, created_at, updated_at)
-		VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6, $7, $8, $9)`,
-		wf.ID, wf.ProjectID, wf.Name, wf.Description, wf.Trigger, wf.YAML, wf.Enabled, wf.CreatedAt, wf.UpdatedAt)
-	return err
+	return r.queries.CreateActionWorkflow(ctx, store.CreateActionWorkflowParams{
+		ID:          wf.ID,
+		ProjectID:   nullStr(wf.ProjectID),
+		Name:        wf.Name,
+		Description: wf.Description,
+		Trigger:     wf.Trigger,
+		Yaml:        wf.YAML,
+		Enabled:     wf.Enabled,
+		CreatedAt:   wf.CreatedAt,
+		UpdatedAt:   wf.UpdatedAt,
+	})
 }
 
 func (r *PostgresRepository) DeleteWorkflow(ctx context.Context, id string) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM action_workflows WHERE id = $1`, id)
-	if err != nil {
-		return false, err
+	n, err := r.queries.DeleteActionWorkflow(ctx, id)
+	return n > 0, err
+}
+
+func mapRun(run store.ActionRun) *ActionRun {
+	return &ActionRun{
+		ID:          run.ID,
+		WorkflowID:  run.WorkflowID,
+		Name:        run.Name,
+		Number:      int(run.Number),
+		Status:      run.Status,
+		TriggeredBy: run.TriggeredBy,
+		RunnerID:    run.RunnerID.String,
+		Logs:        run.Logs,
+		StartedAt:   run.StartedAt,
+		FinishedAt:  run.FinishedAt,
+		DurationS:   int(run.DurationSeconds),
+		CreatedAt:   run.CreatedAt,
+		UpdatedAt:   run.UpdatedAt,
 	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
 }
 
 func (r *PostgresRepository) ListRuns(ctx context.Context) ([]*ActionRun, error) {
-	list := make([]*ActionRun, 0)
-	err := r.db.SelectContext(ctx, &list, `
-		SELECT id, workflow_id, name, number, status, triggered_by, COALESCE(runner_id, '') AS runner_id,
-		       COALESCE(logs, '') AS logs, COALESCE(started_at, '') AS started_at,
-		       COALESCE(finished_at, '') AS finished_at, duration_seconds, created_at, updated_at
-		FROM action_runs ORDER BY number DESC`)
-	return list, err
+	rows, err := r.queries.ListActionRuns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*ActionRun, 0, len(rows))
+	for _, run := range rows {
+		out = append(out, mapRun(run))
+	}
+	return out, nil
 }
 
 func (r *PostgresRepository) GetRun(ctx context.Context, id string) (*ActionRun, error) {
-	var run ActionRun
-	err := r.db.GetContext(ctx, &run, `
-		SELECT id, workflow_id, name, number, status, triggered_by, COALESCE(runner_id, '') AS runner_id,
-		       COALESCE(logs, '') AS logs, COALESCE(started_at, '') AS started_at,
-		       COALESCE(finished_at, '') AS finished_at, duration_seconds, created_at, updated_at
-		FROM action_runs WHERE id = $1`, id)
+	run, err := r.queries.GetActionRun(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &run, err
+	if err != nil {
+		return nil, err
+	}
+	return mapRun(run), nil
 }
 
 func (r *PostgresRepository) NextRunNumber(ctx context.Context) (int, error) {
-	var n int
-	err := r.db.GetContext(ctx, &n, `SELECT COALESCE(MAX(number), 0) + 1 FROM action_runs`)
-	return n, err
+	rows, err := r.queries.ListActionRuns(ctx)
+	if err != nil {
+		return 0, err
+	}
+	maxNum := 0
+	for _, row := range rows {
+		if int(row.Number) > maxNum {
+			maxNum = int(row.Number)
+		}
+	}
+	return maxNum + 1, nil
 }
 
 func (r *PostgresRepository) CreateRun(ctx context.Context, run *ActionRun) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO action_runs (id, workflow_id, name, number, status, triggered_by, runner_id, logs, started_at, finished_at, duration_seconds, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9, $10, $11, $12, $13)`,
-		run.ID, run.WorkflowID, run.Name, run.Number, run.Status, run.TriggeredBy, run.RunnerID,
-		run.Logs, run.StartedAt, run.FinishedAt, run.DurationS, run.CreatedAt, run.UpdatedAt)
-	return err
+	return r.queries.CreateActionRun(ctx, store.CreateActionRunParams{
+		ID:              run.ID,
+		WorkflowID:      run.WorkflowID,
+		Name:            run.Name,
+		Number:          int32(run.Number),
+		Status:          run.Status,
+		TriggeredBy:     run.TriggeredBy,
+		RunnerID:        nullStr(run.RunnerID),
+		Logs:            run.Logs,
+		StartedAt:       run.StartedAt,
+		FinishedAt:      run.FinishedAt,
+		DurationSeconds: int32(run.DurationS),
+		CreatedAt:       run.CreatedAt,
+		UpdatedAt:       run.UpdatedAt,
+	})
 }
 
 func (r *PostgresRepository) CancelRun(ctx context.Context, id, finishedAt, logSuffix string) (*ActionRun, error) {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE action_runs SET status = 'cancelled', finished_at = $2, updated_at = $2, logs = logs || $3
-		WHERE id = $1`, id, finishedAt, logSuffix)
-	if err != nil {
+	if _, err := r.queries.UpdateActionRunStatus(ctx, store.UpdateActionRunStatusParams{
+		ID:         id,
+		Status:     "cancelled",
+		FinishedAt: finishedAt,
+		UpdatedAt:  finishedAt,
+	}); err != nil {
 		return nil, err
+	}
+	if logSuffix != "" {
+		_, _ = r.db.ExecContext(ctx, `UPDATE action_runs SET logs = logs || $2 WHERE id = $1`, id, logSuffix)
 	}
 	return r.GetRun(ctx, id)
 }
 
 func (r *PostgresRepository) DeleteRun(ctx context.Context, id string) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM action_runs WHERE id = $1`, id)
-	if err != nil {
-		return false, err
-	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
+	n, err := r.queries.DeleteActionRun(ctx, id)
+	return n > 0, err
 }
 
 func (r *PostgresRepository) ListRunners(ctx context.Context) ([]*ActionRunner, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, name, server_id, cloud_pool_id, kind, mode, COALESCE(image, ''), status,
-		       labels_json, config_json, enabled, error, COALESCE(last_heartbeat, ''), created_at, updated_at
-		FROM action_runners ORDER BY created_at DESC`)
+	rows, err := r.queries.ListActionRunners(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	list := make([]*ActionRunner, 0)
-	for rows.Next() {
-		var item ActionRunner
-		var labelsRaw, configRaw string
-		if err := rows.Scan(&item.ID, &item.Name, &item.ServerID, &item.CloudPoolID, &item.Kind, &item.Mode,
-			&item.Image, &item.Status, &labelsRaw, &configRaw, &item.Enabled, &item.Error,
-			&item.LastHeartbeat, &item.CreatedAt, &item.UpdatedAt); err != nil {
-			return nil, err
+	out := make([]*ActionRunner, 0, len(rows))
+	for _, row := range rows {
+		item := &ActionRunner{
+			ID:            row.ID,
+			Name:          row.Name,
+			ServerID:      strPtr(row.ServerID),
+			CloudPoolID:   strPtr(row.CloudPoolID),
+			Kind:          row.Kind,
+			Mode:          row.Mode,
+			Image:         row.Image,
+			Status:        row.Status,
+			Enabled:       row.Enabled,
+			Error:         strPtr(row.Error),
+			LastHeartbeat: row.LastHeartbeat,
+			CreatedAt:     row.CreatedAt,
+			UpdatedAt:     row.UpdatedAt,
 		}
-		_ = json.Unmarshal([]byte(labelsRaw), &item.Labels)
-		_ = json.Unmarshal([]byte(configRaw), &item.Config)
-		list = append(list, &item)
+		_ = json.Unmarshal([]byte(row.LabelsJson), &item.Labels)
+		_ = json.Unmarshal([]byte(row.ConfigJson), &item.Config)
+		out = append(out, item)
 	}
-	return list, rows.Err()
+	return out, nil
 }
 
 func (r *PostgresRepository) RunnerExistsForServer(ctx context.Context, serverID string) (bool, error) {
-	var count int
-	err := r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM action_runners WHERE server_id = $1`, serverID)
-	return count > 0, err
+	rows, err := r.queries.ListActionRunners(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, row := range rows {
+		if row.ServerID.Valid && row.ServerID.String == serverID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *PostgresRepository) CreateRunner(ctx context.Context, runner *ActionRunner) error {
@@ -173,20 +274,26 @@ func (r *PostgresRepository) CreateRunner(ctx context.Context, runner *ActionRun
 		runner.CreatedAt = time.Now().UTC().Format(time.RFC3339)
 		runner.UpdatedAt = runner.CreatedAt
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO action_runners (id, name, server_id, cloud_pool_id, kind, mode, image, status, labels_json, config_json, enabled, error, last_heartbeat, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-		runner.ID, runner.Name, runner.ServerID, runner.CloudPoolID, runner.Kind, runner.Mode, runner.Image,
-		runner.Status, string(labelsJSON), string(configJSON), runner.Enabled, runner.Error,
-		runner.LastHeartbeat, runner.CreatedAt, runner.UpdatedAt)
-	return err
+	return r.queries.CreateActionRunner(ctx, store.CreateActionRunnerParams{
+		ID:            runner.ID,
+		Name:          runner.Name,
+		ServerID:      nullStrPtr(runner.ServerID),
+		CloudPoolID:   nullStrPtr(runner.CloudPoolID),
+		Kind:          runner.Kind,
+		Mode:          runner.Mode,
+		Image:         runner.Image,
+		Status:        runner.Status,
+		LabelsJson:    string(labelsJSON),
+		ConfigJson:    string(configJSON),
+		Enabled:       runner.Enabled,
+		Error:         nullStrPtr(runner.Error),
+		LastHeartbeat: runner.LastHeartbeat,
+		CreatedAt:     runner.CreatedAt,
+		UpdatedAt:     runner.UpdatedAt,
+	})
 }
 
 func (r *PostgresRepository) DeleteRunner(ctx context.Context, id string) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM action_runners WHERE id = $1`, id)
-	if err != nil {
-		return false, err
-	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
+	n, err := r.queries.DeleteActionRunner(ctx, id)
+	return n > 0, err
 }

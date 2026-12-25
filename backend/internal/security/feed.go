@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"codedock/backend/internal/store"
 )
 
 const (
@@ -88,7 +90,7 @@ func stringPtr(s string) *string {
 }
 
 type FeedManager struct {
-	db       *sql.DB
+	queries  *store.Queries
 	verifier *Verifier
 	client   *http.Client
 	feedURL  string
@@ -100,8 +102,12 @@ func NewFeedManager(db *sql.DB, verifier *Verifier, feedURL string) *FeedManager
 	if feedURL == "" {
 		feedURL = DefaultFeedURL
 	}
+	var queries *store.Queries
+	if db != nil {
+		queries = store.New(db)
+	}
 	return &FeedManager{
-		db:       db,
+		queries:  queries,
 		verifier: verifier,
 		client:   &http.Client{Timeout: 15 * time.Second},
 		feedURL:  feedURL,
@@ -118,14 +124,12 @@ func (fm *FeedManager) GetManifest(ctx context.Context) (*SecurityManifest, erro
 	fm.mu.RUnlock()
 
 	// Try loading from database
-	if fm.db != nil {
-		var bodyRaw []byte
-		var revision int64
-		err := fm.db.QueryRowContext(ctx, "SELECT body, revision FROM advisory_feed WHERE id = $1", FeedRowID).Scan(&bodyRaw, &revision)
-		if err == nil && len(bodyRaw) > 0 {
+	if fm.queries != nil {
+		row, err := fm.queries.GetAdvisoryFeedBody(ctx, FeedRowID)
+		if err == nil && len(row.Body) > 0 {
 			var proof SignedProof
-			if err := json.Unmarshal(bodyRaw, &proof); err == nil && proof.Payload != "" {
-				manifest, err := fm.verifier.VerifyProof(proof, revision, true, time.Now())
+			if err := json.Unmarshal(row.Body, &proof); err == nil && proof.Payload != "" {
+				manifest, err := fm.verifier.VerifyProof(proof, row.Revision, true, time.Now())
 				if err == nil {
 					fm.mu.Lock()
 					fm.cached = manifest
@@ -154,12 +158,13 @@ func (fm *FeedManager) FetchRemote(ctx context.Context, githubToken string) (*Se
 		req.Header.Set("Authorization", "Bearer "+githubToken)
 	}
 
-	var storedETag string
 	var storedRevision int64
-	if fm.db != nil {
-		_ = fm.db.QueryRowContext(ctx, "SELECT etag, revision FROM advisory_feed WHERE id = $1", FeedRowID).Scan(&storedETag, &storedRevision)
-		if storedETag != "" {
-			req.Header.Set("If-None-Match", storedETag)
+	if fm.queries != nil {
+		if row, err := fm.queries.GetAdvisoryFeedETag(ctx, FeedRowID); err == nil {
+			storedRevision = row.Revision
+			if row.Etag != "" {
+				req.Header.Set("If-None-Match", row.Etag)
+			}
 		}
 	}
 
@@ -197,19 +202,16 @@ func (fm *FeedManager) FetchRemote(ctx context.Context, githubToken string) (*Se
 	now := time.Now().UTC()
 	nextCheck := now.Add(PollIntervalNorm)
 
-	if fm.db != nil {
-		query := `
-			INSERT INTO advisory_feed (id, body, etag, revision, checked_at, next_check_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			ON CONFLICT (id) DO UPDATE SET
-				body = EXCLUDED.body,
-				etag = EXCLUDED.etag,
-				revision = EXCLUDED.revision,
-				checked_at = EXCLUDED.checked_at,
-				next_check_at = EXCLUDED.next_check_at,
-				updated_at = EXCLUDED.updated_at
-		`
-		_, _ = fm.db.ExecContext(ctx, query, FeedRowID, body, newETag, manifest.Revision, now, nextCheck, now)
+	if fm.queries != nil {
+		_ = fm.queries.UpsertAdvisoryFeed(ctx, store.UpsertAdvisoryFeedParams{
+			ID:          FeedRowID,
+			Body:        json.RawMessage(body),
+			Etag:        newETag,
+			Revision:    manifest.Revision,
+			CheckedAt:   sql.NullTime{Time: now, Valid: true},
+			NextCheckAt: sql.NullTime{Time: nextCheck, Valid: true},
+			UpdatedAt:   now,
+		})
 	}
 
 	fm.mu.Lock()

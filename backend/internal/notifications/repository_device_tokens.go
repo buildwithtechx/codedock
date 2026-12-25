@@ -7,15 +7,26 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type DeviceTokenRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewDeviceTokenRepo(db *sql.DB) *DeviceTokenRepo {
-	return &DeviceTokenRepo{db: sqlx.NewDb(db, "pgx")}
+	return &DeviceTokenRepo{queries: store.New(db)}
+}
+
+func mapDeviceToken(row store.NotificationDeviceToken) *DeviceToken {
+	return &DeviceToken{
+		ID:        row.ID,
+		UserID:    row.UserID,
+		Token:     row.Token,
+		Platform:  row.Platform,
+		CreatedAt: row.CreatedAt,
+	}
 }
 
 func (r *DeviceTokenRepo) RegisterToken(ctx context.Context, userID, token, platform string) (*DeviceToken, error) {
@@ -25,36 +36,24 @@ func (r *DeviceTokenRepo) RegisterToken(ctx context.Context, userID, token, plat
 	if platform == "" {
 		platform = "expo"
 	}
-	id := uuid.NewString()
-	now := time.Now().UTC()
-
-	query := `INSERT INTO notification_device_tokens (id, user_id, token, platform, created_at, updated_at)
-	          VALUES ($1, $2, $3, $4, $5, $5)
-	          ON CONFLICT(token) DO UPDATE SET
-	              user_id = EXCLUDED.user_id,
-	              platform = EXCLUDED.platform,
-	              updated_at = EXCLUDED.updated_at
-	          RETURNING id, user_id, token, platform, created_at, updated_at`
-
-	var dt DeviceToken
-	var createdAt, updatedAt time.Time
-	err := r.db.QueryRowContext(ctx, query, id, userID, token, platform, now).
-		Scan(&dt.ID, &dt.UserID, &dt.Token, &dt.Platform, &createdAt, &updatedAt)
+	row, err := r.queries.UpsertNotificationDeviceToken(ctx, store.UpsertNotificationDeviceTokenParams{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		Token:     token,
+		Platform:  platform,
+		CreatedAt: time.Now().UTC(),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("register device token: %w", err)
 	}
-	dt.CreatedAt = createdAt
-	return &dt, nil
+	return mapDeviceToken(row), nil
 }
 
 func (r *DeviceTokenRepo) DeleteToken(ctx context.Context, userID, token string) error {
-	query := `DELETE FROM notification_device_tokens WHERE token = $1`
-	args := []any{token}
-	if userID != "" {
-		query += ` AND user_id = $2`
-		args = append(args, userID)
-	}
-	_, err := r.db.ExecContext(ctx, query, args...)
+	err := r.queries.DeleteNotificationDeviceToken(ctx, store.DeleteNotificationDeviceTokenParams{
+		Token:   token,
+		Column2: userID,
+	})
 	if err != nil {
 		return fmt.Errorf("delete device token: %w", err)
 	}
@@ -62,41 +61,25 @@ func (r *DeviceTokenRepo) DeleteToken(ctx context.Context, userID, token string)
 }
 
 func (r *DeviceTokenRepo) ListTokensByUser(ctx context.Context, userID string) ([]*DeviceToken, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, user_id, token, platform, created_at, updated_at FROM notification_device_tokens WHERE user_id = $1 ORDER BY updated_at DESC`, userID)
+	rows, err := r.queries.ListNotificationDeviceTokensByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list device tokens by user: %w", err)
 	}
-	defer rows.Close()
-
-	tokens := make([]*DeviceToken, 0)
-	for rows.Next() {
-		var dt DeviceToken
-		var createdAt, updatedAt time.Time
-		if err := rows.Scan(&dt.ID, &dt.UserID, &dt.Token, &dt.Platform, &createdAt, &updatedAt); err != nil {
-			return nil, err
-		}
-		dt.CreatedAt = createdAt
-		tokens = append(tokens, &dt)
+	tokens := make([]*DeviceToken, 0, len(rows))
+	for _, row := range rows {
+		tokens = append(tokens, mapDeviceToken(row))
 	}
-	return tokens, rows.Err()
+	return tokens, nil
 }
 
 func (r *DeviceTokenRepo) ListAllTokens(ctx context.Context) ([]*DeviceToken, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, user_id, token, platform, created_at, updated_at FROM notification_device_tokens ORDER BY updated_at DESC`)
+	rows, err := r.queries.ListAllNotificationDeviceTokens(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list all device tokens: %w", err)
 	}
-	defer rows.Close()
-
-	tokens := make([]*DeviceToken, 0)
-	for rows.Next() {
-		var dt DeviceToken
-		var createdAt, updatedAt time.Time
-		if err := rows.Scan(&dt.ID, &dt.UserID, &dt.Token, &dt.Platform, &createdAt, &updatedAt); err != nil {
-			return nil, err
-		}
-		dt.CreatedAt = createdAt
-		tokens = append(tokens, &dt)
+	tokens := make([]*DeviceToken, 0, len(rows))
+	for _, row := range rows {
+		tokens = append(tokens, mapDeviceToken(row))
 	}
-	return tokens, rows.Err()
+	return tokens, nil
 }

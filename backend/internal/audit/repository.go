@@ -3,24 +3,34 @@ package audit
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
+
+	"codedock/backend/internal/store"
 )
 
 type AuditLogRepo struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
 func NewAuditLogRepo(db *sql.DB) *AuditLogRepo {
-	return &AuditLogRepo{db: db}
+	if db == nil {
+		return &AuditLogRepo{}
+	}
+	return &AuditLogRepo{db: db, queries: store.New(db)}
 }
 
 func (r *AuditLogRepo) Create(ctx context.Context, log *AuditLog) error {
-	query := `
-		INSERT INTO audit_logs (id, user_id, action, resource, details, ip_address)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`
-	_, err := r.db.ExecContext(ctx, query, log.ID, log.UserID, log.Action, log.Resource, log.Details, log.IPAddress)
+	err := r.queries.CreateAuditLog(ctx, store.CreateAuditLogParams{
+		ID:        log.ID,
+		UserID:    log.UserID,
+		Action:    log.Action,
+		Resource:  log.Resource,
+		Details:   log.Details,
+		IpAddress: log.IPAddress,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create audit log: %w", err)
 	}
@@ -115,7 +125,7 @@ func (r *AuditLogRepo) ListFiltered(ctx context.Context, filter AuditLogFilter, 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows error: %w", err)
 	}
-	resolveResourceNames(ctx, r.db, logs)
+	resolveResourceNames(ctx, r.queries, logs)
 	return logs, nil
 }
 
@@ -155,39 +165,24 @@ func (r *AuditLogRepo) Facets(ctx context.Context, filter AuditLogFilter) (map[s
 }
 
 func (r *AuditLogRepo) ListActors(ctx context.Context) ([]AuditActor, error) {
-	query := `
-		SELECT DISTINCT u.id, COALESCE(u.name, ''), COALESCE(u.email, '')
-		FROM audit_logs
-		JOIN users u ON audit_logs.user_id = u.id
-		ORDER BY 2 ASC
-	`
-	rows, err := r.db.QueryContext(ctx, query)
+	rows, err := r.queries.ListAuditActors(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load audit actors: %w", err)
 	}
-	defer rows.Close()
-
-	var actors []AuditActor
-	for rows.Next() {
-		var a AuditActor
-		if err := rows.Scan(&a.ID, &a.Name, &a.Email); err != nil {
-			return nil, fmt.Errorf("failed to scan audit actor: %w", err)
-		}
-		actors = append(actors, a)
+	actors := make([]AuditActor, 0, len(rows))
+	for _, row := range rows {
+		actors = append(actors, AuditActor{
+			ID:    row.ID,
+			Name:  row.Name,
+			Email: row.Email,
+		})
 	}
 	return actors, nil
 }
 
 func (r *AuditLogRepo) GetSettings(ctx context.Context, orgID string) (*AuditSettings, error) {
-	query := `
-		SELECT organization_id, enabled, retention_days, updated_at
-		FROM audit_settings
-		WHERE organization_id = $1
-	`
-	var s AuditSettings
-	var updatedAt sql.NullTime
-	err := r.db.QueryRowContext(ctx, query, orgID).Scan(&s.OrganizationID, &s.Enabled, &s.RetentionDays, &updatedAt)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetAuditSettings(ctx, orgID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return &AuditSettings{
 			OrganizationID: orgID,
 			Enabled:        true,
@@ -197,20 +192,20 @@ func (r *AuditLogRepo) GetSettings(ctx context.Context, orgID string) (*AuditSet
 	if err != nil {
 		return nil, fmt.Errorf("failed to get audit settings: %w", err)
 	}
-	if updatedAt.Valid {
-		s.UpdatedAt = updatedAt.Time.String()
-	}
-	return &s, nil
+	return &AuditSettings{
+		OrganizationID: row.OrganizationID,
+		Enabled:        row.Enabled,
+		RetentionDays:  int(row.RetentionDays),
+		UpdatedAt:      row.UpdatedAt.String(),
+	}, nil
 }
 
 func (r *AuditLogRepo) UpdateSettings(ctx context.Context, settings *AuditSettings) error {
-	query := `
-		INSERT INTO audit_settings (organization_id, enabled, retention_days, updated_at)
-		VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-		ON CONFLICT (organization_id)
-		DO UPDATE SET enabled = $2, retention_days = $3, updated_at = CURRENT_TIMESTAMP
-	`
-	_, err := r.db.ExecContext(ctx, query, settings.OrganizationID, settings.Enabled, settings.RetentionDays)
+	err := r.queries.UpsertAuditSettings(ctx, store.UpsertAuditSettingsParams{
+		OrganizationID: settings.OrganizationID,
+		Enabled:        settings.Enabled,
+		RetentionDays:  int32(settings.RetentionDays),
+	})
 	if err != nil {
 		return fmt.Errorf("failed to update audit settings: %w", err)
 	}

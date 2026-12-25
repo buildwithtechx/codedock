@@ -3,16 +3,20 @@ package monitoring
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type postgresTrafficRepository struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
 func NewTrafficRepository(db *sql.DB) TrafficRepository {
-	return &postgresTrafficRepository{db: db}
+	return &postgresTrafficRepository{db: db, queries: store.New(db)}
 }
 
 func bucketKey(sample TrafficSample) string {
@@ -40,22 +44,27 @@ func (r *postgresTrafficRepository) RecordBatch(ctx context.Context, samples []T
 		return err
 	}
 	defer tx.Rollback()
+	q := r.queries.WithTx(tx)
 	for _, sample := range samples {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO traffic_buckets (bucket_minute, project_id, domain, path, status, requests, bytes, duration_ms)
-			VALUES ($1, $2, $3, $4, $5, 1, $6, $7)
-			ON CONFLICT(bucket_minute, project_id, domain, path, status)
-			DO UPDATE SET requests = traffic_buckets.requests + 1, bytes = traffic_buckets.bytes + excluded.bytes, duration_ms = traffic_buckets.duration_ms + excluded.duration_ms
-		`, bucketKey(sample), sample.ProjectID, sample.Domain, sample.Path, sample.Status, sample.Bytes, sample.DurationMs); err != nil {
+		if err := q.UpsertTrafficBucket(ctx, store.UpsertTrafficBucketParams{
+			BucketMinute: bucketKey(sample),
+			ProjectID:    sample.ProjectID,
+			Domain:       sample.Domain,
+			Path:         sample.Path,
+			Status:       int32(sample.Status),
+			Bytes:        int32(sample.Bytes),
+			DurationMs:   int32(sample.DurationMs),
+		}); err != nil {
 			return fmt.Errorf("record traffic bucket: %w", err)
 		}
 		if sample.ClientIP != "" {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO traffic_visitors (day, project_id, ip, country, requests, bytes)
-				VALUES ($1, $2, $3, $4, 1, $5)
-				ON CONFLICT(day, project_id, ip)
-				DO UPDATE SET requests = traffic_visitors.requests + 1, bytes = traffic_visitors.bytes + excluded.bytes, country = CASE WHEN traffic_visitors.country = '' THEN excluded.country ELSE traffic_visitors.country END
-			`, dayKey(sample), sample.ProjectID, sample.ClientIP, sample.Country, sample.Bytes); err != nil {
+			if err := q.UpsertTrafficVisitor(ctx, store.UpsertTrafficVisitorParams{
+				Day:       dayKey(sample),
+				ProjectID: sample.ProjectID,
+				Ip:        sample.ClientIP,
+				Country:   sample.Country,
+				Bytes:     int32(sample.Bytes),
+			}); err != nil {
 				return fmt.Errorf("record traffic visitor: %w", err)
 			}
 		}
@@ -64,107 +73,110 @@ func (r *postgresTrafficRepository) RecordBatch(ctx context.Context, samples []T
 }
 
 func (r *postgresTrafficRepository) Summary(ctx context.Context, projectID, domain, from, to string) (*AnalyticsSummary, error) {
-	clause, args := trafficRange(projectID, domain, from, to)
-	var summary AnalyticsSummary
-	summary.ProjectID, summary.From, summary.To = projectID, from, to
-	var requests, errors int
-	var bytes, duration int64
-	err := r.db.QueryRowContext(ctx, `
-		SELECT COUNT(*) as n, COALESCE(SUM(requests),0), COALESCE(SUM(bytes),0), COALESCE(SUM(duration_ms),0),
-			COALESCE(SUM(CASE WHEN status >= 500 THEN requests ELSE 0 END),0)
-		FROM traffic_buckets `+clause, args...).Scan(new(int), &requests, &bytes, &duration, &errors)
+	row, err := r.queries.GetTrafficSummary(ctx, store.GetTrafficSummaryParams{
+		ProjectID: projectID,
+		Column2:   domain,
+		Column3:   from,
+		Column4:   to,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("traffic summary: %w", err)
 	}
-	summary.Requests = requests
-	summary.Bytes = bytes
-	if requests > 0 {
-		summary.ErrorRate = float64(errors) / float64(requests)
-		summary.AvgDurationMs = float64(duration) / float64(requests)
+	summary := &AnalyticsSummary{
+		ProjectID: projectID,
+		From:      from,
+		To:        to,
+		Requests:  int(row.TotalRequests),
+		Bytes:     row.TotalBytes,
 	}
-	return &summary, nil
+	if row.TotalRequests > 0 {
+		summary.ErrorRate = float64(row.ErrorRequests) / float64(row.TotalRequests)
+		summary.AvgDurationMs = float64(row.TotalDurationMs) / float64(row.TotalRequests)
+	}
+	return summary, nil
 }
 
 func (r *postgresTrafficRepository) Overview(ctx context.Context, projectID, domain, from, to, stepMinutes string) (*AnalyticsOverview, error) {
-	clause, args := trafficRange(projectID, domain, from, to)
 	overview := &AnalyticsOverview{ProjectID: projectID, From: from, To: to}
-	seriesRows, err := r.db.QueryContext(ctx, `
-		SELECT bucket_minute, SUM(requests), SUM(bytes), SUM(CASE WHEN status >= 500 THEN requests ELSE 0 END)
-		FROM traffic_buckets `+clause+` GROUP BY bucket_minute ORDER BY bucket_minute ASC LIMIT 1500
-	`, args...)
+	seriesRows, err := r.queries.GetTrafficSeries(ctx, store.GetTrafficSeriesParams{
+		ProjectID: projectID,
+		Column2:   domain,
+		Column3:   from,
+		Column4:   to,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("traffic series: %w", err)
 	}
-	defer seriesRows.Close()
-	raw := map[string]*AnalyticsSeriesPoint{}
-	var order []string
-	for seriesRows.Next() {
-		var minute string
-		var point AnalyticsSeriesPoint
-		if err := seriesRows.Scan(&minute, &point.Requests, &point.Bytes, &point.Errors); err != nil {
-			return nil, fmt.Errorf("scan traffic series: %w", err)
+	raw := make(map[string]*AnalyticsSeriesPoint, len(seriesRows))
+	order := make([]string, 0, len(seriesRows))
+	for _, row := range seriesRows {
+		raw[row.BucketMinute] = &AnalyticsSeriesPoint{
+			Time:     row.BucketMinute,
+			Requests: int(row.Requests),
+			Bytes:    row.Bytes,
+			Errors:   int(row.Errors),
 		}
-		point.Time = minute
-		raw[minute] = &AnalyticsSeriesPoint{Time: minute, Requests: point.Requests, Bytes: point.Bytes, Errors: point.Errors}
-		order = append(order, minute)
+		order = append(order, row.BucketMinute)
 	}
 	overview.Series = downsampleSeries(raw, order, stepMinutes)
-	statusRows, err := r.db.QueryContext(ctx, `
-		SELECT status, SUM(requests) FROM traffic_buckets `+clause+` GROUP BY status ORDER BY 2 DESC LIMIT 20
-	`, args...)
+	statusRows, err := r.queries.GetTrafficStatusBreakdown(ctx, store.GetTrafficStatusBreakdownParams{
+		ProjectID: projectID,
+		Column2:   domain,
+		Column3:   from,
+		Column4:   to,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("traffic statuses: %w", err)
 	}
-	defer statusRows.Close()
-	for statusRows.Next() {
-		var entry AnalyticsStatusBreakdown
-		if err := statusRows.Scan(&entry.Status, &entry.Requests); err != nil {
-			return nil, fmt.Errorf("scan traffic statuses: %w", err)
-		}
-		overview.Statuses = append(overview.Statuses, entry)
+	for _, row := range statusRows {
+		overview.Statuses = append(overview.Statuses, AnalyticsStatusBreakdown{
+			Status:   int(row.Status),
+			Requests: int(row.Requests),
+		})
 	}
-	pathRows, err := r.db.QueryContext(ctx, `
-		SELECT path, SUM(requests), SUM(bytes) FROM traffic_buckets `+clause+` AND path <> '' GROUP BY path ORDER BY 2 DESC LIMIT 25
-	`, args...)
+	pathRows, err := r.queries.GetTrafficTopPaths(ctx, store.GetTrafficTopPathsParams{
+		ProjectID: projectID,
+		Column2:   domain,
+		Column3:   from,
+		Column4:   to,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("traffic paths: %w", err)
 	}
-	defer pathRows.Close()
-	for pathRows.Next() {
-		var entry AnalyticsTopPath
-		if err := pathRows.Scan(&entry.Path, &entry.Requests, &entry.Bytes); err != nil {
-			return nil, fmt.Errorf("scan traffic paths: %w", err)
-		}
-		overview.TopPaths = append(overview.TopPaths, entry)
+	for _, row := range pathRows {
+		overview.TopPaths = append(overview.TopPaths, AnalyticsTopPath{
+			Path:     row.Path,
+			Requests: int(row.Requests),
+			Bytes:    row.Bytes,
+		})
 	}
 	return overview, nil
 }
 
 func (r *postgresTrafficRepository) Geo(ctx context.Context, projectID, from, to string) (*AnalyticsGeo, error) {
 	geo := &AnalyticsGeo{ProjectID: projectID, From: from, To: to}
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT COALESCE(NULLIF(country,''),'unknown'), SUM(requests), COUNT(DISTINCT ip), SUM(bytes)
-		FROM traffic_visitors WHERE project_id = $1 AND day >= $2 AND day <= $3
-		GROUP BY 1 ORDER BY 2 DESC LIMIT 50
-	`, projectID, dayBound(from), dayBound(to))
+	rows, err := r.queries.GetTrafficGeo(ctx, store.GetTrafficGeoParams{
+		ProjectID: projectID,
+		Day:       dayBound(from),
+		Day_2:     dayBound(to),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("traffic geo: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var entry AnalyticsGeoEntry
-		if err := rows.Scan(&entry.Country, &entry.Requests, &entry.Visitors, &entry.Bytes); err != nil {
-			return nil, fmt.Errorf("scan traffic geo: %w", err)
-		}
-		geo.Countries = append(geo.Countries, entry)
+	for _, row := range rows {
+		geo.Countries = append(geo.Countries, AnalyticsGeoEntry{
+			Country:  row.Country,
+			Requests: int(row.Requests),
+			Visitors: int(row.Visitors),
+			Bytes:    row.Bytes,
+		})
 	}
 	return geo, nil
 }
 
 func (r *postgresTrafficRepository) PathsEnabled(ctx context.Context, projectID string) (bool, error) {
-	var enabled int
-	err := r.db.QueryRowContext(ctx, `SELECT enabled FROM traffic_paths WHERE project_id = $1`, projectID).Scan(&enabled)
-	if err == sql.ErrNoRows {
+	enabled, err := r.queries.GetTrafficPathsEnabled(ctx, projectID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
@@ -174,15 +186,14 @@ func (r *postgresTrafficRepository) PathsEnabled(ctx context.Context, projectID 
 }
 
 func (r *postgresTrafficRepository) SetPathsEnabled(ctx context.Context, projectID string, enabled bool) error {
-	value := 0
+	var value int32
 	if enabled {
 		value = 1
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO traffic_paths (project_id, enabled, updated_at) VALUES ($1, $2, CURRENT_TIMESTAMP)
-		ON CONFLICT(project_id) DO UPDATE SET enabled = excluded.enabled, updated_at = CURRENT_TIMESTAMP
-	`, projectID, value)
-	if err != nil {
+	if err := r.queries.UpsertTrafficPathsEnabled(ctx, store.UpsertTrafficPathsEnabledParams{
+		ProjectID: projectID,
+		Enabled:   value,
+	}); err != nil {
 		return fmt.Errorf("save paths toggle: %w", err)
 	}
 	return nil
@@ -193,35 +204,17 @@ func (r *postgresTrafficRepository) RetentionCutoff(days int) string {
 }
 
 func (r *postgresTrafficRepository) DeleteBefore(ctx context.Context, cutoff string) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM traffic_buckets WHERE bucket_minute < $1`, cutoff); err != nil {
+	if err := r.queries.DeleteTrafficBucketsBefore(ctx, cutoff); err != nil {
 		return fmt.Errorf("retire traffic buckets: %w", err)
 	}
 	day := cutoff
 	if len(cutoff) >= 10 {
 		day = cutoff[:10]
 	}
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM traffic_visitors WHERE day < $1`, day); err != nil {
+	if err := r.queries.DeleteTrafficVisitorsBefore(ctx, day); err != nil {
 		return fmt.Errorf("retire traffic visitors: %w", err)
 	}
 	return nil
-}
-
-func trafficRange(projectID, domain, from, to string) (string, []any) {
-	clause := `WHERE project_id = $1`
-	args := []any{projectID}
-	if domain != "" {
-		clause += fmt.Sprintf(` AND domain = $%d`, len(args)+1)
-		args = append(args, domain)
-	}
-	if from != "" {
-		clause += fmt.Sprintf(` AND bucket_minute >= $%d`, len(args)+1)
-		args = append(args, from)
-	}
-	if to != "" {
-		clause += fmt.Sprintf(` AND bucket_minute <= $%d`, len(args)+1)
-		args = append(args, to)
-	}
-	return clause, args
 }
 
 func dayBound(value string) string {

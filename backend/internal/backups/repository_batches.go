@@ -8,56 +8,88 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 func (r *repo) Create(ctx context.Context, batch *BackupPolicyBatch) error {
 	if batch.ID == "" {
 		batch.ID = uuid.NewString()
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
-	batch.CreatedAt = now
-	batch.UpdatedAt = now
+	now := time.Now().UTC()
+	batch.CreatedAt = now.Format(time.RFC3339)
+	batch.UpdatedAt = batch.CreatedAt
 	if batch.Status == "" {
 		batch.Status = "active"
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO backup_policy_batches(id,project_id,name,description,schedule,timezone,timeout,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, batch.ID, batch.ProjectID, batch.Name, batch.Description, batch.Schedule, batch.Timezone, batch.Timeout, batch.Status, batch.CreatedAt, batch.UpdatedAt)
-	return err
+	return r.queries.CreateBackupPolicyBatch(ctx, store.CreateBackupPolicyBatchParams{
+		ID:          batch.ID,
+		ProjectID:   batch.ProjectID,
+		Name:        batch.Name,
+		Description: batch.Description,
+		Schedule:    batch.Schedule,
+		Timezone:    batch.Timezone,
+		Timeout:     int32(batch.Timeout),
+		Status:      batch.Status,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	})
+}
+
+func mapBackupPolicyBatch(row store.BackupPolicyBatch) BackupPolicyBatch {
+	return BackupPolicyBatch{
+		ID:          row.ID,
+		ProjectID:   row.ProjectID,
+		Name:        row.Name,
+		Description: row.Description,
+		Schedule:    row.Schedule,
+		Timezone:    row.Timezone,
+		Timeout:     int(row.Timeout),
+		Status:      row.Status,
+		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
+	}
 }
 
 func (r *repo) Get(ctx context.Context, id string) (*BackupPolicyBatch, error) {
-	var batch BackupPolicyBatch
-	if err := r.db.GetContext(ctx, &batch, `SELECT id,project_id,name,COALESCE(description,'') AS description,schedule,COALESCE(timezone,'UTC') AS timezone,timeout,status,created_at,updated_at FROM backup_policy_batches WHERE id=$1`, id); err != nil {
+	row, err := r.queries.GetBackupPolicyBatchByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	batch := mapBackupPolicyBatch(row)
 	return &batch, nil
 }
 
 func (r *repo) ListByProject(ctx context.Context, projectID string) ([]BackupPolicyBatch, error) {
-	result := []BackupPolicyBatch{}
-	if err := r.db.SelectContext(ctx, &result, `SELECT id,project_id,name,COALESCE(description,'') AS description,schedule,COALESCE(timezone,'UTC') AS timezone,timeout,status,created_at,updated_at FROM backup_policy_batches WHERE project_id=$1 ORDER BY name`, projectID); err != nil {
+	rows, err := r.queries.ListBackupPolicyBatchesByProject(ctx, projectID)
+	if err != nil {
 		return nil, err
+	}
+	result := make([]BackupPolicyBatch, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, mapBackupPolicyBatch(row))
 	}
 	return result, nil
 }
 
 func (r *repo) ListMembers(ctx context.Context, batchID string) ([]*BackupConfig, error) {
-	list := []*BackupConfig{}
-	if err := r.db.SelectContext(ctx, &list, `SELECT id, COALESCE(database_id, '') as database_id, COALESCE(service_id, '') as service_id, COALESCE(volume_name, '') as volume_name, COALESCE(s3_destination_id, '') as s3_destination_id, COALESCE(sftp_destination_id, '') as sftp_destination_id, COALESCE(parent_batch_id, '') as parent_batch_id, name, COALESCE(description, '') as description, COALESCE(db_user, '') as db_user, '' as db_password, backup_enabled, s3_enabled, sftp_enabled, incremental, disable_local, COALESCE(quiesce_command, '') as quiesce_command, COALESCE(unquiesce_command, '') as unquiesce_command, COALESCE(custom_backup_command, '') as custom_backup_command, COALESCE(custom_restore_command, '') as custom_restore_command, COALESCE(file_source_path, '') as file_source_path, schedule, COALESCE(timezone, 'UTC') as timezone, timeout, retention_days, max_backups, max_storage_gb, status, created_at, updated_at, pre_deployment, COALESCE(owner_id, '') as owner_id, COALESCE(project_id, '') as project_id FROM backup_configs WHERE parent_batch_id=$1 ORDER BY name`, batchID); err != nil {
+	rows, err := r.queries.ListBackupBatchMembers(ctx, nullableStr(batchID))
+	if err != nil {
 		return nil, err
 	}
-	if list == nil {
-		list = []*BackupConfig{}
+	list := make([]*BackupConfig, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapBackupConfigRow(store.ListBackupConfigsRow(row)))
 	}
 	return list, nil
 }
 
 type sftpRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewSFTPRepository(db *sql.DB) SFTPRepository {
-	return &sftpRepo{db: sqlx.NewDb(db, "pgx")}
+	return &sftpRepo{queries: store.New(db)}
 }
 
 func (r *sftpRepo) Create(ctx context.Context, dest *SFTPDestination) error {
@@ -67,36 +99,74 @@ func (r *sftpRepo) Create(ctx context.Context, dest *SFTPDestination) error {
 	if dest.Port <= 0 {
 		dest.Port = 22
 	}
-	dest.CreatedAt = time.Now().UTC().Format(time.RFC3339)
-	_, err := r.db.ExecContext(ctx, `INSERT INTO sftp_destinations(id,organization_id,project_id,name,description,host,port,username,password,private_key,path_prefix,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, dest.ID, dest.OrganizationID, dest.ProjectID, dest.Name, dest.Description, dest.Host, dest.Port, dest.Username, dest.Password, dest.PrivateKey, dest.PathPrefix, dest.CreatedAt)
-	return err
+	now := time.Now().UTC()
+	dest.CreatedAt = now.Format(time.RFC3339)
+	return r.queries.CreateSFTPDestination(ctx, store.CreateSFTPDestinationParams{
+		ID:             dest.ID,
+		OrganizationID: nullableStr(dest.OrganizationID),
+		ProjectID:      nullableStr(dest.ProjectID),
+		Name:           dest.Name,
+		Description:    dest.Description,
+		Host:           dest.Host,
+		Port:           int32(dest.Port),
+		Username:       dest.Username,
+		Password:       dest.Password,
+		PrivateKey:     dest.PrivateKey,
+		PathPrefix:     dest.PathPrefix,
+		CreatedAt:      now,
+	})
+}
+
+func mapSFTPDestination(row store.GetSFTPDestinationByIDRow) SFTPDestination {
+	var lastVerifiedAt *string
+	if row.LastVerifiedAt.Valid {
+		formatted := row.LastVerifiedAt.Time.UTC().Format(time.RFC3339)
+		lastVerifiedAt = &formatted
+	}
+	return SFTPDestination{
+		ID:              row.ID,
+		OrganizationID:  row.OrganizationID,
+		ProjectID:       row.ProjectID,
+		Name:            row.Name,
+		Description:     row.Description,
+		Host:            row.Host,
+		Port:            int(row.Port),
+		Username:        row.Username,
+		Password:        row.Password,
+		PrivateKey:      row.PrivateKey,
+		PathPrefix:      row.PathPrefix,
+		LastVerifiedAt:  lastVerifiedAt,
+		LastVerifyError: row.LastVerifyError,
+		CreatedAt:       row.CreatedAt.UTC().Format(time.RFC3339),
+	}
 }
 
 func (r *sftpRepo) Get(ctx context.Context, id string) (*SFTPDestination, error) {
-	var dest SFTPDestination
-	if err := r.db.GetContext(ctx, &dest, `SELECT id,COALESCE(organization_id,'') AS organization_id,COALESCE(project_id,'') AS project_id,name,COALESCE(description,'') AS description,host,port,username,COALESCE(password,'') AS password,COALESCE(private_key,'') AS private_key,COALESCE(path_prefix,'') AS path_prefix,last_verified_at,COALESCE(last_verify_error,'') AS last_verify_error,created_at FROM sftp_destinations WHERE id=$1`, id); err != nil {
+	row, err := r.queries.GetSFTPDestinationByID(ctx, id)
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrSFTPDestinationNotFound
 		}
 		return nil, err
 	}
+	dest := mapSFTPDestination(row)
 	return &dest, nil
 }
 
 func (r *sftpRepo) ListByProject(ctx context.Context, projectID string) ([]SFTPDestination, error) {
-	result := []SFTPDestination{}
-	if err := r.db.SelectContext(ctx, &result, `SELECT id,COALESCE(organization_id,'') AS organization_id,COALESCE(project_id,'') AS project_id,name,COALESCE(description,'') AS description,host,port,username,'' AS password,'' AS private_key,COALESCE(path_prefix,'') AS path_prefix,last_verified_at,COALESCE(last_verify_error,'') AS last_verify_error,created_at FROM sftp_destinations WHERE project_id=$1 OR organization_id IN (SELECT organization_id FROM projects WHERE id=$2) ORDER BY name`, projectID, projectID); err != nil {
+	rows, err := r.queries.ListSFTPDestinationsByProject(ctx, nullableStr(projectID))
+	if err != nil {
 		return nil, err
+	}
+	result := make([]SFTPDestination, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, mapSFTPDestination(store.GetSFTPDestinationByIDRow(row)))
 	}
 	return result, nil
 }
 
 func (r *sftpRepo) Delete(ctx context.Context, id string) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM sftp_destinations WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM backup_configs WHERE sftp_destination_id=$2)`, id, id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.queries.DeleteSFTPDestination(ctx, id)
 	if err != nil {
 		return err
 	}

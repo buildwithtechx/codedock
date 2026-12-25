@@ -18,6 +18,8 @@ func RegisterRoutes(authGroup *echo.Group, adminMw echo.MiddlewareFunc, h *Actio
 
 	authGroup.GET("/actions/runs", h.ListRuns)
 	authGroup.GET("/actions/runs/:id", h.GetRun)
+	authGroup.GET("/actions/runs/:id/jobs", h.ListRunJobs)
+	authGroup.GET("/actions/runs/:id/events", h.ListRunEvents)
 	authGroup.POST("/actions/runs/:id/retry", h.RetryRun)
 	authGroup.POST("/actions/runs/:id/cancel", h.CancelRun)
 	authGroup.DELETE("/actions/runs/:id", h.DeleteRun, admin...)
@@ -26,4 +28,10 @@ func RegisterRoutes(authGroup *echo.Group, adminMw echo.MiddlewareFunc, h *Actio
 	authGroup.POST("/actions/runners", h.CreateRunner, admin...)
 	authGroup.POST("/actions/runners/inspect", h.InspectDestination, admin...)
 	authGroup.DELETE("/actions/runners/:id", h.DeleteRunner, admin...)
+
+	authGroup.POST("/actions/runners/:id/sessions", h.CreateRunnerSession, admin...)
+	authGroup.POST("/actions/runners/:id/sessions/:sessionId/heartbeat", h.HeartbeatRunnerSession, admin...)
+	authGroup.POST("/actions/runners/:id/commands", h.EnqueueCommand, admin...)
+	authGroup.POST("/actions/runners/:id/commands/lease", h.LeaseCommands, admin...)
+	authGroup.POST("/actions/runners/:id/commands/:commandId/complete", h.CompleteCommand, admin...)
 }

@@ -31,6 +31,13 @@ func (h *SupportHandler) CreateTicket(c echo.Context) error {
 	if category == "" {
 		category = CloudSupportCategoryGeneral
 	}
+	ctx := c.Request().Context()
+	_, email := utils.ExtractClaims(c)
+	if blocked, err := h.repo.IsBlocked(ctx, email, c.RealIP()); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	} else if blocked {
+		return echo.NewHTTPError(http.StatusForbidden, "Support intake is blocked for this account or IP")
+	}
 	now := time.Now().UTC()
 	record := &CloudSupportTicketRecord{
 		ID:        generateSupportID(),
@@ -42,7 +49,7 @@ func (h *SupportHandler) CreateTicket(c echo.Context) error {
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	if err := h.repo.CreateTicket(c.Request().Context(), record); err != nil {
+	if err := h.repo.CreateTicket(ctx, record); err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	return c.JSON(http.StatusCreated, CloudSupportReceipt{ID: record.ID, CreatedAt: now.Format(time.RFC3339)})

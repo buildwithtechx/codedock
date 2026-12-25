@@ -4,6 +4,7 @@ import { ManagedServerNetwork } from '#/features/servers/managed/managed-server-
 import { ManagedServerRuntime } from '#/features/servers/managed/managed-server-runtime';
 import { ManagedServerSettings } from '#/features/servers/managed/managed-server-settings';
 import { ManagedServerSsh } from '#/features/servers/managed/managed-server-ssh';
+import { ManagedServerWorkloads } from '#/features/servers/managed/managed-server-workloads';
 import { ServerComponentsTab } from '#/features/servers/server-components-tab';
 import { ServerOverviewTab } from '#/features/servers/server-overview-tab';
 import { ServerSecurityTab } from '#/features/servers/server-security-tab';
@@ -29,6 +30,9 @@ export function ServerDetailTabsContent({ server, isManaged, onRetry }: ServerDe
         </TabsContent>
         <TabsContent value="networking">
           <ManagedServerNetwork serverId={server.id} />
+        </TabsContent>
+        <TabsContent value="workloads">
+          <ManagedServerWorkloads serverId={server.id} />
         </TabsContent>
         <TabsContent value="ssh">
           <ManagedServerSsh serverId={server.id} />

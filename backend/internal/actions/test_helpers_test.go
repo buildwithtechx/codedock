@@ -2,13 +2,19 @@ package actions
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 )
 
 type memoryActionsRepo struct {
 	workflows map[string]*ActionWorkflow
 	runs      map[string]*ActionRun
 	runners   map[string]*ActionRunner
+	jobs      map[string][]*ActionJobRecord
+	events    map[string][]*ActionEventRecord
+	sessions  map[string]*ActionRunnerSession
+	commands  map[string]*ActionCommandRecord
 	runSeq    int
 }
 
@@ -17,6 +23,10 @@ func newMemoryActionsRepo() *memoryActionsRepo {
 		workflows: make(map[string]*ActionWorkflow),
 		runs:      make(map[string]*ActionRun),
 		runners:   make(map[string]*ActionRunner),
+		jobs:      make(map[string][]*ActionJobRecord),
+		events:    make(map[string][]*ActionEventRecord),
+		sessions:  make(map[string]*ActionRunnerSession),
+		commands:  make(map[string]*ActionCommandRecord),
 	}
 }
 
@@ -96,6 +106,67 @@ func (m *memoryActionsRepo) DeleteRunner(_ context.Context, id string) (bool, er
 	_, ok := m.runners[id]
 	delete(m.runners, id)
 	return ok, nil
+}
+func (m *memoryActionsRepo) ListJobsByRun(_ context.Context, runID string) ([]*ActionJobRecord, error) {
+	return m.jobs[runID], nil
+}
+func (m *memoryActionsRepo) CreateJob(_ context.Context, job *ActionJobRecord) error {
+	m.jobs[job.RunID] = append(m.jobs[job.RunID], job)
+	return nil
+}
+func (m *memoryActionsRepo) ListEventsByRun(_ context.Context, runID string) ([]*ActionEventRecord, error) {
+	return m.events[runID], nil
+}
+func (m *memoryActionsRepo) CreateEvent(_ context.Context, evt *ActionEventRecord) error {
+	m.events[evt.RunID] = append(m.events[evt.RunID], evt)
+	return nil
+}
+func (m *memoryActionsRepo) CreateRunnerSession(_ context.Context, s *ActionRunnerSession) error {
+	m.sessions[s.ID] = s
+	return nil
+}
+func (m *memoryActionsRepo) HeartbeatRunnerSession(_ context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error) {
+	s := m.sessions[sessionID]
+	if s == nil || s.RunnerID != runnerID {
+		return false, nil
+	}
+	s.Status = status
+	s.CapabilitiesJSON = jsonOrEmpty(capabilities)
+	s.LastHeartbeatAt = now
+	s.ExpiresAt = expiresAt
+	s.UpdatedAt = now
+	return true, nil
+}
+func (m *memoryActionsRepo) CreateCommand(_ context.Context, cmd *ActionCommandRecord) error {
+	m.commands[cmd.ID] = cmd
+	return nil
+}
+func (m *memoryActionsRepo) LeasePendingCommands(_ context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error) {
+	out := make([]*ActionCommandRecord, 0)
+	for _, cmd := range m.commands {
+		if cmd.RunnerID == runnerID && cmd.Status == "pending" {
+			cmd.Status = "leased"
+			cmd.SessionID = sessionID
+			t := now
+			cmd.LeasedAt = &t
+			out = append(out, cmd)
+			if int32(len(out)) >= limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+func (m *memoryActionsRepo) CompleteCommand(_ context.Context, id, runnerID, status string, result json.RawMessage, now time.Time) (bool, error) {
+	cmd := m.commands[id]
+	if cmd == nil || cmd.RunnerID != runnerID {
+		return false, nil
+	}
+	cmd.Status = status
+	cmd.ResultJSON = jsonOrEmpty(result)
+	t := now
+	cmd.CompletedAt = &t
+	return true, nil
 }
 
 func TestActionsRepoContract(t *testing.T) {

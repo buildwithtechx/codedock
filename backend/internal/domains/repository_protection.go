@@ -3,89 +3,96 @@ package domains
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
+
+	"codedock/backend/internal/store"
 
 	"github.com/google/uuid"
 )
 
 type postgresRouteProtectionRepository struct {
-	db *sql.DB
+	queries *store.Queries
 }
 
 func NewRouteProtectionRepository(db *sql.DB) RouteProtectionRepository {
-	return &postgresRouteProtectionRepository{db: db}
+	return &postgresRouteProtectionRepository{queries: store.New(db)}
 }
 
-type rpScanner interface {
-	Scan(dest ...any) error
+func mapRouteProtection(
+	id, projectID, hostname string,
+	enabled bool,
+	secret sql.NullString,
+	revision string,
+	appliedRevision sql.NullString,
+	updatedAt time.Time,
+) RouteProtection {
+	rp := RouteProtection{
+		ID:        id,
+		ProjectID: projectID,
+		Hostname:  hostname,
+		Enabled:   enabled,
+		Revision:  revision,
+		UpdatedAt: updatedAt,
+	}
+	if secret.Valid {
+		s := secret.String
+		rp.Secret = &s
+	}
+	if appliedRevision.Valid {
+		ar := appliedRevision.String
+		rp.AppliedRevision = &ar
+	}
+	return rp
 }
 
-func (r *postgresRouteProtectionRepository) scan(s rpScanner) (*RouteProtection, error) {
-	var (
-		rp              RouteProtection
-		secret          sql.NullString
-		appliedRevision sql.NullString
-	)
-	err := s.Scan(
-		&rp.ID,
-		&rp.ProjectID,
-		&rp.Hostname,
-		&rp.Enabled,
-		&secret,
-		&rp.Revision,
-		&appliedRevision,
-		&rp.UpdatedAt,
-	)
+func (r *postgresRouteProtectionRepository) ListByProject(ctx context.Context, projectID string) ([]RouteProtection, error) {
+	rows, err := r.queries.ListRouteProtectionsByProject(ctx, projectID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("list route protection: %w", err)
+	}
+	list := make([]RouteProtection, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapRouteProtection(
+			row.ID, row.ProjectID, row.Hostname, row.Enabled,
+			row.Secret, row.Revision, row.AppliedRevision, row.UpdatedAt,
+		))
+	}
+	return list, nil
+}
+
+func (r *postgresRouteProtectionRepository) Get(ctx context.Context, projectID, hostname string) (*RouteProtection, error) {
+	row, err := r.queries.GetRouteProtection(ctx, store.GetRouteProtectionParams{
+		ProjectID: projectID,
+		Hostname:  hostname,
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("scan route protection: %w", err)
 	}
-	if secret.Valid {
-		rp.Secret = &secret.String
-	}
-	if appliedRevision.Valid {
-		rp.AppliedRevision = &appliedRevision.String
-	}
+	rp := mapRouteProtection(
+		row.ID, row.ProjectID, row.Hostname, row.Enabled,
+		row.Secret, row.Revision, row.AppliedRevision, row.UpdatedAt,
+	)
 	return &rp, nil
 }
 
-func (r *postgresRouteProtectionRepository) ListByProject(ctx context.Context, projectID string) ([]RouteProtection, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, project_id, hostname, enabled, secret, revision, applied_revision, updated_at
-		FROM route_protection WHERE project_id = $1 ORDER BY hostname ASC`, projectID)
-	if err != nil {
-		return nil, fmt.Errorf("list route protection: %w", err)
-	}
-	defer rows.Close()
-
-	var list []RouteProtection
-	for rows.Next() {
-		rp, err := r.scan(rows)
-		if err != nil {
-			return nil, err
-		}
-		if rp != nil {
-			list = append(list, *rp)
-		}
-	}
-	return list, rows.Err()
-}
-
-func (r *postgresRouteProtectionRepository) Get(ctx context.Context, projectID, hostname string) (*RouteProtection, error) {
-	row := r.db.QueryRowContext(ctx, `
-		SELECT id, project_id, hostname, enabled, secret, revision, applied_revision, updated_at
-		FROM route_protection WHERE project_id = $1 AND hostname = $2`, projectID, hostname)
-	return r.scan(row)
-}
-
 func (r *postgresRouteProtectionRepository) GetByHostname(ctx context.Context, hostname string) (*RouteProtection, error) {
-	row := r.db.QueryRowContext(ctx, `
-		SELECT id, project_id, hostname, enabled, secret, revision, applied_revision, updated_at
-		FROM route_protection WHERE hostname = $1`, hostname)
-	return r.scan(row)
+	row, err := r.queries.GetRouteProtectionByHostname(ctx, hostname)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("scan route protection: %w", err)
+	}
+	rp := mapRouteProtection(
+		row.ID, row.ProjectID, row.Hostname, row.Enabled,
+		row.Secret, row.Revision, row.AppliedRevision, row.UpdatedAt,
+	)
+	return &rp, nil
 }
 
 func (r *postgresRouteProtectionRepository) Save(ctx context.Context, rp *RouteProtection) error {
@@ -94,22 +101,25 @@ func (r *postgresRouteProtectionRepository) Save(ctx context.Context, rp *RouteP
 	}
 	rp.UpdatedAt = time.Now().UTC()
 
-	var secretVal *string
+	var secretVal sql.NullString
 	if rp.Secret != nil && *rp.Secret != "" {
-		secretVal = rp.Secret
+		secretVal = sql.NullString{String: *rp.Secret, Valid: true}
+	}
+	var appliedRev sql.NullString
+	if rp.AppliedRevision != nil {
+		appliedRev = sql.NullString{String: *rp.AppliedRevision, Valid: true}
 	}
 
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO route_protection (id, project_id, hostname, enabled, secret, revision, applied_revision, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT (project_id, hostname) DO UPDATE SET
-			enabled = EXCLUDED.enabled,
-			secret = COALESCE(EXCLUDED.secret, route_protection.secret),
-			revision = EXCLUDED.revision,
-			applied_revision = EXCLUDED.applied_revision,
-			updated_at = EXCLUDED.updated_at`,
-		rp.ID, rp.ProjectID, rp.Hostname, rp.Enabled, secretVal, rp.Revision, rp.AppliedRevision, rp.UpdatedAt,
-	)
+	err := r.queries.SaveRouteProtection(ctx, store.SaveRouteProtectionParams{
+		ID:              rp.ID,
+		ProjectID:       rp.ProjectID,
+		Hostname:        rp.Hostname,
+		Enabled:         rp.Enabled,
+		Secret:          secretVal,
+		Revision:        rp.Revision,
+		AppliedRevision: appliedRev,
+		UpdatedAt:       rp.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("save route protection: %w", err)
 	}
@@ -117,13 +127,12 @@ func (r *postgresRouteProtectionRepository) Save(ctx context.Context, rp *RouteP
 }
 
 func (r *postgresRouteProtectionRepository) MarkApplied(ctx context.Context, projectID, hostname, revision string) error {
-	now := time.Now().UTC()
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE route_protection
-		SET applied_revision = $1, updated_at = $2
-		WHERE project_id = $3 AND hostname = $4 AND revision = $1`,
-		revision, now, projectID, hostname,
-	)
+	err := r.queries.MarkRouteProtectionApplied(ctx, store.MarkRouteProtectionAppliedParams{
+		AppliedRevision: sql.NullString{String: revision, Valid: true},
+		UpdatedAt:       time.Now().UTC(),
+		ProjectID:       projectID,
+		Hostname:        hostname,
+	})
 	if err != nil {
 		return fmt.Errorf("mark applied route protection: %w", err)
 	}
@@ -131,10 +140,10 @@ func (r *postgresRouteProtectionRepository) MarkApplied(ctx context.Context, pro
 }
 
 func (r *postgresRouteProtectionRepository) Delete(ctx context.Context, projectID, hostname string) error {
-	_, err := r.db.ExecContext(ctx, `
-		DELETE FROM route_protection WHERE project_id = $1 AND hostname = $2`,
-		projectID, hostname,
-	)
+	err := r.queries.DeleteRouteProtection(ctx, store.DeleteRouteProtectionParams{
+		ProjectID: projectID,
+		Hostname:  hostname,
+	})
 	if err != nil {
 		return fmt.Errorf("delete route protection: %w", err)
 	}

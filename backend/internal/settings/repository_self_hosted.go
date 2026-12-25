@@ -3,39 +3,48 @@ package settings
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"codedock/backend/internal/config"
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type SelfHostedConfig = config.SelfHostedConfig
 
 type SelfHostedRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewSelfHostedRepo(db *sql.DB) *SelfHostedRepo {
-	return &SelfHostedRepo{db: sqlx.NewDb(db, "pgx")}
+	return &SelfHostedRepo{queries: store.New(db)}
 }
 
 func (r *SelfHostedRepo) Load(ctx context.Context) (*config.SelfHostedConfig, error) {
-	var stored config.SelfHostedConfig
-	err := r.db.QueryRowContext(ctx, `SELECT jwt_secret, refresh_secret, telemetry_salt, tls_email, wildcard_domain FROM self_hosted_config WHERE id = 'global'`).Scan(&stored.JWTSecret, &stored.RefreshSecret, &stored.TelemetrySalt, &stored.TLSEmail, &stored.WildcardDomain)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetSelfHostedConfig(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		return &config.SelfHostedConfig{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load self-hosted configuration: %w", err)
 	}
-	return &stored, nil
+	return &config.SelfHostedConfig{
+		JWTSecret:      row.JwtSecret,
+		RefreshSecret:  row.RefreshSecret,
+		TelemetrySalt:  row.TelemetrySalt,
+		TLSEmail:       row.TlsEmail,
+		WildcardDomain: row.WildcardDomain,
+	}, nil
 }
 
 func (r *SelfHostedRepo) Save(ctx context.Context, stored *config.SelfHostedConfig) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO self_hosted_config (id, jwt_secret, refresh_secret, telemetry_salt, tls_email, wildcard_domain, updated_at)
-		VALUES ('global', $1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
-		ON CONFLICT (id) DO UPDATE SET jwt_secret = excluded.jwt_secret, refresh_secret = excluded.refresh_secret, telemetry_salt = excluded.telemetry_salt, tls_email = excluded.tls_email, wildcard_domain = excluded.wildcard_domain, updated_at = CURRENT_TIMESTAMP`,
-		stored.JWTSecret, stored.RefreshSecret, stored.TelemetrySalt, stored.TLSEmail, stored.WildcardDomain)
+	err := r.queries.UpsertSelfHostedConfig(ctx, store.UpsertSelfHostedConfigParams{
+		JwtSecret:      stored.JWTSecret,
+		RefreshSecret:  stored.RefreshSecret,
+		TelemetrySalt:  stored.TelemetrySalt,
+		TlsEmail:       stored.TLSEmail,
+		WildcardDomain: stored.WildcardDomain,
+	})
 	if err != nil {
 		return fmt.Errorf("save self-hosted configuration: %w", err)
 	}

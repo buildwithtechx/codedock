@@ -7,22 +7,20 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type RedisSnapshotRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewRedisSnapshotRepo(db *sql.DB) *RedisSnapshotRepo {
-	return &RedisSnapshotRepo{db: sqlx.NewDb(db, "pgx")}
+	return &RedisSnapshotRepo{queries: store.New(db)}
 }
 
-func nullableID(id string) any {
-	if id == "" {
-		return nil
-	}
-	return id
+func nullableID(id string) sql.NullString {
+	return sql.NullString{String: id, Valid: id != ""}
 }
 
 func (r *RedisSnapshotRepo) Create(ctx context.Context, snapshot *RedisSnapshot) error {
@@ -32,22 +30,58 @@ func (r *RedisSnapshotRepo) Create(ctx context.Context, snapshot *RedisSnapshot)
 	if snapshot.CreatedAt == "" {
 		snapshot.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO redis_snapshots(id,database_id,project_id,cluster_id,s3_destination_id,s3_key,size_bytes,status,error,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, snapshot.ID, snapshot.DatabaseID, snapshot.ProjectID, snapshot.ClusterID, nullableID(snapshot.S3DestinationID), snapshot.S3Key, snapshot.SizeBytes, snapshot.Status, snapshot.Error, snapshot.CreatedAt)
-	return err
+	return r.queries.CreateRedisSnapshot(ctx, store.CreateRedisSnapshotParams{
+		ID:              snapshot.ID,
+		DatabaseID:      snapshot.DatabaseID,
+		ProjectID:       snapshot.ProjectID,
+		ClusterID:       snapshot.ClusterID,
+		S3DestinationID: nullableID(snapshot.S3DestinationID),
+		S3Key:           snapshot.S3Key,
+		SizeBytes:       int32(snapshot.SizeBytes),
+		Status:          snapshot.Status,
+		Error:           snapshot.Error,
+		CreatedAt:       snapshot.CreatedAt,
+	})
 }
 
 func (r *RedisSnapshotRepo) List(ctx context.Context, databaseID string) ([]RedisSnapshot, error) {
-	result := []RedisSnapshot{}
-	if err := r.db.SelectContext(ctx, &result, `SELECT id,database_id,project_id,cluster_id,COALESCE(s3_destination_id,'') AS s3_destination_id,s3_key,size_bytes,status,error,created_at FROM redis_snapshots WHERE database_id=$1 ORDER BY created_at DESC`, databaseID); err != nil {
+	rows, err := r.queries.ListRedisSnapshotsByDatabase(ctx, databaseID)
+	if err != nil {
 		return nil, fmt.Errorf("list redis snapshots: %w", err)
+	}
+	result := make([]RedisSnapshot, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, RedisSnapshot{
+			ID:              row.ID,
+			DatabaseID:      row.DatabaseID,
+			ProjectID:       row.ProjectID,
+			ClusterID:       row.ClusterID,
+			S3DestinationID: row.S3DestinationID,
+			S3Key:           row.S3Key,
+			SizeBytes:       int64(row.SizeBytes),
+			Status:          row.Status,
+			Error:           row.Error,
+			CreatedAt:       row.CreatedAt,
+		})
 	}
 	return result, nil
 }
 
 func (r *RedisSnapshotRepo) Get(ctx context.Context, id string) (*RedisSnapshot, error) {
-	var snapshot RedisSnapshot
-	if err := r.db.GetContext(ctx, &snapshot, `SELECT id,database_id,project_id,cluster_id,COALESCE(s3_destination_id,'') AS s3_destination_id,s3_key,size_bytes,status,error,created_at FROM redis_snapshots WHERE id=$1`, id); err != nil {
+	row, err := r.queries.GetRedisSnapshotByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	return &snapshot, nil
+	return &RedisSnapshot{
+		ID:              row.ID,
+		DatabaseID:      row.DatabaseID,
+		ProjectID:       row.ProjectID,
+		ClusterID:       row.ClusterID,
+		S3DestinationID: row.S3DestinationID,
+		S3Key:           row.S3Key,
+		SizeBytes:       int64(row.SizeBytes),
+		Status:          row.Status,
+		Error:           row.Error,
+		CreatedAt:       row.CreatedAt,
+	}, nil
 }

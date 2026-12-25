@@ -4,65 +4,74 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"strings"
 	"time"
 
+	"codedock/backend/internal/store"
+
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
 )
 
 type gitAppRepo struct {
-	db    *sqlx.DB
-	vault Encryptor
+	queries *store.Queries
+	vault   Encryptor
 }
 
 func NewGitAppRepository(db *sql.DB, vault Encryptor) GitAppRepository {
-	return &gitAppRepo{db: sqlx.NewDb(db, "pgx"), vault: vault}
+	return &gitAppRepo{queries: store.New(db), vault: vault}
+}
+
+func maskSecret(s string) string {
+	if s != "" {
+		return "********"
+	}
+	return ""
 }
 
 func (r *gitAppRepo) ListGithubApps(ctx context.Context) ([]GithubApp, error) {
-	query := `SELECT id, name, app_id, installation_id, client_id, client_secret, webhook_secret, private_key, is_public, created_at, updated_at FROM github_apps`
-	var apps []GithubApp
-	if err := r.db.SelectContext(ctx, &apps, query); err != nil {
+	rows, err := r.queries.ListGithubApps(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if apps == nil {
-		apps = make([]GithubApp, 0)
-	}
-	for i := range apps {
-		if apps[i].ClientSecret != "" {
-			apps[i].ClientSecret = "********"
-		}
-		if apps[i].WebhookSecret != "" {
-			apps[i].WebhookSecret = "********"
-		}
-		if apps[i].PrivateKey != "" {
-			apps[i].PrivateKey = "********"
-		}
+	apps := make([]GithubApp, 0, len(rows))
+	for _, row := range rows {
+		apps = append(apps, GithubApp{
+			ID:             row.ID,
+			Name:           row.Name,
+			AppID:          row.AppID,
+			InstallationID: row.InstallationID,
+			ClientID:       row.ClientID,
+			ClientSecret:   maskSecret(row.ClientSecret),
+			WebhookSecret:  maskSecret(row.WebhookSecret),
+			PrivateKey:     maskSecret(row.PrivateKey),
+			IsPublic:       row.IsPublic,
+			CreatedAt:      row.CreatedAt,
+			UpdatedAt:      row.UpdatedAt,
+		})
 	}
 	return apps, nil
 }
 
 func (r *gitAppRepo) GetGithubApp(ctx context.Context, id string) (*GithubApp, error) {
-	query := `SELECT id, name, app_id, installation_id, client_id, client_secret, webhook_secret, private_key, is_public, created_at, updated_at FROM github_apps WHERE id = $1`
-	var a GithubApp
-	if err := r.db.GetContext(ctx, &a, query, id); err != nil {
+	row, err := r.queries.GetGithubAppByID(ctx, id)
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrAppNotFound
 		}
 		return nil, err
 	}
-	if a.ClientSecret != "" {
-		a.ClientSecret = "********"
-	}
-	if a.WebhookSecret != "" {
-		a.WebhookSecret = "********"
-	}
-	if a.PrivateKey != "" {
-		a.PrivateKey = "********"
-	}
-	return &a, nil
+	return &GithubApp{
+		ID:             row.ID,
+		Name:           row.Name,
+		AppID:          row.AppID,
+		InstallationID: row.InstallationID,
+		ClientID:       row.ClientID,
+		ClientSecret:   maskSecret(row.ClientSecret),
+		WebhookSecret:  maskSecret(row.WebhookSecret),
+		PrivateKey:     maskSecret(row.PrivateKey),
+		IsPublic:       row.IsPublic,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
+	}, nil
 }
 
 func (r *gitAppRepo) SaveGithubApp(ctx context.Context, app *GithubApp) error {
@@ -75,31 +84,21 @@ func (r *gitAppRepo) SaveGithubApp(ctx context.Context, app *GithubApp) error {
 	}
 	app.UpdatedAt = now
 
-	columns := []string{"id", "name", "app_id", "installation_id", "client_id", "client_secret", "webhook_secret", "private_key", "is_public", "created_at", "updated_at"}
-	values := []any{app.ID, app.Name, app.AppID, app.InstallationID, app.ClientID, app.ClientSecret, app.WebhookSecret, app.PrivateKey, app.IsPublic, app.CreatedAt, app.UpdatedAt}
-
-	placeholders := make([]string, len(columns))
-	updates := make([]string, 0, len(columns))
-	for i, col := range columns {
-		placeholders[i] = fmt.Sprintf("$%d", i+1)
-		if col != "id" && col != "created_at" && col != "updated_at" {
-			updates = append(updates, fmt.Sprintf("%s=excluded.%s", col, col))
-		}
-	}
-
-	query := fmt.Sprintf(`
-		INSERT INTO github_apps (%s)
-		VALUES (%s)
-		ON CONFLICT(id) DO UPDATE SET
-			%s,
-			updated_at=CURRENT_TIMESTAMP
-	`, strings.Join(columns, ", "), strings.Join(placeholders, ", "), strings.Join(updates, ",\n\t\t\t"))
-
-	_, err := r.db.ExecContext(ctx, query, values...)
-	return err
+	return r.queries.UpsertGithubApp(ctx, store.UpsertGithubAppParams{
+		ID:             app.ID,
+		Name:           app.Name,
+		AppID:          app.AppID,
+		InstallationID: app.InstallationID,
+		ClientID:       app.ClientID,
+		ClientSecret:   app.ClientSecret,
+		WebhookSecret:  app.WebhookSecret,
+		PrivateKey:     app.PrivateKey,
+		IsPublic:       app.IsPublic,
+		CreatedAt:      app.CreatedAt,
+		UpdatedAt:      app.UpdatedAt,
+	})
 }
 
 func (r *gitAppRepo) DeleteGithubApp(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM github_apps WHERE id = $1", id)
-	return err
+	return r.queries.DeleteGithubApp(ctx, id)
 }

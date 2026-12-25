@@ -4,51 +4,85 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type postgresRepository struct {
-	db    *sql.DB
-	vault Vault
+	queries *store.Queries
+	vault   Vault
 }
 
 func NewRepository(db *sql.DB, vault Vault) Repository {
-	return &postgresRepository{db: db, vault: vault}
+	return &postgresRepository{queries: store.New(db), vault: vault}
 }
 
-func (r *postgresRepository) Create(ctx context.Context, server *Server) error {
+func nullTimeFromPtr(t *time.Time) sql.NullTime {
+	if t == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *t, Valid: true}
+}
+
+func nullInt64FromPtr(v *int64) sql.NullInt64 {
+	if v == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *v, Valid: true}
+}
+
+func (r *postgresRepository) encryptSSHSecrets(server *Server) (string, string, string, error) {
 	sshKey, err := r.encryptSecret(server.SSHKey)
 	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH key: %w", err)
+		return "", "", "", fmt.Errorf("failed to encrypt SSH key: %w", err)
 	}
 	sshPrivateKey, err := r.encryptSecret(server.SSHPrivateKey)
 	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH private key: %w", err)
+		return "", "", "", fmt.Errorf("failed to encrypt SSH private key: %w", err)
 	}
 	sshPassword, err := r.encryptSecret(server.SSHPassword)
 	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH password: %w", err)
+		return "", "", "", fmt.Errorf("failed to encrypt SSH password: %w", err)
 	}
-	var lastSeenAt any
-	if server.LastSeenAt != nil {
-		lastSeenAt = *server.LastSeenAt
+	return sshKey, sshPrivateKey, sshPassword, nil
+}
+
+func (r *postgresRepository) Create(ctx context.Context, server *Server) error {
+	sshKey, sshPrivateKey, sshPassword, err := r.encryptSSHSecrets(server)
+	if err != nil {
+		return err
 	}
-	query := `
-		INSERT INTO servers (
-			id, user_id, name, ip_address, is_local,
-			ssh_host, ssh_port, ssh_user, ssh_auth_method,
-			ssh_key, ssh_private_key, ssh_password, ssh_transport, ssh_jump_host,
-			status, provider, external_id, region, server_type, worker_token, last_seen_at, metrics, build_cache_budget_bytes, created_at, updated_at
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
-	`
-	_, err = r.db.ExecContext(ctx, query,
-		server.ID, server.UserID, server.Name, server.IPAddress, server.IsLocal,
-		server.SSHHost, server.SSHPort, server.SSHUser, server.SSHAuthMethod,
-		sshKey, sshPrivateKey, sshPassword, server.SSHTransport, server.SSHJumpHost,
-		server.Status, server.Provider, server.ExternalID, server.Region, server.ServerType, server.WorkerToken, lastSeenAt, string(server.Metrics), server.BuildCacheBudgetBytes, server.CreatedAt, server.UpdatedAt,
-	)
+	err = r.queries.CreateServer(ctx, store.CreateServerParams{
+		ID:                    server.ID,
+		UserID:                server.UserID,
+		Name:                  server.Name,
+		IpAddress:             server.IPAddress,
+		IsLocal:               server.IsLocal,
+		SshHost:               server.SSHHost,
+		SshPort:               int32(server.SSHPort),
+		SshUser:               server.SSHUser,
+		SshAuthMethod:         server.SSHAuthMethod,
+		SshKey:                sshKey,
+		SshPrivateKey:         sshPrivateKey,
+		SshPassword:           sshPassword,
+		SshTransport:          server.SSHTransport,
+		SshJumpHost:           server.SSHJumpHost,
+		Status:                string(server.Status),
+		Provider:              server.Provider,
+		ExternalID:            server.ExternalID,
+		Region:                server.Region,
+		ServerType:            server.ServerType,
+		WorkerToken:           server.WorkerToken,
+		LastSeenAt:            nullTimeFromPtr(server.LastSeenAt),
+		Metrics:               string(server.Metrics),
+		BuildCacheBudgetBytes: nullInt64FromPtr(server.BuildCacheBudgetBytes),
+		CreatedAt:             server.CreatedAt,
+		UpdatedAt:             server.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create server: %w", err)
 	}
@@ -56,91 +90,151 @@ func (r *postgresRepository) Create(ctx context.Context, server *Server) error {
 }
 
 func (r *postgresRepository) Update(ctx context.Context, server *Server) error {
-	sshKey, err := r.encryptSecret(server.SSHKey)
+	sshKey, sshPrivateKey, sshPassword, err := r.encryptSSHSecrets(server)
 	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH key: %w", err)
+		return err
 	}
-	sshPrivateKey, err := r.encryptSecret(server.SSHPrivateKey)
-	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH private key: %w", err)
-	}
-	sshPassword, err := r.encryptSecret(server.SSHPassword)
-	if err != nil {
-		return fmt.Errorf("failed to encrypt SSH password: %w", err)
-	}
-	query := `
-		UPDATE servers SET
-			name = $1,
-			ip_address = $2,
-			is_local = $3,
-			ssh_host = $4,
-			ssh_port = $5,
-			ssh_user = $6,
-			ssh_auth_method = $7,
-			ssh_key = $8,
-			ssh_private_key = $9,
-			ssh_password = $10,
-			ssh_transport = $11,
-			ssh_jump_host = $12,
-			status = $13,
-			provider = $14,
-			external_id = $15,
-			region = $16,
-			server_type = $17,
-			build_cache_budget_bytes = $18,
-			updated_at = $19
-		WHERE id = $20
-	`
-	_, err = r.db.ExecContext(ctx, query,
-		server.Name, server.IPAddress, server.IsLocal,
-		server.SSHHost, server.SSHPort, server.SSHUser, server.SSHAuthMethod,
-		sshKey, sshPrivateKey, sshPassword, server.SSHTransport, server.SSHJumpHost,
-		server.Status, server.Provider, server.ExternalID, server.Region, server.ServerType, server.BuildCacheBudgetBytes, server.UpdatedAt, server.ID,
-	)
+	err = r.queries.UpdateServer(ctx, store.UpdateServerParams{
+		Name:                  server.Name,
+		IpAddress:             server.IPAddress,
+		IsLocal:               server.IsLocal,
+		SshHost:               server.SSHHost,
+		SshPort:               int32(server.SSHPort),
+		SshUser:               server.SSHUser,
+		SshAuthMethod:         server.SSHAuthMethod,
+		SshKey:                sshKey,
+		SshPrivateKey:         sshPrivateKey,
+		SshPassword:           sshPassword,
+		SshTransport:          server.SSHTransport,
+		SshJumpHost:           server.SSHJumpHost,
+		Status:                string(server.Status),
+		Provider:              server.Provider,
+		ExternalID:            server.ExternalID,
+		Region:                server.Region,
+		ServerType:            server.ServerType,
+		BuildCacheBudgetBytes: nullInt64FromPtr(server.BuildCacheBudgetBytes),
+		UpdatedAt:             server.UpdatedAt,
+		ID:                    server.ID,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to update server: %w", err)
 	}
 	return nil
 }
 
-const serverSelectColumns = `
-	id, user_id, name, ip_address, COALESCE(is_local, FALSE),
-	COALESCE(ssh_host, ''), COALESCE(ssh_port, 22), COALESCE(ssh_user, 'root'),
-	COALESCE(ssh_auth_method, 'key'), COALESCE(ssh_key, ''), COALESCE(ssh_private_key, ''),
-	COALESCE(ssh_password, ''), COALESCE(ssh_transport, 'direct'), COALESCE(ssh_jump_host, ''),
-	status, COALESCE(provider, ''), COALESCE(external_id, ''), COALESCE(region, ''), COALESCE(server_type, ''),
-	worker_token, last_seen_at, metrics, build_cache_budget_bytes, created_at, updated_at
-`
+func (r *postgresRepository) mapServer(
+	id, userID, name, ipAddress string,
+	isLocal bool,
+	sshHost string,
+	sshPort int32,
+	sshUser, sshAuthMethod, sshKey, sshPrivateKey, sshPassword, sshTransport, sshJumpHost string,
+	status, provider, externalID, region, serverType, workerToken string,
+	lastSeenAt sql.NullTime,
+	metrics string,
+	buildCacheBudget sql.NullInt64,
+	createdAt, updatedAt time.Time,
+) (*Server, error) {
+	s := &Server{
+		ID:            id,
+		UserID:        userID,
+		Name:          name,
+		IPAddress:     ipAddress,
+		IsLocal:       isLocal,
+		SSHHost:       sshHost,
+		SSHPort:       int(sshPort),
+		SSHUser:       sshUser,
+		SSHAuthMethod: sshAuthMethod,
+		SSHKey:        sshKey,
+		SSHPrivateKey: sshPrivateKey,
+		SSHPassword:   sshPassword,
+		SSHTransport:  sshTransport,
+		SSHJumpHost:   sshJumpHost,
+		Status:        ServerStatus(status),
+		Provider:      provider,
+		ExternalID:    externalID,
+		Region:        region,
+		ServerType:    serverType,
+		WorkerToken:   workerToken,
+		CreatedAt:     createdAt,
+		UpdatedAt:     updatedAt,
+	}
+	if lastSeenAt.Valid {
+		t := lastSeenAt.Time
+		s.LastSeenAt = &t
+	}
+	if buildCacheBudget.Valid {
+		b := buildCacheBudget.Int64
+		s.BuildCacheBudgetBytes = &b
+	}
+	if metrics != "" {
+		s.Metrics = json.RawMessage(metrics)
+	} else {
+		s.Metrics = json.RawMessage("{}")
+	}
+	if err := r.decryptSecrets(s); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
 
 func (r *postgresRepository) GetByID(ctx context.Context, id string) (*Server, error) {
-	query := fmt.Sprintf(`SELECT %s FROM servers WHERE id = $1`, serverSelectColumns)
-	row := r.db.QueryRowContext(ctx, query, id)
-	return r.scanRow(row)
+	row, err := r.queries.GetServerByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan server: %w", err)
+	}
+	return r.mapServer(
+		row.ID, row.UserID, row.Name, row.IpAddress, row.IsLocal,
+		row.SshHost, row.SshPort, row.SshUser, row.SshAuthMethod,
+		row.SshKey, row.SshPrivateKey, row.SshPassword, row.SshTransport, row.SshJumpHost,
+		row.Status, row.Provider, row.ExternalID, row.Region, row.ServerType, row.WorkerToken,
+		row.LastSeenAt, row.Metrics, row.BuildCacheBudgetBytes, row.CreatedAt, row.UpdatedAt,
+	)
 }
 
 func (r *postgresRepository) GetByToken(ctx context.Context, token string) (*Server, error) {
-	query := fmt.Sprintf(`SELECT %s FROM servers WHERE worker_token = $1`, serverSelectColumns)
-	row := r.db.QueryRowContext(ctx, query, token)
-	return r.scanRow(row)
+	row, err := r.queries.GetServerByWorkerToken(ctx, token)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan server: %w", err)
+	}
+	return r.mapServer(
+		row.ID, row.UserID, row.Name, row.IpAddress, row.IsLocal,
+		row.SshHost, row.SshPort, row.SshUser, row.SshAuthMethod,
+		row.SshKey, row.SshPrivateKey, row.SshPassword, row.SshTransport, row.SshJumpHost,
+		row.Status, row.Provider, row.ExternalID, row.Region, row.ServerType, row.WorkerToken,
+		row.LastSeenAt, row.Metrics, row.BuildCacheBudgetBytes, row.CreatedAt, row.UpdatedAt,
+	)
 }
 
 func (r *postgresRepository) ListByUser(ctx context.Context, userID string, search string) ([]*Server, error) {
 	search = strings.TrimSpace(search)
 	pattern := "%" + search + "%"
-	query := fmt.Sprintf(`SELECT %s FROM servers WHERE (user_id = $1 OR (user_id = 'system' AND is_local = TRUE)) AND ($2 = '' OR name ILIKE $3 OR ssh_host ILIKE $3) ORDER BY created_at DESC`, serverSelectColumns)
-	rows, err := r.db.QueryContext(ctx, query, userID, search, pattern)
+	rows, err := r.queries.ListServersByUser(ctx, store.ListServersByUserParams{
+		UserID:  userID,
+		Column2: search,
+		Name:    pattern,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list servers: %w", err)
 	}
-	defer rows.Close()
-
-	var servers []*Server
-	for rows.Next() {
-		server, err := r.scanRows(rows)
+	servers := make([]*Server, 0, len(rows))
+	for _, row := range rows {
+		s, err := r.mapServer(
+			row.ID, row.UserID, row.Name, row.IpAddress, row.IsLocal,
+			row.SshHost, row.SshPort, row.SshUser, row.SshAuthMethod,
+			row.SshKey, row.SshPrivateKey, row.SshPassword, row.SshTransport, row.SshJumpHost,
+			row.Status, row.Provider, row.ExternalID, row.Region, row.ServerType, row.WorkerToken,
+			row.LastSeenAt, row.Metrics, row.BuildCacheBudgetBytes, row.CreatedAt, row.UpdatedAt,
+		)
 		if err != nil {
 			return nil, err
 		}
-		servers = append(servers, server)
+		servers = append(servers, s)
 	}
 	return servers, nil
 }
@@ -150,89 +244,32 @@ func (r *postgresRepository) SearchIDsByName(ctx context.Context, term string, l
 		limit = 200
 	}
 	pattern := "%" + strings.TrimSpace(term) + "%"
-	rows, err := r.db.QueryContext(ctx, `SELECT id FROM servers WHERE name ILIKE $1 OR ssh_host ILIKE $1 LIMIT $2`, pattern, limit)
+	ids, err := r.queries.SearchServerIDsByName(ctx, store.SearchServerIDsByNameParams{
+		Name:  pattern,
+		Limit: int32(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("search server ids by name: %w", err)
 	}
-	defer rows.Close()
-	ids := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan server id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
 func (r *postgresRepository) UpdateStatus(ctx context.Context, id string, status ServerStatus) error {
-	query := `UPDATE servers SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`
-	_, err := r.db.ExecContext(ctx, query, status, id)
-	return err
+	return r.queries.UpdateServerStatus(ctx, store.UpdateServerStatusParams{
+		Status: string(status),
+		ID:     id,
+	})
 }
 
 func (r *postgresRepository) UpdateMetrics(ctx context.Context, id string, metricsJSON []byte) error {
-	query := `UPDATE servers SET metrics = $1, last_seen_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`
-	_, err := r.db.ExecContext(ctx, query, string(metricsJSON), id)
-	return err
+	return r.queries.UpdateServerMetrics(ctx, store.UpdateServerMetricsParams{
+		Metrics: string(metricsJSON),
+		ID:      id,
+	})
 }
 
 func (r *postgresRepository) Delete(ctx context.Context, id string) error {
-	query := `DELETE FROM servers WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
-}
-
-func (r *postgresRepository) scanRow(row *sql.Row) (*Server, error) {
-	var s Server
-	var metricsRaw sql.NullString
-	err := row.Scan(
-		&s.ID, &s.UserID, &s.Name, &s.IPAddress, &s.IsLocal,
-		&s.SSHHost, &s.SSHPort, &s.SSHUser, &s.SSHAuthMethod,
-		&s.SSHKey, &s.SSHPrivateKey, &s.SSHPassword, &s.SSHTransport, &s.SSHJumpHost,
-		&s.Status, &s.Provider, &s.ExternalID, &s.Region, &s.ServerType,
-		&s.WorkerToken, &s.LastSeenAt, &metricsRaw, &s.BuildCacheBudgetBytes, &s.CreatedAt, &s.UpdatedAt,
-	)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to scan server: %w", err)
-	}
-	if metricsRaw.Valid && metricsRaw.String != "" {
-		s.Metrics = json.RawMessage(metricsRaw.String)
-	} else {
-		s.Metrics = json.RawMessage("{}")
-	}
-	if err := r.decryptSecrets(&s); err != nil {
-		return nil, err
-	}
-	return &s, nil
-}
-
-func (r *postgresRepository) scanRows(rows *sql.Rows) (*Server, error) {
-	var s Server
-	var metricsRaw sql.NullString
-	err := rows.Scan(
-		&s.ID, &s.UserID, &s.Name, &s.IPAddress, &s.IsLocal,
-		&s.SSHHost, &s.SSHPort, &s.SSHUser, &s.SSHAuthMethod,
-		&s.SSHKey, &s.SSHPrivateKey, &s.SSHPassword, &s.SSHTransport, &s.SSHJumpHost,
-		&s.Status, &s.Provider, &s.ExternalID, &s.Region, &s.ServerType,
-		&s.WorkerToken, &s.LastSeenAt, &metricsRaw, &s.BuildCacheBudgetBytes, &s.CreatedAt, &s.UpdatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to scan server: %w", err)
-	}
-	if metricsRaw.Valid && metricsRaw.String != "" {
-		s.Metrics = json.RawMessage(metricsRaw.String)
-	} else {
-		s.Metrics = json.RawMessage("{}")
-	}
-	if err := r.decryptSecrets(&s); err != nil {
-		return nil, err
-	}
-	return &s, nil
+	return r.queries.DeleteServer(ctx, id)
 }
 
 func (r *postgresRepository) encryptSecret(value string) (string, error) {
@@ -249,19 +286,12 @@ func (r *postgresRepository) decryptSecrets(server *Server) error {
 	if r.vault == nil {
 		return nil
 	}
-	if server.SSHKey != "" {
-		if value, err := r.vault.Decrypt(server.SSHKey); err == nil {
-			server.SSHKey = value
+	for _, field := range []*string{&server.SSHKey, &server.SSHPrivateKey, &server.SSHPassword} {
+		if *field == "" {
+			continue
 		}
-	}
-	if server.SSHPrivateKey != "" {
-		if value, err := r.vault.Decrypt(server.SSHPrivateKey); err == nil {
-			server.SSHPrivateKey = value
-		}
-	}
-	if server.SSHPassword != "" {
-		if value, err := r.vault.Decrypt(server.SSHPassword); err == nil {
-			server.SSHPassword = value
+		if value, err := r.vault.Decrypt(*field); err == nil {
+			*field = value
 		}
 	}
 	return nil

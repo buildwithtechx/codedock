@@ -4,54 +4,67 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type serviceVolumeRepo struct {
-	db *sqlx.DB
+	q *store.Queries
 }
 
-const serviceVolumeColumns = `id, service_id, host_path, container_path, created_at`
-
 func NewServiceVolumeRepo(db *sql.DB) ServiceVolumeRepository {
-	return &serviceVolumeRepo{db: sqlx.NewDb(db, "pgx")}
+	return &serviceVolumeRepo{q: store.New(db)}
+}
+
+func toServiceVolume(row store.ServiceVolume) ServiceVolume {
+	return ServiceVolume{
+		ID:            row.ID,
+		ServiceID:     row.ServiceID,
+		HostPath:      row.HostPath,
+		ContainerPath: row.ContainerPath,
+		CreatedAt:     row.CreatedAt,
+	}
 }
 
 func (r *serviceVolumeRepo) Create(ctx context.Context, volume *ServiceVolume) error {
-	query := `
-		INSERT INTO service_volumes (id, service_id, host_path, container_path, created_at)
-		VALUES (:id, :service_id, :host_path, :container_path, :created_at)
-	`
-	_, err := r.db.NamedExecContext(ctx, query, volume)
-	return err
+	return r.q.CreateServiceVolume(ctx, store.CreateServiceVolumeParams{
+		ID:            volume.ID,
+		ServiceID:     volume.ServiceID,
+		HostPath:      volume.HostPath,
+		ContainerPath: volume.ContainerPath,
+		CreatedAt:     volume.CreatedAt,
+	})
 }
 
 func (r *serviceVolumeRepo) GetByID(ctx context.Context, id string) (*ServiceVolume, error) {
-	var volume ServiceVolume
-	query := `SELECT ` + serviceVolumeColumns + ` FROM service_volumes WHERE id = $1`
-	err := r.db.GetContext(ctx, &volume, query, id)
-	return &volume, err
+	row, err := r.q.GetServiceVolumeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	volume := toServiceVolume(row)
+	return &volume, nil
 }
 
 func (r *serviceVolumeRepo) ListByService(ctx context.Context, serviceID string) ([]ServiceVolume, error) {
-	var volumes []ServiceVolume
-	query := `SELECT ` + serviceVolumeColumns + ` FROM service_volumes WHERE service_id = $1 ORDER BY created_at DESC`
-	err := r.db.SelectContext(ctx, &volumes, query, serviceID)
-	return volumes, err
+	rows, err := r.q.ListServiceVolumesByService(ctx, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	volumes := make([]ServiceVolume, 0, len(rows))
+	for _, row := range rows {
+		volumes = append(volumes, toServiceVolume(row))
+	}
+	return volumes, nil
 }
 
 func (r *serviceVolumeRepo) Update(ctx context.Context, volume *ServiceVolume) error {
-	query := `
-		UPDATE service_volumes
-		SET host_path = :host_path, container_path = :container_path
-		WHERE id = :id AND service_id = :service_id
-	`
-	_, err := r.db.NamedExecContext(ctx, query, volume)
-	return err
+	return r.q.UpdateServiceVolume(ctx, store.UpdateServiceVolumeParams{
+		HostPath:      volume.HostPath,
+		ContainerPath: volume.ContainerPath,
+		ID:            volume.ID,
+		ServiceID:     volume.ServiceID,
+	})
 }
 
 func (r *serviceVolumeRepo) Delete(ctx context.Context, id string) error {
-	query := `DELETE FROM service_volumes WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
+	return r.q.DeleteServiceVolume(ctx, id)
 }

@@ -9,15 +9,48 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type PasskeyRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewPasskeyRepo(db *sql.DB) *PasskeyRepo {
-	return &PasskeyRepo{db: sqlx.NewDb(db, "pgx")}
+	return &PasskeyRepo{queries: store.New(db)}
+}
+
+func toNullTime(t *time.Time) sql.NullTime {
+	if t == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *t, Valid: true}
+}
+
+func fromNullTime(nt sql.NullTime) *time.Time {
+	if !nt.Valid {
+		return nil
+	}
+	t := nt.Time
+	return &t
+}
+
+func toPasskeyCredential(row store.PasskeyCredential) *PasskeyCredential {
+	return &PasskeyCredential{
+		ID:           row.ID,
+		UserID:       row.UserID,
+		Name:         row.Name,
+		CredentialID: row.CredentialID,
+		PublicKey:    row.PublicKey,
+		Counter:      row.Counter,
+		DeviceType:   row.DeviceType,
+		BackedUp:     row.BackedUp,
+		Transports:   row.Transports,
+		AAGUID:       row.Aaguid,
+		CreatedAt:    row.CreatedAt,
+		LastUsedAt:   fromNullTime(row.LastUsedAt),
+	}
 }
 
 func (r *PasskeyRepo) CreateCredential(ctx context.Context, cred *PasskeyCredential) error {
@@ -27,15 +60,20 @@ func (r *PasskeyRepo) CreateCredential(ctx context.Context, cred *PasskeyCredent
 	if cred.CreatedAt.IsZero() {
 		cred.CreatedAt = time.Now().UTC()
 	}
-
-	query := `INSERT INTO passkey_credentials 
-	          (id, user_id, name, credential_id, public_key, counter, device_type, backed_up, transports, aaguid, created_at, last_used_at)
-	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
-	_, err := r.db.ExecContext(ctx, query,
-		cred.ID, cred.UserID, cred.Name, cred.CredentialID, cred.PublicKey,
-		cred.Counter, cred.DeviceType, cred.BackedUp, cred.Transports, cred.AAGUID,
-		cred.CreatedAt, cred.LastUsedAt,
-	)
+	err := r.queries.CreatePasskeyCredential(ctx, store.CreatePasskeyCredentialParams{
+		ID:           cred.ID,
+		UserID:       cred.UserID,
+		Name:         cred.Name,
+		CredentialID: cred.CredentialID,
+		PublicKey:    cred.PublicKey,
+		Counter:      cred.Counter,
+		DeviceType:   cred.DeviceType,
+		BackedUp:     cred.BackedUp,
+		Transports:   cred.Transports,
+		Aaguid:       cred.AAGUID,
+		CreatedAt:    cred.CreatedAt,
+		LastUsedAt:   toNullTime(cred.LastUsedAt),
+	})
 	if err != nil {
 		return fmt.Errorf("create passkey credential: %w", err)
 	}
@@ -43,68 +81,45 @@ func (r *PasskeyRepo) CreateCredential(ctx context.Context, cred *PasskeyCredent
 }
 
 func (r *PasskeyRepo) GetCredentialByID(ctx context.Context, id string) (*PasskeyCredential, error) {
-	query := `SELECT id, user_id, name, credential_id, public_key, counter, device_type, backed_up, transports, aaguid, created_at, last_used_at
-	          FROM passkey_credentials WHERE id = $1`
-	var cred PasskeyCredential
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&cred.ID, &cred.UserID, &cred.Name, &cred.CredentialID, &cred.PublicKey,
-		&cred.Counter, &cred.DeviceType, &cred.BackedUp, &cred.Transports, &cred.AAGUID,
-		&cred.CreatedAt, &cred.LastUsedAt,
-	)
+	row, err := r.queries.GetPasskeyCredentialByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("passkey credential not found")
 		}
 		return nil, fmt.Errorf("get passkey credential by id: %w", err)
 	}
-	return &cred, nil
+	return toPasskeyCredential(row), nil
 }
 
 func (r *PasskeyRepo) GetCredentialByCredentialID(ctx context.Context, credentialID string) (*PasskeyCredential, error) {
-	query := `SELECT id, user_id, name, credential_id, public_key, counter, device_type, backed_up, transports, aaguid, created_at, last_used_at
-	          FROM passkey_credentials WHERE credential_id = $1`
-	var cred PasskeyCredential
-	err := r.db.QueryRowContext(ctx, query, credentialID).Scan(
-		&cred.ID, &cred.UserID, &cred.Name, &cred.CredentialID, &cred.PublicKey,
-		&cred.Counter, &cred.DeviceType, &cred.BackedUp, &cred.Transports, &cred.AAGUID,
-		&cred.CreatedAt, &cred.LastUsedAt,
-	)
+	row, err := r.queries.GetPasskeyCredentialByCredentialID(ctx, credentialID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("passkey credential not found")
 		}
 		return nil, fmt.Errorf("get passkey credential by credential id: %w", err)
 	}
-	return &cred, nil
+	return toPasskeyCredential(row), nil
 }
 
 func (r *PasskeyRepo) ListCredentialsByUserID(ctx context.Context, userID string) ([]*PasskeyCredential, error) {
-	query := `SELECT id, user_id, name, credential_id, public_key, counter, device_type, backed_up, transports, aaguid, created_at, last_used_at
-	          FROM passkey_credentials WHERE user_id = $1 ORDER BY created_at DESC`
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.queries.ListPasskeyCredentialsByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list passkey credentials: %w", err)
 	}
-	defer rows.Close()
-
 	var result []*PasskeyCredential
-	for rows.Next() {
-		var cred PasskeyCredential
-		if err := rows.Scan(
-			&cred.ID, &cred.UserID, &cred.Name, &cred.CredentialID, &cred.PublicKey,
-			&cred.Counter, &cred.DeviceType, &cred.BackedUp, &cred.Transports, &cred.AAGUID,
-			&cred.CreatedAt, &cred.LastUsedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan passkey credential: %w", err)
-		}
-		result = append(result, &cred)
+	for _, row := range rows {
+		result = append(result, toPasskeyCredential(row))
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func (r *PasskeyRepo) UpdateCredentialCounter(ctx context.Context, id string, counter int64, lastUsedAt time.Time) error {
-	query := `UPDATE passkey_credentials SET counter = $1, last_used_at = $2 WHERE id = $3`
-	_, err := r.db.ExecContext(ctx, query, counter, lastUsedAt, id)
+	err := r.queries.UpdatePasskeyCredentialCounter(ctx, store.UpdatePasskeyCredentialCounterParams{
+		Counter:    counter,
+		LastUsedAt: sql.NullTime{Time: lastUsedAt, Valid: true},
+		ID:         id,
+	})
 	if err != nil {
 		return fmt.Errorf("update passkey counter: %w", err)
 	}
@@ -116,14 +131,13 @@ func (r *PasskeyRepo) RenameCredential(ctx context.Context, id, userID, name str
 	if name == "" {
 		return errors.New("passkey name cannot be empty")
 	}
-	query := `UPDATE passkey_credentials SET name = $1 WHERE id = $2 AND user_id = $3`
-	res, err := r.db.ExecContext(ctx, query, name, id, userID)
+	rows, err := r.queries.RenamePasskeyCredential(ctx, store.RenamePasskeyCredentialParams{
+		Name:   name,
+		ID:     id,
+		UserID: userID,
+	})
 	if err != nil {
 		return fmt.Errorf("rename passkey credential: %w", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if rows == 0 {
 		return errors.New("passkey credential not found or unauthorized")
@@ -132,14 +146,12 @@ func (r *PasskeyRepo) RenameCredential(ctx context.Context, id, userID, name str
 }
 
 func (r *PasskeyRepo) DeleteCredential(ctx context.Context, id, userID string) error {
-	query := `DELETE FROM passkey_credentials WHERE id = $1 AND user_id = $2`
-	res, err := r.db.ExecContext(ctx, query, id, userID)
+	rows, err := r.queries.DeletePasskeyCredential(ctx, store.DeletePasskeyCredentialParams{
+		ID:     id,
+		UserID: userID,
+	})
 	if err != nil {
 		return fmt.Errorf("delete passkey credential: %w", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if rows == 0 {
 		return errors.New("passkey credential not found or unauthorized")
@@ -151,15 +163,15 @@ func (r *PasskeyRepo) SaveChallenge(ctx context.Context, challenge *PasskeyChall
 	if challenge.CreatedAt.IsZero() {
 		challenge.CreatedAt = time.Now().UTC()
 	}
-
-	_, _ = r.db.ExecContext(ctx, `DELETE FROM passkey_challenges WHERE expires_at < $1`, time.Now().UTC())
-
-	query := `INSERT INTO passkey_challenges (challenge, user_id, ceremony_type, session_data, created_at, expires_at)
-	          VALUES ($1, $2, $3, $4, $5, $6)`
-	_, err := r.db.ExecContext(ctx, query,
-		challenge.Challenge, challenge.UserID, challenge.CeremonyType,
-		challenge.SessionData, challenge.CreatedAt, challenge.ExpiresAt,
-	)
+	_ = r.queries.DeleteExpiredPasskeyChallenges(ctx, time.Now().UTC())
+	err := r.queries.CreatePasskeyChallenge(ctx, store.CreatePasskeyChallengeParams{
+		Challenge:    challenge.Challenge,
+		UserID:       challenge.UserID,
+		CeremonyType: challenge.CeremonyType,
+		SessionData:  challenge.SessionData,
+		CreatedAt:    challenge.CreatedAt,
+		ExpiresAt:    challenge.ExpiresAt,
+	})
 	if err != nil {
 		return fmt.Errorf("save passkey challenge: %w", err)
 	}
@@ -167,18 +179,23 @@ func (r *PasskeyRepo) SaveChallenge(ctx context.Context, challenge *PasskeyChall
 }
 
 func (r *PasskeyRepo) GetAndConsumeChallenge(ctx context.Context, challenge, ceremonyType string) (*PasskeyChallenge, error) {
-	now := time.Now().UTC()
-	query := `DELETE FROM passkey_challenges
-	          WHERE challenge = $1 AND ceremony_type = $2 AND expires_at > $3
-	          RETURNING challenge, user_id, ceremony_type, session_data, created_at, expires_at`
-	var pc PasskeyChallenge
-	err := r.db.QueryRowContext(ctx, query, challenge, ceremonyType, now).
-		Scan(&pc.Challenge, &pc.UserID, &pc.CeremonyType, &pc.SessionData, &pc.CreatedAt, &pc.ExpiresAt)
+	row, err := r.queries.ConsumePasskeyChallenge(ctx, store.ConsumePasskeyChallengeParams{
+		Challenge:    challenge,
+		CeremonyType: ceremonyType,
+		ExpiresAt:    time.Now().UTC(),
+	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("challenge expired or not found")
 		}
 		return nil, fmt.Errorf("consume passkey challenge: %w", err)
 	}
-	return &pc, nil
+	return &PasskeyChallenge{
+		Challenge:    row.Challenge,
+		UserID:       row.UserID,
+		CeremonyType: row.CeremonyType,
+		SessionData:  row.SessionData,
+		CreatedAt:    row.CreatedAt,
+		ExpiresAt:    row.ExpiresAt,
+	}, nil
 }

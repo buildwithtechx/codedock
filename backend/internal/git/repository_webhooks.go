@@ -7,26 +7,67 @@ import (
 	"fmt"
 	"time"
 
+	"codedock/backend/internal/store"
+
 	"github.com/google/uuid"
+	"github.com/sqlc-dev/pqtype"
 )
 
 type webhookDeliveryRepo struct {
-	db *sql.DB
+	queries *store.Queries
 }
 
 func NewWebhookDeliveryRepository(db *sql.DB) WebhookDeliveryRepository {
-	return &webhookDeliveryRepo{db: db}
+	return &webhookDeliveryRepo{queries: store.New(db)}
 }
 
-func marshalSummary(summary any) []byte {
-	if summary == nil {
+func nullStringFromPtr(s *string) sql.NullString {
+	if s == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
+}
+
+func ptrFromNullString(s sql.NullString) *string {
+	if !s.Valid {
 		return nil
+	}
+	v := s.String
+	return &v
+}
+
+func nullInt32FromPtr(i *int) sql.NullInt32 {
+	if i == nil {
+		return sql.NullInt32{}
+	}
+	return sql.NullInt32{Int32: int32(*i), Valid: true}
+}
+
+func ptrFromNullInt32(i sql.NullInt32) *int {
+	if !i.Valid {
+		return nil
+	}
+	v := int(i.Int32)
+	return &v
+}
+
+func ptrTimeFromNull(t sql.NullTime) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time
+	return &v
+}
+
+func marshalSummary(summary any) pqtype.NullRawMessage {
+	if summary == nil {
+		return pqtype.NullRawMessage{}
 	}
 	bytes, err := json.Marshal(summary)
 	if err != nil {
-		return nil
+		return pqtype.NullRawMessage{}
 	}
-	return bytes
+	return pqtype.NullRawMessage{RawMessage: bytes, Valid: true}
 }
 
 func parseHandledProjectIDs(rawSummary []byte) []string {
@@ -42,33 +83,55 @@ func parseHandledProjectIDs(rawSummary []byte) []string {
 	return nil
 }
 
+func mapWebhookDelivery(row store.WebhookDelivery) WebhookDelivery {
+	var summary json.RawMessage
+	if row.Summary.Valid {
+		summary = row.Summary.RawMessage
+	}
+	return WebhookDelivery{
+		ID:             row.ID,
+		OrganizationID: ptrFromNullString(row.OrganizationID),
+		ProjectID:      ptrFromNullString(row.ProjectID),
+		Source:         row.Source,
+		HookID:         ptrFromNullString(row.HookID),
+		DeliveryID:     ptrFromNullString(row.DeliveryID),
+		Event:          row.Event,
+		AuthResult:     ptrFromNullString(row.AuthResult),
+		Outcome:        row.Outcome,
+		ActionRef:      ptrFromNullString(row.ActionRef),
+		StatusCode:     ptrFromNullInt32(row.StatusCode),
+		Error:          ptrFromNullString(row.Error),
+		Summary:        summary,
+		ClientIP:       ptrFromNullString(row.ClientIp),
+		UserAgent:      ptrFromNullString(row.UserAgent),
+		DurationMs:     ptrFromNullInt32(row.DurationMs),
+		ReceivedAt:     row.ReceivedAt,
+		ProcessedAt:    ptrTimeFromNull(row.ProcessedAt),
+	}
+}
+
 func (r *webhookDeliveryRepo) ClaimGithub(ctx context.Context, input WebhookDeliveryInput) (ClaimResult, error) {
 	if input.DeliveryID == nil || *input.DeliveryID == "" {
 		return ClaimResult{Claimed: true, ID: ""}, nil
 	}
 
-	id := "wdl_" + uuid.NewString()
-	summaryBytes := marshalSummary(input.Summary)
-
-	insertQuery := `
-		INSERT INTO webhook_deliveries (
-			id, organization_id, project_id, source, hook_id, delivery_id, event,
-			auth_result, outcome, action_ref, status_code, error, summary, client_ip, user_agent, duration_ms, received_at
-		) VALUES (
-			$1, $2, $3, 'github', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW()
-		)
-		ON CONFLICT (source, delivery_id) WHERE source = 'github' AND delivery_id IS NOT NULL
-		DO NOTHING
-		RETURNING id;
-	`
-
-	var claimedID string
-	err := r.db.QueryRowContext(ctx, insertQuery,
-		id, input.OrganizationID, input.ProjectID, input.HookID, input.DeliveryID, input.Event,
-		input.AuthResult, "received", input.ActionRef, input.StatusCode, input.Error, summaryBytes,
-		input.ClientIP, input.UserAgent, input.DurationMs,
-	).Scan(&claimedID)
-
+	claimedID, err := r.queries.ClaimGithubWebhookDelivery(ctx, store.ClaimGithubWebhookDeliveryParams{
+		ID:             "wdl_" + uuid.NewString(),
+		OrganizationID: nullStringFromPtr(input.OrganizationID),
+		ProjectID:      nullStringFromPtr(input.ProjectID),
+		HookID:         nullStringFromPtr(input.HookID),
+		DeliveryID:     nullStringFromPtr(input.DeliveryID),
+		Event:          input.Event,
+		AuthResult:     nullStringFromPtr(input.AuthResult),
+		Outcome:        "received",
+		ActionRef:      nullStringFromPtr(input.ActionRef),
+		StatusCode:     nullInt32FromPtr(input.StatusCode),
+		Error:          nullStringFromPtr(input.Error),
+		Summary:        marshalSummary(input.Summary),
+		ClientIp:       nullStringFromPtr(input.ClientIP),
+		UserAgent:      nullStringFromPtr(input.UserAgent),
+		DurationMs:     nullInt32FromPtr(input.DurationMs),
+	})
 	if err == nil && claimedID != "" {
 		return ClaimResult{Claimed: true, ID: claimedID}, nil
 	}
@@ -77,106 +140,91 @@ func (r *webhookDeliveryRepo) ClaimGithub(ctx context.Context, input WebhookDeli
 	}
 
 	// Conflict occurred. Check if this is an operator retry of a finished failure.
-	retryQuery := `
-		UPDATE webhook_deliveries
-		SET outcome = 'received', processed_at = NULL, error = NULL, status_code = NULL, received_at = NOW()
-		WHERE source = 'github'
-		  AND delivery_id = $1
-		  AND event = $2
-		  AND outcome = 'failed'
-		  AND processed_at IS NOT NULL
-		RETURNING id, summary;
-	`
-	var retriedID string
-	var rawSummary []byte
-	err = r.db.QueryRowContext(ctx, retryQuery, input.DeliveryID, input.Event).Scan(&retriedID, &rawSummary)
-	if err == nil && retriedID != "" {
-		handled := parseHandledProjectIDs(rawSummary)
-		return ClaimResult{Claimed: true, ID: retriedID, HandledProjectIDs: handled}, nil
+	retried, err := r.queries.RetryFailedGithubWebhookDelivery(ctx, store.RetryFailedGithubWebhookDeliveryParams{
+		DeliveryID: nullStringFromPtr(input.DeliveryID),
+		Event:      input.Event,
+	})
+	if err == nil && retried.ID != "" {
+		return ClaimResult{
+			Claimed:           true,
+			ID:                retried.ID,
+			HandledProjectIDs: parseHandledProjectIDs(retried.Summary.RawMessage),
+		}, nil
 	}
-
 	return ClaimResult{Claimed: false}, nil
 }
 
 func (r *webhookDeliveryRepo) Record(ctx context.Context, input WebhookDeliveryInput) (string, error) {
-	id := "wdl_" + uuid.NewString()
-	summaryBytes := marshalSummary(input.Summary)
-
-	query := `
-		INSERT INTO webhook_deliveries (
-			id, organization_id, project_id, source, hook_id, delivery_id, event,
-			auth_result, outcome, action_ref, status_code, error, summary, client_ip, user_agent, duration_ms, received_at, processed_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW()
-		)
-		RETURNING id;
-	`
-	var recordedID string
-	err := r.db.QueryRowContext(ctx, query,
-		id, input.OrganizationID, input.ProjectID, input.Source, input.HookID, input.DeliveryID, input.Event,
-		input.AuthResult, input.Outcome, input.ActionRef, input.StatusCode, input.Error, summaryBytes,
-		input.ClientIP, input.UserAgent, input.DurationMs,
-	).Scan(&recordedID)
-
-	return recordedID, err
+	return r.queries.RecordWebhookDelivery(ctx, store.RecordWebhookDeliveryParams{
+		ID:             "wdl_" + uuid.NewString(),
+		OrganizationID: nullStringFromPtr(input.OrganizationID),
+		ProjectID:      nullStringFromPtr(input.ProjectID),
+		Source:         input.Source,
+		HookID:         nullStringFromPtr(input.HookID),
+		DeliveryID:     nullStringFromPtr(input.DeliveryID),
+		Event:          input.Event,
+		AuthResult:     nullStringFromPtr(input.AuthResult),
+		Outcome:        input.Outcome,
+		ActionRef:      nullStringFromPtr(input.ActionRef),
+		StatusCode:     nullInt32FromPtr(input.StatusCode),
+		Error:          nullStringFromPtr(input.Error),
+		Summary:        marshalSummary(input.Summary),
+		ClientIp:       nullStringFromPtr(input.ClientIP),
+		UserAgent:      nullStringFromPtr(input.UserAgent),
+		DurationMs:     nullInt32FromPtr(input.DurationMs),
+	})
 }
 
 func (r *webhookDeliveryRepo) MarkProcessed(ctx context.Context, id string, res WebhookDeliveryResult) error {
 	if id == "" {
 		return nil
 	}
-	summaryBytes := marshalSummary(res.Summary)
-
-	query := `
-		UPDATE webhook_deliveries
-		SET outcome = $1, action_ref = $2, status_code = $3, error = $4, summary = $5, duration_ms = $6, processed_at = NOW()
-		WHERE id = $7
-	`
-	_, err := r.db.ExecContext(ctx, query,
-		res.Outcome, res.ActionRef, res.StatusCode, res.Error, summaryBytes, res.DurationMs, id,
-	)
-	return err
+	return r.queries.MarkWebhookDeliveryProcessed(ctx, store.MarkWebhookDeliveryProcessedParams{
+		Outcome:    res.Outcome,
+		ActionRef:  nullStringFromPtr(res.ActionRef),
+		StatusCode: nullInt32FromPtr(res.StatusCode),
+		Error:      nullStringFromPtr(res.Error),
+		Summary:    marshalSummary(res.Summary),
+		DurationMs: nullInt32FromPtr(res.DurationMs),
+		ID:         id,
+	})
 }
 
 func (r *webhookDeliveryRepo) ListByProject(ctx context.Context, projectID string, limit int, cursor string) ([]WebhookDelivery, string, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-
-	query := `
-		SELECT id, organization_id, project_id, source, hook_id, delivery_id, event,
-		       auth_result, outcome, action_ref, status_code, error, summary, client_ip, user_agent, duration_ms, received_at, processed_at
-		FROM webhook_deliveries
-		WHERE project_id = $1
-	`
-	args := []any{projectID}
-
+	var (
+		rows []store.WebhookDelivery
+		err  error
+	)
+	projID := sql.NullString{String: projectID, Valid: true}
 	if cursor != "" {
-		query += " AND received_at < $2 ORDER BY received_at DESC LIMIT $3"
-		args = append(args, cursor, limit+1)
+		cursorTime, parseErr := time.Parse(time.RFC3339Nano, cursor)
+		if parseErr != nil {
+			cursorTime, parseErr = time.Parse(time.RFC3339, cursor)
+			if parseErr != nil {
+				return nil, "", fmt.Errorf("invalid webhook cursor: %w", parseErr)
+			}
+		}
+		rows, err = r.queries.ListWebhookDeliveriesByProjectBefore(ctx, store.ListWebhookDeliveriesByProjectBeforeParams{
+			ProjectID:  projID,
+			ReceivedAt: cursorTime,
+			Limit:      int32(limit + 1),
+		})
 	} else {
-		query += " ORDER BY received_at DESC LIMIT $2"
-		args = append(args, limit+1)
+		rows, err = r.queries.ListWebhookDeliveriesByProject(ctx, store.ListWebhookDeliveriesByProjectParams{
+			ProjectID: projID,
+			Limit:     int32(limit + 1),
+		})
 	}
-
-	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to query webhook deliveries: %w", err)
 	}
-	defer rows.Close()
 
-	var deliveries []WebhookDelivery
-	for rows.Next() {
-		var d WebhookDelivery
-		err := rows.Scan(
-			&d.ID, &d.OrganizationID, &d.ProjectID, &d.Source, &d.HookID, &d.DeliveryID, &d.Event,
-			&d.AuthResult, &d.Outcome, &d.ActionRef, &d.StatusCode, &d.Error, &d.Summary,
-			&d.ClientIP, &d.UserAgent, &d.DurationMs, &d.ReceivedAt, &d.ProcessedAt,
-		)
-		if err != nil {
-			return nil, "", fmt.Errorf("failed to scan webhook delivery: %w", err)
-		}
-		deliveries = append(deliveries, d)
+	deliveries := make([]WebhookDelivery, 0, len(rows))
+	for _, row := range rows {
+		deliveries = append(deliveries, mapWebhookDelivery(row))
 	}
 
 	nextCursor := ""
@@ -184,15 +232,9 @@ func (r *webhookDeliveryRepo) ListByProject(ctx context.Context, projectID strin
 		nextCursor = deliveries[limit-1].ReceivedAt.Format(time.RFC3339Nano)
 		deliveries = deliveries[:limit]
 	}
-
 	return deliveries, nextCursor, nil
 }
 
 func (r *webhookDeliveryRepo) Prune(ctx context.Context, olderThan time.Duration) (int64, error) {
-	cutoff := time.Now().Add(-olderThan)
-	res, err := r.db.ExecContext(ctx, "DELETE FROM webhook_deliveries WHERE received_at < $1", cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return r.queries.PruneWebhookDeliveries(ctx, time.Now().Add(-olderThan))
 }

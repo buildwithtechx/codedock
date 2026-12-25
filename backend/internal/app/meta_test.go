@@ -7,18 +7,19 @@ import (
 	"testing"
 
 	"github.com/labstack/echo/v4"
+
+	"codedock/backend/routes"
 )
 
 func TestGetMeta(t *testing.T) {
 	e := echo.New()
-	a := &App{}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/meta", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
-	if err := a.getMeta(c); err != nil {
-		t.Fatalf("getMeta returned unexpected error: %v", err)
+	if err := routes.GetMeta(c); err != nil {
+		t.Fatalf("GetMeta returned unexpected error: %v", err)
 	}
 
 	if rec.Code != http.StatusOK {

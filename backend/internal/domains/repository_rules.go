@@ -3,23 +3,39 @@ package domains
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"codedock/backend/internal/store"
 
 	"github.com/google/uuid"
 )
 
 type postgresRouteRuleRepository struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
 func NewRouteRuleRepository(db *sql.DB) RouteRuleRepository {
-	return &postgresRouteRuleRepository{db: db}
+	return &postgresRouteRuleRepository{
+		db:      db,
+		queries: store.New(db),
+	}
 }
 
-type scannable interface {
-	Scan(dest ...any) error
+func mapRouteRule(row store.RouteRule) *RouteRule {
+	return &RouteRule{
+		ID:        row.ID,
+		ServiceID: row.ServiceID,
+		Name:      row.Name,
+		Enabled:   row.Enabled == 1,
+		RuleType:  RouteRuleType(row.RuleType),
+		SpecJSON:  row.SpecJson,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
 }
 
 func (r *postgresRouteRuleRepository) Create(ctx context.Context, rule *RouteRule) error {
@@ -29,12 +45,16 @@ func (r *postgresRouteRuleRepository) Create(ctx context.Context, rule *RouteRul
 	now := time.Now().UTC()
 	rule.CreatedAt = now
 	rule.UpdatedAt = now
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO route_rules (id, service_id, name, enabled, rule_type, spec_json, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		rule.ID, rule.ServiceID, rule.Name, boolToInt(rule.Enabled),
-		rule.RuleType, rule.SpecJSON, rule.CreatedAt, rule.UpdatedAt,
-	)
+	err := r.queries.CreateRouteRule(ctx, store.CreateRouteRuleParams{
+		ID:        rule.ID,
+		ServiceID: rule.ServiceID,
+		Name:      rule.Name,
+		Enabled:   int32(boolToInt(rule.Enabled)),
+		RuleType:  string(rule.RuleType),
+		SpecJson:  rule.SpecJSON,
+		CreatedAt: rule.CreatedAt,
+		UpdatedAt: rule.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("create route rule: %w", err)
 	}
@@ -42,30 +62,24 @@ func (r *postgresRouteRuleRepository) Create(ctx context.Context, rule *RouteRul
 }
 
 func (r *postgresRouteRuleRepository) GetByID(ctx context.Context, id string) (*RouteRule, error) {
-	row := r.db.QueryRowContext(ctx, `
-		SELECT id, service_id, name, enabled, rule_type, spec_json, created_at, updated_at
-		FROM route_rules WHERE id = $1`, id)
-	return r.scan(row)
+	row, err := r.queries.GetRouteRuleByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrRouteRuleNotFound
+		}
+		return nil, fmt.Errorf("scan route rule: %w", err)
+	}
+	return mapRouteRule(row), nil
 }
 
 func (r *postgresRouteRuleRepository) ListByService(ctx context.Context, serviceID string) ([]*RouteRule, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, service_id, name, enabled, rule_type, spec_json, created_at, updated_at
-		FROM route_rules WHERE service_id = $1 ORDER BY created_at ASC`, serviceID)
+	rows, err := r.queries.ListRouteRulesByService(ctx, serviceID)
 	if err != nil {
 		return nil, fmt.Errorf("list route rules: %w", err)
 	}
-	defer rows.Close()
-	var rules []*RouteRule
-	for rows.Next() {
-		rule, err := r.scan(rows)
-		if err != nil {
-			return nil, err
-		}
-		rules = append(rules, rule)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("route rules iteration: %w", err)
+	rules := make([]*RouteRule, 0, len(rows))
+	for _, row := range rows {
+		rules = append(rules, mapRouteRule(row))
 	}
 	return rules, nil
 }
@@ -102,25 +116,7 @@ func (r *postgresRouteRuleRepository) Update(ctx context.Context, id string, nam
 }
 
 func (r *postgresRouteRuleRepository) Delete(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM route_rules WHERE id = $1`, id)
-	return err
-}
-
-func (r *postgresRouteRuleRepository) scan(s scannable) (*RouteRule, error) {
-	var rule RouteRule
-	var enabledInt int
-	err := s.Scan(
-		&rule.ID, &rule.ServiceID, &rule.Name, &enabledInt,
-		&rule.RuleType, &rule.SpecJSON, &rule.CreatedAt, &rule.UpdatedAt,
-	)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, ErrRouteRuleNotFound
-		}
-		return nil, fmt.Errorf("scan route rule: %w", err)
-	}
-	rule.Enabled = enabledInt == 1
-	return &rule, nil
+	return r.queries.DeleteRouteRule(ctx, id)
 }
 
 func boolToInt(b bool) int {

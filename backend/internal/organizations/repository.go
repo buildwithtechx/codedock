@@ -3,167 +3,208 @@ package organizations
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type organizationRepository struct {
-	db *sqlx.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
-const organizationColumns = `id, name, created_at, updated_at`
-const organizationMemberColumns = `id, organization_id, user_id, email, permission, status, invited_at, accepted_at`
-
 func NewOrganizationRepository(db *sql.DB) OrganizationRepository {
-	return &organizationRepository{db: sqlx.NewDb(db, "pgx")}
+	return &organizationRepository{db: db, queries: store.New(db)}
+}
+
+func toNullString(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: s != ""}
+}
+
+func toNullTime(t time.Time) sql.NullTime {
+	return sql.NullTime{Time: t, Valid: !t.IsZero()}
+}
+
+func toOrg(id, name string, createdAt, updatedAt time.Time) *Organization {
+	return &Organization{
+		ID:        id,
+		Name:      name,
+		CreatedAt: createdAt,
+		UpdatedAt: updatedAt,
+	}
+}
+
+func toMember(id, orgID string, userID sql.NullString, email, permission, status string, invitedAt time.Time, acceptedAt sql.NullTime) *OrganizationMember {
+	return &OrganizationMember{
+		ID:             id,
+		OrganizationID: orgID,
+		UserID:         userID.String,
+		Email:          email,
+		Permission:     MemberPermission(permission),
+		Status:         MemberStatus(status),
+		InvitedAt:      invitedAt,
+		AcceptedAt:     acceptedAt.Time,
+	}
+}
+
+func toAddMemberParams(member *OrganizationMember) store.AddOrganizationMemberParams {
+	return store.AddOrganizationMemberParams{
+		ID:             member.ID,
+		OrganizationID: member.OrganizationID,
+		UserID:         toNullString(member.UserID),
+		Email:          member.Email,
+		Permission:     string(member.Permission),
+		Status:         string(member.Status),
+		InvitedAt:      member.InvitedAt,
+		AcceptedAt:     toNullTime(member.AcceptedAt),
+	}
 }
 
 func (r *organizationRepository) CreateWithOwner(ctx context.Context, org *Organization, owner *OrganizationMember) error {
-	tx, err := r.db.BeginTxx(ctx, nil)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.NamedExecContext(ctx, `
-		INSERT INTO organizations (id, name, created_at, updated_at)
-		VALUES (:id, :name, :created_at, :updated_at)
-	`, org); err != nil {
+	qtx := r.queries.WithTx(tx)
+	if err := qtx.CreateOrganization(ctx, store.CreateOrganizationParams{
+		ID:        org.ID,
+		Name:      org.Name,
+		CreatedAt: org.CreatedAt,
+		UpdatedAt: org.UpdatedAt,
+	}); err != nil {
 		return err
 	}
-	if _, err := tx.NamedExecContext(ctx, `
-		INSERT INTO organization_members (id, organization_id, user_id, email, permission, status, invited_at, accepted_at)
-		VALUES (:id, :organization_id, :user_id, :email, :permission, :status, :invited_at, :accepted_at)
-	`, owner); err != nil {
+	if err := qtx.AddOrganizationMember(ctx, toAddMemberParams(owner)); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 func (r *organizationRepository) GetByID(ctx context.Context, id string) (*Organization, error) {
-	query := `SELECT ` + organizationColumns + ` FROM organizations WHERE id = $1`
-	var org Organization
-	err := r.db.GetContext(ctx, &org, query, id)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetOrganizationByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &org, err
+	if err != nil {
+		return nil, err
+	}
+	return toOrg(row.ID, row.Name, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (r *organizationRepository) ListByUser(ctx context.Context, userID string) ([]*Organization, error) {
-	query := `
-		SELECT o.id, o.name, o.created_at, o.updated_at FROM organizations o
-		JOIN organization_members om ON o.id = om.organization_id
-		WHERE om.user_id = $1
-		ORDER BY o.name ASC
-	`
-	var orgs []*Organization
-	err := r.db.SelectContext(ctx, &orgs, query, userID)
-	if orgs == nil {
-		orgs = make([]*Organization, 0)
+	rows, err := r.queries.ListOrganizationsByUser(ctx, toNullString(userID))
+	if err != nil {
+		return make([]*Organization, 0), err
 	}
-	return orgs, err
+	orgs := make([]*Organization, 0, len(rows))
+	for _, row := range rows {
+		orgs = append(orgs, toOrg(row.ID, row.Name, row.CreatedAt, row.UpdatedAt))
+	}
+	return orgs, nil
 }
 
 func (r *organizationRepository) Update(ctx context.Context, org *Organization) error {
 	org.UpdatedAt = time.Now()
-	query := `
-		UPDATE organizations
-		SET name = :name, updated_at = :updated_at
-		WHERE id = :id
-	`
-	_, err := r.db.NamedExecContext(ctx, query, org)
-	return err
+	return r.queries.UpdateOrganization(ctx, store.UpdateOrganizationParams{
+		ID:        org.ID,
+		Name:      org.Name,
+		UpdatedAt: org.UpdatedAt,
+	})
 }
 
 func (r *organizationRepository) Delete(ctx context.Context, id string) error {
-	query := `DELETE FROM organizations WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
+	return r.queries.DeleteOrganization(ctx, id)
 }
 
 func (r *organizationRepository) AddMember(ctx context.Context, member *OrganizationMember) error {
-	query := `
-		INSERT INTO organization_members (id, organization_id, user_id, email, permission, status, invited_at, accepted_at)
-		VALUES (:id, :organization_id, :user_id, :email, :permission, :status, :invited_at, :accepted_at)
-	`
-	_, err := r.db.NamedExecContext(ctx, query, member)
-	return err
+	return r.queries.AddOrganizationMember(ctx, toAddMemberParams(member))
 }
 
 func (r *organizationRepository) GetMember(ctx context.Context, orgID, userID string) (*OrganizationMember, error) {
-	query := `SELECT ` + organizationMemberColumns + ` FROM organization_members WHERE organization_id = $1 AND user_id = $2`
-	var member OrganizationMember
-	err := r.db.GetContext(ctx, &member, query, orgID, userID)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetOrganizationMember(ctx, store.GetOrganizationMemberParams{
+		OrganizationID: orgID,
+		UserID:         toNullString(userID),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &member, err
+	if err != nil {
+		return nil, err
+	}
+	return toMember(row.ID, row.OrganizationID, row.UserID, row.Email, row.Permission, row.Status, row.InvitedAt, row.AcceptedAt), nil
 }
 
 func (r *organizationRepository) GetMemberByEmail(ctx context.Context, orgID, email string) (*OrganizationMember, error) {
-	query := `SELECT ` + organizationMemberColumns + ` FROM organization_members WHERE organization_id = $1 AND email = $2`
-	var member OrganizationMember
-	err := r.db.GetContext(ctx, &member, query, orgID, email)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetOrganizationMemberByEmail(ctx, store.GetOrganizationMemberByEmailParams{
+		OrganizationID: orgID,
+		Email:          email,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &member, err
+	if err != nil {
+		return nil, err
+	}
+	return toMember(row.ID, row.OrganizationID, row.UserID, row.Email, row.Permission, row.Status, row.InvitedAt, row.AcceptedAt), nil
 }
 
 func (r *organizationRepository) ListMembers(ctx context.Context, orgID string) ([]*OrganizationMember, error) {
-	query := `SELECT ` + organizationMemberColumns + ` FROM organization_members WHERE organization_id = $1 ORDER BY invited_at DESC`
-	var members []*OrganizationMember
-	err := r.db.SelectContext(ctx, &members, query, orgID)
-	if members == nil {
-		members = make([]*OrganizationMember, 0)
+	rows, err := r.queries.ListOrganizationMembers(ctx, orgID)
+	if err != nil {
+		return make([]*OrganizationMember, 0), err
 	}
-	return members, err
+	members := make([]*OrganizationMember, 0, len(rows))
+	for _, row := range rows {
+		members = append(members, toMember(row.ID, row.OrganizationID, row.UserID, row.Email, row.Permission, row.Status, row.InvitedAt, row.AcceptedAt))
+	}
+	return members, nil
 }
 
 func (r *organizationRepository) UpdateMember(ctx context.Context, member *OrganizationMember) error {
-	query := `
-		UPDATE organization_members
-		SET user_id = :user_id, permission = :permission, status = :status, accepted_at = :accepted_at
-		WHERE id = :id
-	`
-	_, err := r.db.NamedExecContext(ctx, query, member)
-	return err
+	return r.queries.UpdateOrganizationMember(ctx, store.UpdateOrganizationMemberParams{
+		ID:         member.ID,
+		UserID:     toNullString(member.UserID),
+		Permission: string(member.Permission),
+		Status:     string(member.Status),
+		AcceptedAt: toNullTime(member.AcceptedAt),
+	})
 }
 
 func (r *organizationRepository) GetMemberByID(ctx context.Context, id string) (*OrganizationMember, error) {
-	query := `SELECT ` + organizationMemberColumns + ` FROM organization_members WHERE id = $1`
-	var member OrganizationMember
-	err := r.db.GetContext(ctx, &member, query, id)
-	if err == sql.ErrNoRows {
+	row, err := r.queries.GetOrganizationMemberByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &member, err
+	if err != nil {
+		return nil, err
+	}
+	return toMember(row.ID, row.OrganizationID, row.UserID, row.Email, row.Permission, row.Status, row.InvitedAt, row.AcceptedAt), nil
 }
 
 func (r *organizationRepository) RemoveMember(ctx context.Context, id string) error {
-	query := `DELETE FROM organization_members WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
+	return r.queries.RemoveOrganizationMember(ctx, id)
 }
 
 func (r *organizationRepository) ListInvitesByEmail(ctx context.Context, email string) ([]*OrganizationMember, error) {
-	query := `
-		SELECT ` + organizationMemberColumns + ` FROM organization_members
-		WHERE email = $1 AND status = $2
-	`
-	var members []*OrganizationMember
-	err := r.db.SelectContext(ctx, &members, query, email, MemberStatusPending)
-	if members == nil {
-		members = make([]*OrganizationMember, 0)
+	rows, err := r.queries.ListOrganizationInvitesByEmail(ctx, store.ListOrganizationInvitesByEmailParams{
+		Email:  email,
+		Status: string(MemberStatusPending),
+	})
+	if err != nil {
+		return make([]*OrganizationMember, 0), err
 	}
-	return members, err
+	members := make([]*OrganizationMember, 0, len(rows))
+	for _, row := range rows {
+		members = append(members, toMember(row.ID, row.OrganizationID, row.UserID, row.Email, row.Permission, row.Status, row.InvitedAt, row.AcceptedAt))
+	}
+	return members, nil
 }
 
 func (r *organizationRepository) GetUserRole(ctx context.Context, userID string) (string, error) {
-	var role string
-	err := r.db.GetContext(ctx, &role, `SELECT role FROM users WHERE id = $1`, userID)
-	if err == sql.ErrNoRows {
+	role, err := r.queries.GetUserRole(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return role, err

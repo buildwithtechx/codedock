@@ -11,18 +11,22 @@ import (
 
 	appsmod "codedock/backend/internal/apps"
 	backup "codedock/backend/internal/backups/storage"
+	"codedock/backend/internal/config"
 	deploy "codedock/backend/internal/deployments"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/http/middleware"
 	"codedock/backend/internal/mcp"
 	"codedock/backend/internal/networking"
+	notifications "codedock/backend/internal/notifications/dispatch"
 	"codedock/backend/internal/organizations"
 	projectsmod "codedock/backend/internal/projects"
 	cron "codedock/backend/internal/scheduler"
 	"codedock/backend/internal/ssh"
+	"codedock/backend/internal/support"
 	"codedock/backend/internal/users"
 	"codedock/backend/internal/utils"
 	"codedock/backend/internal/vault"
+	"codedock/backend/routes"
 )
 
 // Config encapsulates parameters required to bootstrap the Codedock application.
@@ -94,9 +98,83 @@ func New(cfg Config) (*App, error) {
 		accessLogPath = cfg.TraefikManager.AccessLogPath()
 	}
 	configureListeners(services, cfg.Deployer, accessLogPath)
+	if config.Get().Cloud.Enabled && cfg.DB != nil && services.dispatcherService != nil {
+		supportRepo := support.NewRepository(cfg.DB)
+		support.NewOutboxWorker(supportRepo, func(_ context.Context, msg *support.CloudSupportMessageRecord) error {
+			return services.dispatcherService.Send(&notifications.NotificationEvent{
+				EventType: "support_message",
+				Level:     "info",
+				Title:     "Support update (" + msg.TicketID + ")",
+				Message:   msg.Body,
+			})
+		}).Start(context.Background())
+	}
 	a.wireRoutes(services)
 
 	return a, nil
+}
+
+func (a *App) wireRoutes(services *appServices) {
+	routes.Register(a.router, routes.Deps{
+		DB:                     a.db,
+		Vault:                  a.vault,
+		DockerClient:           a.dockerClient,
+		DataDir:                a.dataDir,
+		MCPBridge:              a.mcpBridge,
+		AuthGuard:              a.authGuard,
+		AuthRateLimiter:        services.authRateLimiter,
+		OTPRateLimiter:         services.otpRateLimiter,
+		AIRateLimiter:          services.aiRateLimiter,
+		RequireProjectRole:     a.RequireProjectRole,
+		RequireServiceRole:     a.RequireServiceRole,
+		HandleMCPSSE:           a.HandleMCPSSE,
+		HandleMCPMessage:       a.HandleMCPMessage,
+		EnvironmentRepo:        services.environmentRepo,
+		ProjectRepo:            services.projectRepo,
+		AppRepo:                services.appRepo,
+		DBRepo:                 services.dbRepo,
+		SettingsRepo:           services.settingsRepo,
+		EnvVarRepo:             services.envVarRepo,
+		UserRepo:               services.userRepo,
+		OrgRepo:                services.orgRepo,
+		ServerRepo:             services.serverRepo,
+		RouteRuleRepo:          services.routeRuleRepo,
+		RouteProtectionRepo:    services.routeProtectionRepo,
+		DomainRepo:             services.domainRepo,
+		SSHManager:             services.sshManager,
+		ProjectService:         services.projectService,
+		AppService:             services.appService,
+		DatabaseService:        services.databaseService,
+		NotifSettingsService:   services.notifSettingsService,
+		AISettingsService:      services.aiSettingsService,
+		AIAnalysisService:      services.aiAnalysisService,
+		UserService:            services.userService,
+		SettingsService:        services.settingsService,
+		AuditService:           services.auditService,
+		OrgService:             services.orgService,
+		AuthMod:                services.authMod,
+		ProjectSettingsService: services.projectSettingsService,
+		ScheduledTaskService:   services.scheduledTaskService,
+		CanvasService:          services.canvasService,
+		GitService:             services.gitService,
+		DeploymentService:      services.deploymentService,
+		AutoscalingService:     services.autoscalingService,
+		OperationService:       services.operationService,
+		BackupService:          services.backupService,
+		MailerService:          services.mailerService,
+		PRPreviewService:       services.prPreviewService,
+		DNSService:             services.dnsService,
+		GitAppsService:         services.gitAppsService,
+		WebhookDeliveryService: services.webhookDeliveryService,
+		WebhookDispatcher:      services.webhookDispatcher,
+		ClusterService:         services.clusterService,
+		ClusterDataService:     services.clusterDataService,
+		MetricsService:         services.metricsService,
+		AnalyticsService:       services.analyticsService,
+		AttentionService:       services.attentionService,
+		LogService:             services.logService,
+		ExampleService:         services.exampleService,
+	})
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {

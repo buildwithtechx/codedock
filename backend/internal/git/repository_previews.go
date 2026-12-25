@@ -5,63 +5,89 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type prPreviewRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewPRPreviewRepository(db *sql.DB) PRPreviewRepository {
-	return &prPreviewRepo{db: sqlx.NewDb(db, "pgx")}
+	return &prPreviewRepo{queries: store.New(db)}
+}
+
+func mapPRPreview(row store.PrPreview) *PRPreview {
+	return &PRPreview{
+		ID:            row.ID,
+		ServiceID:     row.ServiceID.String,
+		ProjectID:     row.ProjectID.String,
+		PRNumber:      int(row.PrNumber.Int32),
+		Branch:        row.Branch.String,
+		CommitHash:    row.CommitHash.String,
+		Status:        row.Status.String,
+		PreviewDomain: row.PreviewDomain.String,
+		ContainerID:   row.ContainerID.String,
+		CreatedAt:     row.CreatedAt,
+		UpdatedAt:     row.UpdatedAt,
+	}
 }
 
 func (r *prPreviewRepo) Create(ctx context.Context, p *PRPreview) error {
-	q := `INSERT INTO pr_previews (id, service_id, project_id, pr_number, branch, commit_hash, status, preview_domain, container_id, created_at, updated_at)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
-	_, err := r.db.ExecContext(ctx, q, p.ID, p.ServiceID, p.ProjectID, p.PRNumber, p.Branch, p.CommitHash, p.Status, p.PreviewDomain, p.ContainerID, p.CreatedAt, p.UpdatedAt)
-	return err
+	return r.queries.CreatePRPreview(ctx, store.CreatePRPreviewParams{
+		ID:            p.ID,
+		ServiceID:     sql.NullString{String: p.ServiceID, Valid: true},
+		ProjectID:     sql.NullString{String: p.ProjectID, Valid: true},
+		PrNumber:      sql.NullInt32{Int32: int32(p.PRNumber), Valid: true},
+		Branch:        sql.NullString{String: p.Branch, Valid: true},
+		CommitHash:    sql.NullString{String: p.CommitHash, Valid: true},
+		Status:        sql.NullString{String: p.Status, Valid: true},
+		PreviewDomain: sql.NullString{String: p.PreviewDomain, Valid: true},
+		ContainerID:   sql.NullString{String: p.ContainerID, Valid: true},
+		CreatedAt:     p.CreatedAt,
+		UpdatedAt:     p.UpdatedAt,
+	})
 }
 
 func (r *prPreviewRepo) GetByAppAndPR(ctx context.Context, appID string, prNumber int) ([]*PRPreview, error) {
-	q := `SELECT id, service_id, project_id, pr_number, branch, commit_hash, status, preview_domain, container_id, created_at, updated_at
-	      FROM pr_previews WHERE service_id = $1 AND pr_number = $2`
-	var previews []*PRPreview
-	err := r.db.SelectContext(ctx, &previews, q, appID, prNumber)
+	rows, err := r.queries.ListPRPreviewsByServiceAndPR(ctx, store.ListPRPreviewsByServiceAndPRParams{
+		ServiceID: sql.NullString{String: appID, Valid: true},
+		PrNumber:  sql.NullInt32{Int32: int32(prNumber), Valid: true},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if previews == nil {
-		previews = make([]*PRPreview, 0)
+	previews := make([]*PRPreview, 0, len(rows))
+	for _, row := range rows {
+		previews = append(previews, mapPRPreview(row))
 	}
 	return previews, nil
 }
 
 func (r *prPreviewRepo) GetByApp(ctx context.Context, appID string) ([]*PRPreview, error) {
-	q := `SELECT id, service_id, project_id, pr_number, branch, commit_hash, status, preview_domain, container_id, created_at, updated_at
-	      FROM pr_previews WHERE service_id = $1 ORDER BY created_at DESC`
-	var previews []*PRPreview
-	err := r.db.SelectContext(ctx, &previews, q, appID)
+	rows, err := r.queries.ListPRPreviewsByService(ctx, sql.NullString{String: appID, Valid: true})
 	if err != nil {
 		return nil, err
 	}
-	if previews == nil {
-		previews = make([]*PRPreview, 0)
+	previews := make([]*PRPreview, 0, len(rows))
+	for _, row := range rows {
+		previews = append(previews, mapPRPreview(row))
 	}
 	return previews, nil
 }
 
 func (r *prPreviewRepo) Update(ctx context.Context, p *PRPreview) error {
-	q := `UPDATE pr_previews SET status = $1, preview_domain = $2, container_id = $3, updated_at = $4 WHERE id = $5`
-	_, err := r.db.ExecContext(ctx, q, p.Status, p.PreviewDomain, p.ContainerID, p.UpdatedAt, p.ID)
-	return err
+	return r.queries.UpdatePRPreview(ctx, store.UpdatePRPreviewParams{
+		Status:        sql.NullString{String: p.Status, Valid: true},
+		PreviewDomain: sql.NullString{String: p.PreviewDomain, Valid: true},
+		ContainerID:   sql.NullString{String: p.ContainerID, Valid: true},
+		UpdatedAt:     p.UpdatedAt,
+		ID:            p.ID,
+	})
 }
 
 func (r *prPreviewRepo) Delete(ctx context.Context, id string) error {
 	if id == "" {
 		return errors.New("id is required")
 	}
-	q := `DELETE FROM pr_previews WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, q, id)
-	return err
+	return r.queries.DeletePRPreview(ctx, id)
 }

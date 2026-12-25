@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"strings"
+
+	"codedock/backend/internal/store"
 )
 
 var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -56,7 +57,7 @@ func extractNameFromDetails(details string) (string, string) {
 	return "", ""
 }
 
-func resolveResourceNames(ctx context.Context, db *sql.DB, logs []AuditLog) {
+func resolveResourceNames(ctx context.Context, queries *store.Queries, logs []AuditLog) {
 	if len(logs) == 0 {
 		return
 	}
@@ -80,48 +81,24 @@ func resolveResourceNames(ctx context.Context, db *sql.DB, logs []AuditLog) {
 		}
 	}
 
-	if len(unresolvedUUIDs) == 0 || db == nil {
+	if len(unresolvedUUIDs) == 0 || queries == nil {
 		return
 	}
 
-	ids := make([]any, 0, len(unresolvedUUIDs))
-	marks := make([]string, 0, len(unresolvedUUIDs))
-	idx := 1
+	ids := make([]string, 0, len(unresolvedUUIDs))
 	for id := range unresolvedUUIDs {
 		ids = append(ids, id)
-		marks = append(marks, fmt.Sprintf("$%d", idx))
-		idx++
 	}
 
-	inClause := strings.Join(marks, ", ")
-	query := fmt.Sprintf(`
-		SELECT id, name, type FROM (
-			SELECT id, name, 'project' AS type FROM projects
-			UNION ALL
-			SELECT id, name, 'service' AS type FROM app_services
-			UNION ALL
-			SELECT id, name, 'server' AS type FROM servers
-			UNION ALL
-			SELECT id, name, 'database' AS type FROM databases
-			UNION ALL
-			SELECT id, name, 'organization' AS type FROM organizations
-			UNION ALL
-			SELECT id, name, 'user' AS type FROM users
-		) resources
-		WHERE id IN (%s)
-	`, inClause)
-
-	rows, err := db.QueryContext(ctx, query, ids...)
+	rows, err := queries.ResolveAuditResourceNames(ctx, ids)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
 
-	resolvedMap := make(map[string]resourceMeta)
-	for rows.Next() {
-		var id, name, resType string
-		if err := rows.Scan(&id, &name, &resType); err == nil && name != "" {
-			resolvedMap[id] = resourceMeta{name: name, resourceType: resType}
+	resolvedMap := make(map[string]resourceMeta, len(rows))
+	for _, row := range rows {
+		if row.Name != "" {
+			resolvedMap[row.ID] = resourceMeta{name: row.Name, resourceType: row.Type}
 		}
 	}
 
@@ -137,36 +114,36 @@ func resolveResourceNames(ctx context.Context, db *sql.DB, logs []AuditLog) {
 	}
 }
 
-type sqlTableSearcher struct {
-	db    *sql.DB
-	table string
+type sqlQuerySearcher struct {
+	queries *store.Queries
+	search  func(context.Context, *store.Queries, string, int32) ([]string, error)
 }
 
-func (s *sqlTableSearcher) SearchIDsByName(ctx context.Context, term string, limit int) ([]string, error) {
-	if s.db == nil || strings.TrimSpace(term) == "" {
+func (s *sqlQuerySearcher) SearchIDsByName(ctx context.Context, term string, limit int) ([]string, error) {
+	if s.queries == nil || strings.TrimSpace(term) == "" {
 		return nil, nil
 	}
 	pattern := "%" + strings.ToLower(strings.TrimSpace(term)) + "%"
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`SELECT id FROM %s WHERE LOWER(name) LIKE $1 LIMIT $2`, s.table), pattern, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err == nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids, nil
+	return s.search(ctx, s.queries, pattern, int32(limit))
 }
 
 func NewSQLAuditResourceSearcher(db *sql.DB) AuditResourceSearcher {
+	var queries *store.Queries
+	if db != nil {
+		queries = store.New(db)
+	}
 	return NewAuditResourceSearcher(
-		&sqlTableSearcher{db: db, table: "projects"},
-		&sqlTableSearcher{db: db, table: "servers"},
-		&sqlTableSearcher{db: db, table: "databases"},
-		&sqlTableSearcher{db: db, table: "app_services"},
+		&sqlQuerySearcher{queries: queries, search: func(ctx context.Context, q *store.Queries, p string, l int32) ([]string, error) {
+			return q.SearchAuditProjectIDsByName(ctx, store.SearchAuditProjectIDsByNameParams{Name: p, Limit: l})
+		}},
+		&sqlQuerySearcher{queries: queries, search: func(ctx context.Context, q *store.Queries, p string, l int32) ([]string, error) {
+			return q.SearchAuditServerIDsByName(ctx, store.SearchAuditServerIDsByNameParams{Name: p, Limit: l})
+		}},
+		&sqlQuerySearcher{queries: queries, search: func(ctx context.Context, q *store.Queries, p string, l int32) ([]string, error) {
+			return q.SearchAuditDatabaseIDsByName(ctx, store.SearchAuditDatabaseIDsByNameParams{Name: p, Limit: l})
+		}},
+		&sqlQuerySearcher{queries: queries, search: func(ctx context.Context, q *store.Queries, p string, l int32) ([]string, error) {
+			return q.SearchAuditAppServiceIDsByName(ctx, store.SearchAuditAppServiceIDsByNameParams{Name: p, Limit: l})
+		}},
 	)
 }

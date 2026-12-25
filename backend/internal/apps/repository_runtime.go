@@ -6,26 +6,41 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jmoiron/sqlx"
 	"time"
+
+	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type RuntimeRepo struct {
 	db    *sqlx.DB
+	q     *store.Queries
 	vault Vault
 }
 
 func NewRuntimeRepo(db *sql.DB, vault Vault) *RuntimeRepo {
-	return &RuntimeRepo{sqlx.NewDb(db, "pgx"), vault}
+	return &RuntimeRepo{db: sqlx.NewDb(db, "pgx"), q: store.New(db), vault: vault}
 }
+
 func (r *RuntimeRepo) Get(ctx context.Context, id string) (*ServiceRuntime, error) {
-	var runtime ServiceRuntime
-	err := r.db.GetContext(ctx, &runtime, `SELECT * FROM service_runtimes WHERE service_id=$1`, id)
+	row, err := r.q.GetServiceRuntime(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &ServiceRuntime{ServiceID: id, RuntimeKind: "docker", Target: RuntimeTarget{Kind: "docker"}, Status: "CONFIGURED"}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load runtime target: %w", err)
+	}
+	runtime := ServiceRuntime{
+		RuntimeKind: row.RuntimeKind,
+		ServiceID:   row.ServiceID,
+		ProjectID:   row.ProjectID,
+		Revision:    int(row.Revision),
+		Status:      row.Status,
+		Error:       row.Error,
+		Journal:     row.EncryptedJournal,
+		Config:      row.EncryptedConfig,
+		UpdatedAt:   row.UpdatedAt,
 	}
 	config, err := r.vault.Decrypt(runtime.Config)
 	if err != nil {
@@ -43,6 +58,7 @@ func (r *RuntimeRepo) Get(ctx context.Context, id string) (*ServiceRuntime, erro
 	}
 	return &runtime, nil
 }
+
 func (r *RuntimeRepo) Save(ctx context.Context, runtime *ServiceRuntime, revision int) error {
 	if runtime.Target.Kind == "" {
 		runtime.Target.Kind = "docker"
@@ -60,17 +76,26 @@ func (r *RuntimeRepo) Save(ctx context.Context, runtime *ServiceRuntime, revisio
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if revision == 0 {
-		_, err := r.db.ExecContext(ctx, `INSERT INTO service_runtimes(service_id,project_id,encrypted_config,updated_at,runtime_kind) VALUES($1,$2,$3,$4,$5)`, runtime.ServiceID, runtime.ProjectID, encrypted, now, runtime.Target.Kind)
+		err := r.q.CreateServiceRuntime(ctx, store.CreateServiceRuntimeParams{
+			ServiceID:       runtime.ServiceID,
+			ProjectID:       runtime.ProjectID,
+			EncryptedConfig: encrypted,
+			UpdatedAt:       now,
+			RuntimeKind:     runtime.Target.Kind,
+		})
 		if err != nil {
 			return fmt.Errorf("runtime target already configured or invalid: %w", err)
 		}
 		return nil
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE service_runtimes SET encrypted_config=$1,runtime_kind=$2,revision=revision+1,status='CONFIGURED',error='',updated_at=$3 WHERE service_id=$4 AND project_id=$5 AND revision=$6 AND status NOT IN ('DEPLOYING','RECOVERING') AND encrypted_journal=''`, encrypted, runtime.Target.Kind, now, runtime.ServiceID, runtime.ProjectID, revision)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.q.UpdateServiceRuntime(ctx, store.UpdateServiceRuntimeParams{
+		EncryptedConfig: encrypted,
+		RuntimeKind:     runtime.Target.Kind,
+		UpdatedAt:       now,
+		ServiceID:       runtime.ServiceID,
+		ProjectID:       runtime.ProjectID,
+		Revision:        int32(revision),
+	})
 	if err != nil {
 		return err
 	}
@@ -79,16 +104,18 @@ func (r *RuntimeRepo) Save(ctx context.Context, runtime *ServiceRuntime, revisio
 	}
 	return nil
 }
+
 func (r *RuntimeRepo) Begin(ctx context.Context, id string, revision int, journal string) error {
 	encrypted, err := r.vault.Encrypt(journal)
 	if err != nil {
 		return err
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE service_runtimes SET status='DEPLOYING',encrypted_journal=$1,error='',updated_at=$2 WHERE service_id=$3 AND revision=$4 AND encrypted_journal='' AND status NOT IN ('DEPLOYING','RECOVERING')`, encrypted, time.Now().UTC().Format(time.RFC3339Nano), id, revision)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.q.BeginServiceRuntime(ctx, store.BeginServiceRuntimeParams{
+		EncryptedJournal: encrypted,
+		UpdatedAt:        time.Now().UTC().Format(time.RFC3339Nano),
+		ServiceID:        id,
+		Revision:         int32(revision),
+	})
 	if err != nil {
 		return err
 	}
@@ -97,12 +124,15 @@ func (r *RuntimeRepo) Begin(ctx context.Context, id string, revision int, journa
 	}
 	return nil
 }
+
 func (r *RuntimeRepo) Observe(ctx context.Context, id, status, message string, clearJournal bool) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE service_runtimes SET status=$1,error=$2,encrypted_journal=CASE WHEN $3 THEN '' ELSE encrypted_journal END,updated_at=$4 WHERE service_id=$5`, status, message, clearJournal, time.Now().UTC().Format(time.RFC3339Nano), id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.q.ObserveServiceRuntime(ctx, store.ObserveServiceRuntimeParams{
+		Status:    status,
+		Error:     message,
+		Column3:   clearJournal,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ServiceID: id,
+	})
 	if err != nil {
 		return err
 	}
@@ -111,10 +141,14 @@ func (r *RuntimeRepo) Observe(ctx context.Context, id, status, message string, c
 	}
 	return nil
 }
+
 func (r *RuntimeRepo) Pending(ctx context.Context) ([]string, error) {
-	result := []string{}
-	if err := r.db.SelectContext(ctx, &result, `SELECT service_id FROM service_runtimes WHERE encrypted_journal!='' ORDER BY updated_at`); err != nil {
+	result, err := r.q.ListPendingServiceRuntimes(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if result == nil {
+		return []string{}, nil
 	}
 	return result, nil
 }

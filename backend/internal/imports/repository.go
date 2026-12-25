@@ -3,19 +3,21 @@ package imports
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type postgresMigrationRepository struct {
-	db    *sql.DB
-	vault Vault
+	queries *store.Queries
+	vault   Vault
 }
 
 func NewMigrationRepository(db *sql.DB, vault Vault) MigrationRepository {
-	return &postgresMigrationRepository{db: db, vault: vault}
+	return &postgresMigrationRepository{queries: store.New(db), vault: vault}
 }
-
-const migrationSourceColumns = `id, organization_id, name, ssh_host, ssh_port, ssh_user, ssh_auth_method, ssh_key, ssh_password, fingerprint, created_at, updated_at`
 
 func (r *postgresMigrationRepository) CreateSource(ctx context.Context, source *MigrationSource) error {
 	key, err := r.encryptSecret(source.SSHKey)
@@ -26,124 +28,133 @@ func (r *postgresMigrationRepository) CreateSource(ctx context.Context, source *
 	if err != nil {
 		return fmt.Errorf("failed to encrypt source password: %w", err)
 	}
-	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO migration_sources (id, organization_id, name, ssh_host, ssh_port, ssh_user, ssh_auth_method, ssh_key, ssh_password, fingerprint, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-	`, source.ID, source.OrganizationID, source.Name, source.SSHHost, source.SSHPort, source.SSHUser, source.SSHAuthMethod, key, password, source.Fingerprint)
-	if err != nil {
+	if err := r.queries.CreateMigrationSource(ctx, store.CreateMigrationSourceParams{
+		ID: source.ID, OrganizationID: source.OrganizationID, Name: source.Name,
+		SshHost: source.SSHHost, SshPort: int32(source.SSHPort), SshUser: source.SSHUser,
+		SshAuthMethod: source.SSHAuthMethod, SshKey: key, SshPassword: password, Fingerprint: source.Fingerprint,
+	}); err != nil {
 		return fmt.Errorf("failed to create migration source: %w", err)
 	}
 	return nil
 }
 
+func mapMigrationSource(row store.MigrationSource) MigrationSource {
+	return MigrationSource{
+		ID: row.ID, OrganizationID: row.OrganizationID, Name: row.Name,
+		SSHHost: row.SshHost, SSHPort: int(row.SshPort), SSHUser: row.SshUser,
+		SSHAuthMethod: row.SshAuthMethod, SSHKey: row.SshKey, SSHPassword: row.SshPassword,
+		Fingerprint: row.Fingerprint,
+		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
 func (r *postgresMigrationRepository) GetSource(ctx context.Context, id string) (*MigrationSource, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT `+migrationSourceColumns+` FROM migration_sources WHERE id = $1`, id)
-	var source MigrationSource
-	if err := row.Scan(&source.ID, &source.OrganizationID, &source.Name, &source.SSHHost, &source.SSHPort, &source.SSHUser, &source.SSHAuthMethod, &source.SSHKey, &source.SSHPassword, &source.Fingerprint, &source.CreatedAt, &source.UpdatedAt); err != nil {
-		if err == sql.ErrNoRows {
+	row, err := r.queries.GetMigrationSourceByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to scan migration source: %w", err)
 	}
+	source := mapMigrationSource(row)
 	r.decryptSource(&source)
 	return &source, nil
 }
 
 func (r *postgresMigrationRepository) ListSourcesByOrg(ctx context.Context, orgID string) ([]*MigrationSource, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT `+migrationSourceColumns+` FROM migration_sources WHERE organization_id = $1 ORDER BY created_at DESC`, orgID)
+	rows, err := r.queries.ListMigrationSourcesByOrg(ctx, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list migration sources: %w", err)
 	}
-	defer rows.Close()
-	var sources []*MigrationSource
-	for rows.Next() {
-		var source MigrationSource
-		if err := rows.Scan(&source.ID, &source.OrganizationID, &source.Name, &source.SSHHost, &source.SSHPort, &source.SSHUser, &source.SSHAuthMethod, &source.SSHKey, &source.SSHPassword, &source.Fingerprint, &source.CreatedAt, &source.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan migration source: %w", err)
-		}
-		source.SSHKey = ""
-		source.SSHPassword = ""
+	sources := make([]*MigrationSource, 0, len(rows))
+	for _, row := range rows {
+		source := mapMigrationSource(row)
+		source.SSHKey, source.SSHPassword = "", ""
 		sources = append(sources, &source)
 	}
-	return sources, rows.Err()
+	return sources, nil
 }
 
 func (r *postgresMigrationRepository) DeleteSource(ctx context.Context, id string) error {
-	var active int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM migration_runs WHERE source_id = $1 AND status NOT IN ('completed','failed','cancelled')`, id).Scan(&active)
+	active, err := r.queries.CountActiveMigrationRunsForSource(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to check source runs: %w", err)
 	}
 	if active > 0 {
 		return fmt.Errorf("source still has %d active run(s)", active)
 	}
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM migration_sources WHERE id = $1`, id); err != nil {
+	if err := r.queries.DeleteMigrationSource(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete migration source: %w", err)
 	}
 	return nil
 }
 
-const migrationRunColumns = `id, organization_id, user_id, source_id, source_kind, project_id, target_server_id, mode, status, phase, selection, progress, logs, prompt, token_hash, error, cancel_requested, created_at, updated_at`
-
 func (r *postgresMigrationRepository) CreateRun(ctx context.Context, run *MigrationRun) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO migration_runs (id, organization_id, user_id, source_id, source_kind, project_id, target_server_id, mode, status, phase, selection, progress, logs, prompt, token_hash, error, cancel_requested, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-	`, run.ID, run.OrganizationID, run.UserID, run.SourceID, run.SourceKind, run.ProjectID, run.TargetServerID, string(run.Mode), string(run.Status), run.Phase, run.Selection, run.Progress, run.Logs, run.Prompt, run.TokenHash, run.Error, boolToInt(run.CancelRequested))
-	if err != nil {
+	if err := r.queries.CreateMigrationRun(ctx, store.CreateMigrationRunParams{
+		ID: run.ID, OrganizationID: run.OrganizationID, UserID: run.UserID,
+		SourceID: run.SourceID, SourceKind: run.SourceKind, ProjectID: run.ProjectID,
+		TargetServerID: run.TargetServerID, Mode: string(run.Mode), Status: string(run.Status),
+		Phase: run.Phase, Selection: run.Selection, Progress: run.Progress,
+		Logs: run.Logs, Prompt: run.Prompt, TokenHash: run.TokenHash,
+		Error: run.Error, CancelRequested: boolToInt32(run.CancelRequested),
+	}); err != nil {
 		return fmt.Errorf("failed to create migration run: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresMigrationRepository) GetRun(ctx context.Context, id string) (*MigrationRun, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT `+migrationRunColumns+` FROM migration_runs WHERE id = $1`, id)
-	return r.scanRun(row)
+	row, err := r.queries.GetMigrationRunByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to scan migration run: %w", err)
+	}
+	return mapMigrationRun(row), nil
 }
 
 func (r *postgresMigrationRepository) UpdateRun(ctx context.Context, run *MigrationRun) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE migration_runs SET project_id = $1, target_server_id = $2, mode = $3, status = $4, phase = $5, selection = $6, progress = $7, logs = $8, prompt = $9, token_hash = $10, error = $11, cancel_requested = $12, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $13
-	`, run.ProjectID, run.TargetServerID, string(run.Mode), string(run.Status), run.Phase, run.Selection, run.Progress, run.Logs, run.Prompt, run.TokenHash, run.Error, boolToInt(run.CancelRequested), run.ID)
-	if err != nil {
+	if err := r.queries.UpdateMigrationRun(ctx, store.UpdateMigrationRunParams{
+		ID: run.ID, ProjectID: run.ProjectID, TargetServerID: run.TargetServerID,
+		Mode: string(run.Mode), Status: string(run.Status), Phase: run.Phase,
+		Selection: run.Selection, Progress: run.Progress, Logs: run.Logs,
+		Prompt: run.Prompt, TokenHash: run.TokenHash, Error: run.Error,
+		CancelRequested: boolToInt32(run.CancelRequested),
+	}); err != nil {
 		return fmt.Errorf("failed to update migration run: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresMigrationRepository) UpdateRunStatus(ctx context.Context, id string, status MigrationStatus, phase, errMsg string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE migration_runs SET status = $1, phase = $2, error = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4`, string(status), phase, errMsg, id)
-	if err != nil {
+	if err := r.queries.UpdateMigrationRunStatus(ctx, store.UpdateMigrationRunStatusParams{
+		ID: id, Status: string(status), Phase: phase, Error: errMsg,
+	}); err != nil {
 		return fmt.Errorf("failed to update migration run status: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresMigrationRepository) AppendRunLogs(ctx context.Context, id, logs string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE migration_runs SET logs = right(logs || $1, 65536), updated_at = CURRENT_TIMESTAMP WHERE id = $2`, logs, id)
-	if err != nil {
+	if err := r.queries.AppendMigrationRunLogs(ctx, store.AppendMigrationRunLogsParams{ID: id, Column2: logs}); err != nil {
 		return fmt.Errorf("failed to append migration logs: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresMigrationRepository) SetRunPrompt(ctx context.Context, id, prompt string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE migration_runs SET prompt = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, prompt, id)
-	if err != nil {
+	if err := r.queries.SetMigrationRunPrompt(ctx, store.SetMigrationRunPromptParams{ID: id, Prompt: prompt}); err != nil {
 		return fmt.Errorf("failed to set migration prompt: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresMigrationRepository) RequestCancel(ctx context.Context, id string) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE migration_runs SET cancel_requested = 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status NOT IN ('completed','failed','cancelled','awaiting_cutover')`, id)
+	affected, err := r.queries.RequestMigrationRunCancel(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to request migration cancel: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if affected != 1 {
 		return fmt.Errorf("migration cannot be cancelled in its current state")
@@ -152,36 +163,44 @@ func (r *postgresMigrationRepository) RequestCancel(ctx context.Context, id stri
 }
 
 func (r *postgresMigrationRepository) ListRunsByOrg(ctx context.Context, orgID string, limit int) ([]*MigrationRun, error) {
-	return r.listRuns(ctx, `SELECT `+migrationRunColumns+` FROM migration_runs WHERE organization_id = $1 ORDER BY created_at DESC LIMIT $2`, orgID, limit)
+	rows, err := r.queries.ListMigrationRunsByOrg(ctx, store.ListMigrationRunsByOrgParams{OrganizationID: orgID, Limit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list migration runs: %w", err)
+	}
+	return mapMigrationRuns(rows), nil
 }
 
 func (r *postgresMigrationRepository) ListRunsBySource(ctx context.Context, sourceID string, limit int) ([]*MigrationRun, error) {
-	return r.listRuns(ctx, `SELECT `+migrationRunColumns+` FROM migration_runs WHERE source_id = $1 ORDER BY created_at DESC LIMIT $2`, sourceID, limit)
+	rows, err := r.queries.ListMigrationRunsBySource(ctx, store.ListMigrationRunsBySourceParams{SourceID: sourceID, Limit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list migration runs: %w", err)
+	}
+	return mapMigrationRuns(rows), nil
 }
 
 func (r *postgresMigrationRepository) ActiveRunForSource(ctx context.Context, sourceID string) (*MigrationRun, error) {
-	rows, err := r.listRuns(ctx, `SELECT `+migrationRunColumns+` FROM migration_runs WHERE source_id = $1 AND status NOT IN ('completed','failed','cancelled') ORDER BY created_at DESC LIMIT 1`, sourceID)
+	row, err := r.queries.GetActiveMigrationRunForSource(ctx, sourceID)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to list migration runs: %w", err)
 	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	return rows[0], nil
+	return mapMigrationRun(row), nil
 }
 
 func (r *postgresMigrationRepository) ListActive(ctx context.Context) ([]*MigrationRun, error) {
-	return r.listRuns(ctx, `SELECT `+migrationRunColumns+` FROM migration_runs WHERE status NOT IN ('completed','failed','cancelled','awaiting_cutover') ORDER BY created_at DESC`)
+	rows, err := r.queries.ListActiveMigrationRuns(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list migration runs: %w", err)
+	}
+	return mapMigrationRuns(rows), nil
 }
 
 func (r *postgresMigrationRepository) DeleteRun(ctx context.Context, id string) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM migration_runs WHERE id = $1 AND status IN ('completed','failed','cancelled')`, id)
+	affected, err := r.queries.DeleteTerminalMigrationRun(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete migration run: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if affected != 1 {
 		return fmt.Errorf("only terminal migration runs can be deleted")
@@ -189,42 +208,25 @@ func (r *postgresMigrationRepository) DeleteRun(ctx context.Context, id string) 
 	return nil
 }
 
-func (r *postgresMigrationRepository) listRuns(ctx context.Context, query string, args ...any) ([]*MigrationRun, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list migration runs: %w", err)
+func mapMigrationRun(row store.MigrationRun) *MigrationRun {
+	return &MigrationRun{
+		ID: row.ID, OrganizationID: row.OrganizationID, UserID: row.UserID,
+		SourceID: row.SourceID, SourceKind: row.SourceKind, ProjectID: row.ProjectID,
+		TargetServerID: row.TargetServerID, Mode: MigrationMode(row.Mode),
+		Status: MigrationStatus(row.Status), Phase: row.Phase, Selection: row.Selection,
+		Progress: row.Progress, Logs: row.Logs, Prompt: row.Prompt, TokenHash: row.TokenHash,
+		Error: row.Error, CancelRequested: row.CancelRequested != 0,
+		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
-	defer rows.Close()
-	var runs []*MigrationRun
-	for rows.Next() {
-		var run MigrationRun
-		var mode, status string
-		var cancelRequested int
-		if err := rows.Scan(&run.ID, &run.OrganizationID, &run.UserID, &run.SourceID, &run.SourceKind, &run.ProjectID, &run.TargetServerID, &mode, &status, &run.Phase, &run.Selection, &run.Progress, &run.Logs, &run.Prompt, &run.TokenHash, &run.Error, &cancelRequested, &run.CreatedAt, &run.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan migration run: %w", err)
-		}
-		run.Mode = MigrationMode(mode)
-		run.Status = MigrationStatus(status)
-		run.CancelRequested = cancelRequested != 0
-		runs = append(runs, &run)
-	}
-	return runs, rows.Err()
 }
 
-func (r *postgresMigrationRepository) scanRun(row *sql.Row) (*MigrationRun, error) {
-	var run MigrationRun
-	var mode, status string
-	var cancelRequested int
-	if err := row.Scan(&run.ID, &run.OrganizationID, &run.UserID, &run.SourceID, &run.SourceKind, &run.ProjectID, &run.TargetServerID, &mode, &status, &run.Phase, &run.Selection, &run.Progress, &run.Logs, &run.Prompt, &run.TokenHash, &run.Error, &cancelRequested, &run.CreatedAt, &run.UpdatedAt); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to scan migration run: %w", err)
+func mapMigrationRuns(rows []store.MigrationRun) []*MigrationRun {
+	runs := make([]*MigrationRun, 0, len(rows))
+	for _, row := range rows {
+		runs = append(runs, mapMigrationRun(row))
 	}
-	run.Mode = MigrationMode(mode)
-	run.Status = MigrationStatus(status)
-	run.CancelRequested = cancelRequested != 0
-	return &run, nil
+	return runs
 }
 
 func (r *postgresMigrationRepository) encryptSecret(value string) (string, error) {
@@ -253,7 +255,7 @@ func (r *postgresMigrationRepository) decryptSource(source *MigrationSource) {
 	}
 }
 
-func boolToInt(b bool) int {
+func boolToInt32(b bool) int32 {
 	if b {
 		return 1
 	}
