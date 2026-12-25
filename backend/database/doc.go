@@ -5,4 +5,4 @@
 //   - migrations.go: Robust transactional migration runner applying pending schemas on startup.
 //
 // All database access from domain modules targets the PostgreSQL connection pool managed here.
-package db
+package database

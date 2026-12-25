@@ -12,4 +12,4 @@
 //   - listeners.go: Registers event bus dispatchers, notification workers, and metrics collectors.
 //   - recovery.go: Restores in-flight containers, SSL certificates, and scheduled tasks on daemon start.
 //   - routes.go & routes_*.go: Mounts domain routes onto the HTTP router without polluting transport.
-package app
+package bootstrap

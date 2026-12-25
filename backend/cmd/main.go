@@ -15,8 +15,8 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/joho/godotenv"
 
-	"codedock/backend/cmd/commands"
-	"codedock/backend/internal/app"
+	"codedock/backend/bootstrap"
+	"codedock/backend/commands"
 	"codedock/backend/internal/config"
 	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/monitoring/observability"
@@ -98,7 +98,7 @@ func startServer() {
 	addr := host + ":" + port
 
 	deployer := deploy.NewDeployer(dockerClient, commands.NewDBDeployerStore(db, vlt))
-	apiServer, err := app.New(app.Config{
+	apiServer, err := bootstrap.New(bootstrap.Config{
 		DB:             db,
 		Vault:          vlt,
 		Deployer:       deployer,
@@ -148,7 +148,7 @@ func runMCP() {
 	dockerClient, _ := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 	deployer := deploy.NewDeployer(dockerClient, commands.NewDBDeployerStore(db, vlt))
 	traefikMgr := networking.NewTraefikManager(dockerClient, config.Get().Security.TLSEmail)
-	apiServer, err := app.New(app.Config{
+	apiServer, err := bootstrap.New(bootstrap.Config{
 		DB:             db,
 		Vault:          vlt,
 		Deployer:       deployer,

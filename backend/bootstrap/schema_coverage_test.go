@@ -1,4 +1,4 @@
-package app
+package bootstrap
 
 import (
 	"os"
@@ -12,7 +12,7 @@ import (
 	"codedock/backend/internal/http/apischema"
 )
 
-const openAPIGoldenPath = "../../../docs/api/openapi.json"
+const openAPIGoldenPath = "../../docs/api/openapi.json"
 
 func schemaTestRouter(t *testing.T) *echo.Echo {
 	t.Helper()

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
-	cdkdb "codedock/backend/internal/db"
+	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/testdb"
 )
 

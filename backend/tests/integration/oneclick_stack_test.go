@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	composemod "codedock/backend/internal/compose"
-	cdkdb "codedock/backend/internal/db"
+	cdkdb "codedock/backend/database"
 	compose "codedock/backend/internal/docker"
 	"codedock/backend/internal/environments"
 	"codedock/backend/internal/projects"

@@ -12,7 +12,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"codedock/backend/internal/databases/supervisor"
-	cdkdb "codedock/backend/internal/db"
+	cdkdb "codedock/backend/database"
 )
 
 func TestDumpRestoreRoundtrip(t *testing.T) {
