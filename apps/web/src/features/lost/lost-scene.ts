@@ -40,7 +40,7 @@ export function createLostScene(canvas: HTMLCanvasElement, context: CanvasRender
 
   const digits = createDigitDots(digitCenter, waterline, digitHeight).map((item) => ({
     ...item,
-    ...placeDot(item.column, item.row, noise(item.column, item.row)),
+    grain: noise(item.column, item.row),
   }));
   const dust: ReturnType<typeof placeDot>[] = [];
   const stars: ReturnType<typeof placeDot>[] = [];
@@ -94,8 +94,9 @@ export function createLostScene(canvas: HTMLCanvasElement, context: CanvasRender
 
   const drawDigits = (time: number) => {
     const drops = [0, 1, 2].map((digit) => digitDrop(digit, time));
-    for (const { digit, column, row, ink, angle, distance, grain } of digits) {
+    for (const { digit, column, row, ink, grain } of digits) {
       const y = row + drops[digit];
+      const { angle, distance } = locate(column, y);
       const light = lightAt(angle, distance);
       if (y < waterline - 1) {
         plot(column, y, snow, ink * (0.13 + grain * 0.09 + light * 0.95));

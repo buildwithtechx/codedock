@@ -23,11 +23,13 @@ export function SceneCanvas({ loadScene, className }: Props) {
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        Promise.all([import('#/lib/run-scene'), loadScene()]).then(
-          ([{ runScene }, createScene]) => {
+        Promise.all([import('#/lib/run-scene'), loadScene()])
+          .then(([{ runScene }, createScene]) => {
             if (!cancelled) release = runScene(canvas, createScene, !reducedMotion);
-          }
-        );
+          })
+          .catch(() => {
+            canvas.hidden = true;
+          });
       },
       { rootMargin: loadMargin }
     );
@@ -41,7 +43,7 @@ export function SceneCanvas({ loadScene, className }: Props) {
 
   return (
     <div aria-hidden="true" className={className}>
-      <canvas ref={ref} className="block size-full" />
+      <canvas ref={ref} className="size-full [&:not([hidden])]:block" />
     </div>
   );
 }
