@@ -177,6 +177,15 @@ func (h *Handler) TestSSH(c echo.Context) error {
 		}
 		srv, err := h.service.GetServer(c.Request().Context(), req.ServerID, userID)
 		if err != nil {
+			if utils.IsForbidden(err) || err == ErrServerUnauthorized {
+				return utils.Error(c, http.StatusForbidden, "server access denied")
+			}
+			if utils.IsNotFound(err) || err == ErrServerNotFound {
+				return utils.Error(c, http.StatusNotFound, "server not found")
+			}
+			return utils.Error(c, http.StatusInternalServerError, err.Error())
+		}
+		if srv == nil {
 			return utils.Error(c, http.StatusNotFound, "server not found")
 		}
 		if srv.IsLocal {

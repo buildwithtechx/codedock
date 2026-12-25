@@ -102,7 +102,7 @@ func (c *Client) DeployArchive(projectID, appName, archivePath string) (*Archive
 }
 
 func (c *Client) ListDeployments(serviceID string) ([]Deployment, error) {
-	resp, err := c.sendRequest("GET", fmt.Sprintf("/services/%s/deployments", serviceID), nil)
+	resp, err := c.sendRequest("GET", fmt.Sprintf("/services/%s/deployments?limit=100", serviceID), nil)
 	if err != nil {
 		return nil, err
 	}

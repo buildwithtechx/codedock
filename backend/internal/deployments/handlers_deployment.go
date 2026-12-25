@@ -132,6 +132,9 @@ func (h *DeploymentHandler) ListProjectDeployments(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing project id")
 	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	if limit <= 0 {
+		limit = 50
+	}
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 
 	filter := DeploymentListFilter{
@@ -156,6 +159,9 @@ func (h *DeploymentHandler) ListServiceDeployments(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing serviceId parameter")
 	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	if limit <= 0 {
+		limit = 50
+	}
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 
 	deps, total, err := h.service.ListByService(c.Request().Context(), serviceID, limit, offset)

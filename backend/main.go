@@ -67,7 +67,10 @@ func startServer() {
 	} else {
 		traefikMgr.SetLogDir(traefikLogDir)
 	}
-	traefikDynamicDir := filepath.Join(dataDir, "traefik-dynamic")
+	traefikDynamicDir := os.Getenv("CODEDOCK_TRAEFIK_DYNAMIC_DIR")
+	if traefikDynamicDir == "" {
+		traefikDynamicDir = networking.DynamicDir
+	}
 	if abs, err := filepath.Abs(traefikDynamicDir); err == nil {
 		traefikDynamicDir = abs
 	}
