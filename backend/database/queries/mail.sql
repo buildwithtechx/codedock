@@ -30,3 +30,10 @@ WHERE organization_id = $1 AND user_id = $2;
 -- name: InsertMailAuditLog :exec
 INSERT INTO audit_logs (id, user_id, action, resource, ip_address, created_at)
 VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: GetDefaultOrgIDForUser :one
+SELECT organization_id
+FROM organization_members
+WHERE user_id = $1 AND status = 'active'
+ORDER BY (role = 'owner') DESC, invited_at ASC
+LIMIT 1;

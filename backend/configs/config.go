@@ -56,7 +56,7 @@ func Load() *Config {
 			RealIPHeader:   getEnv("CODEDOCK_EDGE_REAL_IP_HEADER", ""),
 		},
 		Builder: BuilderConfig{
-			NixpacksImage: getEnv("CODEDOCK_NIXPACKS_IMAGE", "ghcr.io/railwayapp/nixpacks:latest"),
+			NixpacksImage: getEnv("CODEDOCK_NIXPACKS_IMAGE", ""),
 			PackImage:     getEnv("CODEDOCK_PACK_IMAGE", "buildpacksio/pack:latest"),
 			BuilderImage:  getEnv("CODEDOCK_BUILDER_IMAGE", ""),
 		},

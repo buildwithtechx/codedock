@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/docker/docker/client"
 	"golang.org/x/sync/semaphore"
@@ -28,12 +29,29 @@ const (
 type BuildOptions struct {
 	ProjectID      string                     `json:"projectId"`
 	ServiceID      string                     `json:"serviceId,omitempty"`
+	ImageTag       string                     `json:"imageTag,omitempty"`
 	SourceDir      string                     `json:"sourceDir"`
 	DockerfilePath string                     `json:"dockerfilePath,omitempty"`
 	LogWriter      io.Writer                  `json:"-"`
 	ProjectConfig  *projectsmod.ProjectConfig `json:"projectConfig,omitempty"`
 	AppConfig      *appsmod.AppService        `json:"appConfig,omitempty"`
 	EnvVars        map[string]string          `json:"envVars,omitempty"`
+}
+
+func buildImageTag(opts BuildOptions) string {
+	if tag := strings.TrimSpace(opts.ImageTag); tag != "" {
+		return tag
+	}
+	id := strings.ToLower(strings.TrimSpace(opts.ServiceID))
+	if id == "" {
+		id = strings.ToLower(strings.TrimSpace(opts.ProjectID))
+	}
+	return fmt.Sprintf("codedock-app-%s:latest", id)
+}
+
+func staticWrapperImageTag(baseImageTag string) string {
+	repo, _, _ := strings.Cut(strings.TrimSpace(baseImageTag), ":")
+	return repo + "-static:latest"
 }
 
 type Builder interface {
@@ -146,7 +164,7 @@ EXPOSE 80
 	}
 
 	opts := BuildOptions{
-		ProjectID:      baseImageTag + "-static",
+		ImageTag:       staticWrapperImageTag(baseImageTag),
 		SourceDir:      tmpDir,
 		DockerfilePath: "Dockerfile",
 		LogWriter:      logWriter,

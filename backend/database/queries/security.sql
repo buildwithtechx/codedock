@@ -17,6 +17,29 @@ WHERE id = $1;
 INSERT INTO deployments (id, project_id, organization_id, service_id, status)
 VALUES ($1, $2, $3, $4, 'PENDING');
 
+-- name: GetSecurityProjectDeploymentContext :one
+SELECT s.project_id, p.organization_id
+FROM app_services s
+JOIN projects p ON p.id = s.project_id
+WHERE s.id = $1;
+
+-- name: GetSecurityProjectLatestReadyDeploymentID :one
+SELECT id
+FROM deployments
+WHERE project_id = $1 AND status IN ('READY', 'ACTIVE', 'SUCCESS')
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: GetSecurityProjectID :one
+SELECT id
+FROM projects
+WHERE id = $1;
+
+-- name: GetSecurityDeploymentID :one
+SELECT id
+FROM deployments
+WHERE id = $1;
+
 -- name: GetAdvisoryFeedBody :one
 SELECT body, revision
 FROM advisory_feed

@@ -63,6 +63,21 @@ func (q *Queries) DeleteMailServer(ctx context.Context, id string) (int64, error
 	return result.RowsAffected()
 }
 
+const getDefaultOrgIDForUser = `-- name: GetDefaultOrgIDForUser :one
+SELECT organization_id
+FROM organization_members
+WHERE user_id = $1 AND status = 'active'
+ORDER BY (role = 'owner') DESC, invited_at ASC
+LIMIT 1
+`
+
+func (q *Queries) GetDefaultOrgIDForUser(ctx context.Context, userID sql.NullString) (string, error) {
+	row := q.db.QueryRowContext(ctx, getDefaultOrgIDForUser, userID)
+	var organization_id string
+	err := row.Scan(&organization_id)
+	return organization_id, err
+}
+
 const getMailOrgMemberPermission = `-- name: GetMailOrgMemberPermission :one
 SELECT permission
 FROM organization_members

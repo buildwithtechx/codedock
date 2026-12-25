@@ -190,6 +190,7 @@ type Querier interface {
 	// internal/apps/volumes/repository.go, and internal/apps/webhooks/repository.go.
 	// App services (internal/apps/repository.go)
 	GetDefaultAppEnvironmentID(ctx context.Context, projectID string) (string, error)
+	GetDefaultOrgIDForUser(ctx context.Context, userID sql.NullString) (string, error)
 	GetDeploymentByID(ctx context.Context, id string) (GetDeploymentByIDRow, error)
 	GetDomainByID(ctx context.Context, id string) (GetDomainByIDRow, error)
 	// Queries for internal/environments/repository_env.go.
@@ -253,6 +254,10 @@ type Querier interface {
 	GetRouteRuleByID(ctx context.Context, id string) (RouteRule, error)
 	GetSFTPDestinationByID(ctx context.Context, id string) (GetSFTPDestinationByIDRow, error)
 	GetScheduledTaskByID(ctx context.Context, id string) (GetScheduledTaskByIDRow, error)
+	GetSecurityDeploymentID(ctx context.Context, id string) (string, error)
+	GetSecurityProjectDeploymentContext(ctx context.Context, id string) (GetSecurityProjectDeploymentContextRow, error)
+	GetSecurityProjectID(ctx context.Context, id string) (string, error)
+	GetSecurityProjectLatestReadyDeploymentID(ctx context.Context, projectID string) (string, error)
 	// Self-hosted configuration (internal/settings/repository_self_hosted.go)
 	GetSelfHostedConfig(ctx context.Context) (GetSelfHostedConfigRow, error)
 	GetServerByID(ctx context.Context, id string) (GetServerByIDRow, error)

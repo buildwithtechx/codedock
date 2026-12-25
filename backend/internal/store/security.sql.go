@@ -48,6 +48,64 @@ func (q *Queries) GetAdvisoryFeedETag(ctx context.Context, id string) (GetAdviso
 	return i, err
 }
 
+const getSecurityDeploymentID = `-- name: GetSecurityDeploymentID :one
+SELECT id
+FROM deployments
+WHERE id = $1
+`
+
+func (q *Queries) GetSecurityDeploymentID(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getSecurityDeploymentID, id)
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getSecurityProjectDeploymentContext = `-- name: GetSecurityProjectDeploymentContext :one
+SELECT s.project_id, p.organization_id
+FROM app_services s
+JOIN projects p ON p.id = s.project_id
+WHERE s.id = $1
+`
+
+type GetSecurityProjectDeploymentContextRow struct {
+	ProjectID      string `json:"project_id"`
+	OrganizationID string `json:"organization_id"`
+}
+
+func (q *Queries) GetSecurityProjectDeploymentContext(ctx context.Context, id string) (GetSecurityProjectDeploymentContextRow, error) {
+	row := q.db.QueryRowContext(ctx, getSecurityProjectDeploymentContext, id)
+	var i GetSecurityProjectDeploymentContextRow
+	err := row.Scan(&i.ProjectID, &i.OrganizationID)
+	return i, err
+}
+
+const getSecurityProjectID = `-- name: GetSecurityProjectID :one
+SELECT id
+FROM projects
+WHERE id = $1
+`
+
+func (q *Queries) GetSecurityProjectID(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getSecurityProjectID, id)
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getSecurityProjectLatestReadyDeploymentID = `-- name: GetSecurityProjectLatestReadyDeploymentID :one
+SELECT id
+FROM deployments
+WHERE project_id = $1 AND status IN ('READY', 'ACTIVE', 'SUCCESS')
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+func (q *Queries) GetSecurityProjectLatestReadyDeploymentID(ctx context.Context, projectID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getSecurityProjectLatestReadyDeploymentID, projectID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listSecurityAppServicesByProject = `-- name: ListSecurityAppServicesByProject :many
 SELECT id, name,
        COALESCE(runtime_version, '') AS runtime_version,

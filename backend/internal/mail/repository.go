@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -129,14 +130,15 @@ func (r *repo) Delete(ctx context.Context, id string) error {
 }
 
 func (r *repo) GetDefaultOrgID(ctx context.Context, userID string) (string, error) {
-	if r.db == nil {
+	if r.queries == nil {
 		return "", nil
 	}
-	// Pre-existing schema mismatch: organizations table has no owner_id column in sqlc schema.
-	var orgID string
-	err := r.db.QueryRowContext(ctx, `SELECT id FROM organizations WHERE owner_id = $1 ORDER BY created_at ASC LIMIT 1`, userID).Scan(&orgID)
-	if err != nil {
+	orgID, err := r.queries.GetDefaultOrgIDForUser(ctx, sql.NullString{String: userID, Valid: userID != ""})
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
+	}
+	if err != nil {
+		return "", err
 	}
 	return orgID, nil
 }

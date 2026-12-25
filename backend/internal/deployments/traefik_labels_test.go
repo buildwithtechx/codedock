@@ -45,3 +45,21 @@ func TestBuildTraefikLabelsSkipsTLSForLoopbackHosts(t *testing.T) {
 		t.Errorf("did not expect letsencrypt resolver on loopback host: %#v", labels)
 	}
 }
+
+func TestBuildTraefikLabelsScopesServicePerRollout(t *testing.T) {
+	manager := &ContainerManager{}
+	labels := manager.buildTraefikLabels("svc", []RouteHost{
+		{Host: "demo.localhost"},
+	}, 80, "/", map[string]string{"codedock.rollout": "12345678-aaaa-bbbb-cccc-000000000000"})
+
+	wantSvc := "svc-12345678"
+	if got := labels["traefik.http.routers."+wantSvc+".service"]; got != wantSvc {
+		t.Errorf("expected rollout-scoped router service %q, got %q (%#v)", wantSvc, got, labels)
+	}
+	if got := labels["traefik.http.services."+wantSvc+".loadbalancer.healthcheck.interval"]; got != "10s" {
+		t.Errorf("expected 10s healthcheck interval, got %q", got)
+	}
+	if got := labels["traefik.http.services."+wantSvc+".loadbalancer.healthcheck.timeout"]; got != "5s" {
+		t.Errorf("expected 5s healthcheck timeout, got %q", got)
+	}
+}

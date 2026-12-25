@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/docker/docker/client"
 
@@ -22,7 +21,7 @@ func NewRailpackBuilder(dockerClient *client.Client) *RailpackBuilder {
 }
 
 func (r *RailpackBuilder) Build(ctx context.Context, opts BuildOptions, engineName string) (string, error) {
-	imageTag := fmt.Sprintf("codedock-app-%s:latest", strings.ToLower(opts.ProjectID))
+	imageTag := buildImageTag(opts)
 	if opts.LogWriter != nil {
 		fmt.Fprintf(opts.LogWriter, "🌟 [Railpack/Nixpacks] Auto-detecting language & framework in %s...\n", opts.SourceDir)
 	}
@@ -76,42 +75,64 @@ func (r *RailpackBuilder) Build(ctx context.Context, opts BuildOptions, engineNa
 			}
 		}
 	} else {
-		if opts.LogWriter != nil {
-			fmt.Fprintf(opts.LogWriter, "⚙️ [Nixpacks] Executing Nixpacks builder engine via Docker container...\n")
-		}
-		nixpacksImage := config.Get().Builder.NixpacksImage
-		if nixpacksImage == "" {
-			nixpacksImage = "ghcr.io/railwayapp/nixpacks:latest"
-		}
-		args := append([]string{}, dockerRunArgs...)
-		args = append(args,
-			"-v", fmt.Sprintf("%s:/app", absSourceDir),
-			nixpacksImage, "build", "/app", "--name", imageTag)
-		for k, v := range opts.EnvVars {
-			args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
-		}
-		for k, v := range versionEnv {
-			args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
-		}
-		if opts.AppConfig != nil {
-			if opts.AppConfig.InstallCommand != "" {
-				args = append(args, "--install-cmd", opts.AppConfig.InstallCommand)
-			}
-			if opts.AppConfig.BuildCommand != "" {
-				args = append(args, "--build-cmd", opts.AppConfig.BuildCommand)
-			}
-			if opts.AppConfig.StartCommand != "" {
-				args = append(args, "--start-cmd", opts.AppConfig.StartCommand)
-			}
-		}
-		cmd := exec.CommandContext(ctx, "docker", args...)
-		cmd.Stdout = opts.LogWriter
-		cmd.Stderr = opts.LogWriter
-		if err := cmd.Run(); err == nil {
-			return imageTag, nil
-		} else {
+		var cmd *exec.Cmd
+		if nixpacksBin, err := exec.LookPath("nixpacks"); err == nil {
 			if opts.LogWriter != nil {
-				fmt.Fprintf(opts.LogWriter, "⚠️ [Nixpacks] Container execution failed, falling back to synthesized Dockerfile. Error: %v\n", err)
+				fmt.Fprintf(opts.LogWriter, "⚙️ [Nixpacks] Executing local Nixpacks CLI...\n")
+			}
+			args := []string{"build", absSourceDir, "--name", imageTag}
+			for k, v := range opts.EnvVars {
+				args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
+			}
+			for k, v := range versionEnv {
+				args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
+			}
+			if opts.AppConfig != nil {
+				if opts.AppConfig.InstallCommand != "" {
+					args = append(args, "--install-cmd", opts.AppConfig.InstallCommand)
+				}
+				if opts.AppConfig.BuildCommand != "" {
+					args = append(args, "--build-cmd", opts.AppConfig.BuildCommand)
+				}
+				if opts.AppConfig.StartCommand != "" {
+					args = append(args, "--start-cmd", opts.AppConfig.StartCommand)
+				}
+			}
+			cmd = exec.CommandContext(ctx, nixpacksBin, args...)
+		} else if nixpacksImage := config.Get().Builder.NixpacksImage; nixpacksImage != "" {
+			if opts.LogWriter != nil {
+				fmt.Fprintf(opts.LogWriter, "⚙️ [Nixpacks] Executing Nixpacks builder engine via Docker container (%s)...\n", nixpacksImage)
+			}
+			args := append([]string{}, dockerRunArgs...)
+			args = append(args,
+				"-v", fmt.Sprintf("%s:/app", absSourceDir),
+				nixpacksImage, "build", "/app", "--name", imageTag)
+			for k, v := range opts.EnvVars {
+				args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
+			}
+			for k, v := range versionEnv {
+				args = append(args, "--env", fmt.Sprintf("%s=%s", k, v))
+			}
+			if opts.AppConfig != nil {
+				if opts.AppConfig.InstallCommand != "" {
+					args = append(args, "--install-cmd", opts.AppConfig.InstallCommand)
+				}
+				if opts.AppConfig.BuildCommand != "" {
+					args = append(args, "--build-cmd", opts.AppConfig.BuildCommand)
+				}
+				if opts.AppConfig.StartCommand != "" {
+					args = append(args, "--start-cmd", opts.AppConfig.StartCommand)
+				}
+			}
+			cmd = exec.CommandContext(ctx, "docker", args...)
+		}
+		if cmd != nil {
+			cmd.Stdout = opts.LogWriter
+			cmd.Stderr = opts.LogWriter
+			if err := cmd.Run(); err == nil {
+				return imageTag, nil
+			} else if opts.LogWriter != nil {
+				fmt.Fprintf(opts.LogWriter, "⚠️ [Nixpacks] Execution failed, falling back to synthesized Dockerfile. Error: %v\n", err)
 			}
 		}
 	}

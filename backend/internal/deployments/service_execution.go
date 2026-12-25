@@ -28,6 +28,12 @@ func (w *deploymentLogWriter) Write(p []byte) (n int, err error) {
 	return n, err
 }
 
+func (w *deploymentLogWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.logs.String()
+}
+
 func isEndedDeploymentStatus(status DeploymentStatus) bool {
 	switch status {
 	case DeploymentStatusReady, DeploymentStatusFailed, DeploymentStatusCancelled:
@@ -85,12 +91,12 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 			if ctx.Err() != nil {
 				status = DeploymentStatusCancelled
 			}
-			fmt.Fprintf(&logWriter.logs, "Deployment stopped: %v\n", err)
+			fmt.Fprintf(logWriter, "Deployment stopped: %v\n", err)
 			resourceIssue = "execution_error"
 		} else {
-			logWriter.logs.WriteString("Deployment ready.\n")
+			_, _ = logWriter.Write([]byte("Deployment ready.\n"))
 		}
-		s.finishDeployment(d.ID, d.ProjectID, status, logWriter.logs.String(), containerID, resourceIssue)
+		s.finishDeployment(d.ID, d.ProjectID, status, logWriter.String(), containerID, resourceIssue)
 	}()
 }
 
@@ -103,9 +109,10 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		return "", fmt.Errorf("load app service: %w", err)
 	}
 
-	sourceDir := filepath.Join(utils.GetDataDir(), "builds", d.ID)
-	_ = os.MkdirAll(sourceDir, 0o755)
-	defer os.RemoveAll(sourceDir)
+	buildDir := filepath.Join(utils.GetDataDir(), "builds", d.ID)
+	_ = os.MkdirAll(buildDir, 0o755)
+	defer os.RemoveAll(buildDir)
+	sourceDir := FindSourceDir(buildDir)
 
 	if s.codeSync != nil && app.RepositoryURL != "" {
 		fmt.Fprintf(logWriter, "📥 Syncing codebase from %s (branch: %s)...\n", app.RepositoryURL, d.Branch)

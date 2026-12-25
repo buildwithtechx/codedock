@@ -41,23 +41,24 @@ func newSQLProvider(db *sql.DB) *sqlProvider {
 }
 
 func (p *sqlProvider) GetProject(ctx context.Context, id string) (*SecurityProject, error) {
-	if p.db == nil {
+	if p.queries == nil {
 		return nil, nil
 	}
-	// Pre-existing schema mismatch: projects table has no production_deployment_id column in sqlc schema.
-	var proj SecurityProject
-	var prodDep sql.NullString
-	err := p.db.QueryRowContext(ctx, `SELECT id, production_deployment_id FROM projects WHERE id = $1`, id).Scan(&proj.ID, &prodDep)
+	projID, err := p.queries.GetSecurityProjectID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if prodDep.Valid && prodDep.String != "" {
-		proj.ProductionDeploymentID = &prodDep.String
+	proj := &SecurityProject{ID: projID}
+	latestDepID, err := p.queries.GetSecurityProjectLatestReadyDeploymentID(ctx, id)
+	if err == nil && latestDepID != "" {
+		proj.ProductionDeploymentID = &latestDepID
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
-	return &proj, nil
+	return proj, nil
 }
 
 func (p *sqlProvider) ListAppServices(ctx context.Context, projectID string) ([]*SecurityAppService, error) {
@@ -94,25 +95,31 @@ func (p *sqlProvider) UpdateAppService(ctx context.Context, svc *SecurityAppServ
 }
 
 func (p *sqlProvider) GetDeployment(ctx context.Context, id string) (*SecurityDeployment, error) {
-	if p.db == nil {
+	if p.queries == nil {
 		return nil, nil
 	}
-	// Pre-existing schema mismatch: deployments table has no raw_manifest column in sqlc schema.
-	var dep SecurityDeployment
-	err := p.db.QueryRowContext(ctx, `SELECT id, COALESCE(raw_manifest, '') FROM deployments WHERE id = $1`, id).Scan(&dep.ID, &dep.RawManifest)
+	depID, err := p.queries.GetSecurityDeploymentID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &dep, nil
+	return &SecurityDeployment{ID: depID}, nil
 }
 
 func (p *sqlProvider) TriggerRemediation(ctx context.Context, serviceID string) error {
-	if p.db == nil {
+	if p.queries == nil {
 		return nil
 	}
-	_, err := p.db.ExecContext(ctx, `INSERT INTO deployments (id, service_id, status) VALUES ($1, $2, 'PENDING')`, uuid.NewString(), serviceID)
-	return err
+	target, err := p.queries.GetSecurityProjectDeploymentContext(ctx, serviceID)
+	if err != nil {
+		return err
+	}
+	return p.queries.TriggerSecurityRemediationDeployment(ctx, store.TriggerSecurityRemediationDeploymentParams{
+		ID:             uuid.NewString(),
+		ProjectID:      target.ProjectID,
+		OrganizationID: target.OrganizationID,
+		ServiceID:      sql.NullString{String: serviceID, Valid: serviceID != ""},
+	})
 }

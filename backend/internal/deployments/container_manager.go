@@ -186,26 +186,33 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 	for k, v := range extra {
 		labels[k] = v
 	}
+	traefikService := serviceID
+	if rollout := strings.TrimSpace(extra["codedock.rollout"]); rollout != "" {
+		if len(rollout) > 8 {
+			rollout = rollout[:8]
+		}
+		traefikService = fmt.Sprintf("%s-%s", serviceID, rollout)
+	}
 	labels["traefik.enable"] = "true"
-	labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.server.port", serviceID)] = fmt.Sprintf("%d", internalPort)
+	labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.server.port", traefikService)] = fmt.Sprintf("%d", internalPort)
 
 	if healthCheckPath != "" {
-		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.path", serviceID)] = healthCheckPath
-		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.interval", serviceID)] = "5s"
-		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.timeout", serviceID)] = "2s"
+		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.path", traefikService)] = healthCheckPath
+		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.interval", traefikService)] = "10s"
+		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.timeout", traefikService)] = "5s"
 	}
 
 	for i, host := range hosts {
-		router := serviceID
+		router := traefikService
 		if i > 0 {
-			router = fmt.Sprintf("%s-%d", serviceID, i)
+			router = fmt.Sprintf("%s-%d", traefikService, i)
 		}
 		rule := fmt.Sprintf("Host(`%s`)", host.Host)
 		if host.PathPrefix != "" {
 			rule = fmt.Sprintf("%s && PathPrefix(`%s`)", rule, host.PathPrefix)
 		}
 		labels[fmt.Sprintf("traefik.http.routers.%s.rule", router)] = rule
-		labels[fmt.Sprintf("traefik.http.routers.%s.service", router)] = serviceID
+		labels[fmt.Sprintf("traefik.http.routers.%s.service", router)] = traefikService
 		if isLocalOnlyHost(host.Host) {
 			labels[fmt.Sprintf("traefik.http.routers.%s.entrypoints", router)] = "web"
 		} else {
