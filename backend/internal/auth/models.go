@@ -8,6 +8,7 @@ type OAuthProviderConfig struct {
 	ID           string    `json:"id" db:"id"`
 	ProviderName string    `json:"providerName" db:"provider_name"`
 	Enabled      bool      `json:"enabled" db:"enabled"`
+	AllowSignup  bool      `json:"allowSignup" db:"allow_signup"`
 	ClientID     string    `json:"clientId" db:"client_id"`
 	ClientSecret string    `json:"clientSecret,omitempty" db:"client_secret"`
 	RedirectURI  string    `json:"redirectUri" db:"redirect_uri"`

@@ -25,21 +25,35 @@ var metadataCIDRs = []string{
 	"fd20:ce::254/128",
 }
 
+// ValidateS3Endpoint rejects cloud metadata, link-local, and unspecified targets across
+// all resolved IPs to guard S3 uploads, checks, and deletes against SSRF.
+func ValidateS3Endpoint(hostOrIP string) error {
+	return validateOutboundTarget(hostOrIP)
+}
+
 func validateOutboundTarget(hostOrIP string) error {
 	clean := strings.TrimSpace(hostOrIP)
 	if clean == "" {
 		return nil
 	}
+	clean = strings.TrimPrefix(clean, "https://")
+	clean = strings.TrimPrefix(clean, "http://")
+	if idx := strings.Index(clean, "/"); idx != -1 {
+		clean = clean[:idx]
+	}
 	if h, _, err := net.SplitHostPort(clean); err == nil {
 		clean = h
 	}
-	ip := net.ParseIP(clean)
-	if ip == nil {
-		if ips, err := net.LookupIP(clean); err == nil && len(ips) > 0 {
-			ip = ips[0]
-		}
+	var ips []net.IP
+	if parsed := net.ParseIP(clean); parsed != nil {
+		ips = []net.IP{parsed}
+	} else if resolved, err := net.LookupIP(clean); err == nil {
+		ips = resolved
 	}
-	if ip != nil {
+	for _, ip := range ips {
+		if ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+			return fmt.Errorf("outbound target %s resolves to restricted address %s", hostOrIP, ip)
+		}
 		for _, cidr := range metadataCIDRs {
 			if _, network, err := net.ParseCIDR(cidr); err == nil && network.Contains(ip) {
 				return fmt.Errorf("outbound target %s resolves to restricted cloud metadata destination %s", hostOrIP, cidr)
@@ -49,7 +63,12 @@ func validateOutboundTarget(hostOrIP string) error {
 	return nil
 }
 
-var s3HTTPClient = &http.Client{Timeout: 30 * time.Second}
+var s3HTTPClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
 
 type S3Error struct {
 	Status  int

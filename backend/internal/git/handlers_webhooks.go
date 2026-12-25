@@ -49,9 +49,14 @@ func (h *WebhookHandler) HandleServiceWebhook(c echo.Context) error {
 	}
 
 	token := c.QueryParam("token")
-	if svc.DeployToken == "" || token != svc.DeployToken {
+	if isShortWebhookLocked(serviceID, svc.DeployToken) {
+		return utils.Error(c, http.StatusLocked, "webhook locked after repeated failed attempts; rotate the deploy token")
+	}
+	if !constantTimeTokenMatch(token, svc.DeployToken) {
+		recordWebhookFailure(serviceID, svc.DeployToken)
 		return utils.Error(c, http.StatusUnauthorized, "invalid or missing deploy token")
 	}
+	resetWebhookFailures(serviceID)
 
 	clientIP := c.RealIP()
 	userAgent := c.Request().UserAgent()

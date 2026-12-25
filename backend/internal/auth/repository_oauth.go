@@ -22,7 +22,7 @@ func NewOAuthRepo(db *sql.DB) *OAuthRepo {
 }
 
 func (r *OAuthRepo) ListProviders(ctx context.Context) ([]OAuthProviderConfig, error) {
-	query := `SELECT id, provider_name, enabled, COALESCE(client_id, '') AS client_id, COALESCE(client_secret, '') AS client_secret, COALESCE(redirect_uri, '') AS redirect_uri, COALESCE(base_url, '') AS base_url, COALESCE(tenant, '') AS tenant, created_at, updated_at FROM oauth_providers ORDER BY provider_name ASC`
+	query := `SELECT id, provider_name, enabled, COALESCE(allow_signup, TRUE) AS allow_signup, COALESCE(client_id, '') AS client_id, COALESCE(client_secret, '') AS client_secret, COALESCE(redirect_uri, '') AS redirect_uri, COALESCE(base_url, '') AS base_url, COALESCE(tenant, '') AS tenant, created_at, updated_at FROM oauth_providers ORDER BY provider_name ASC`
 	var providers []OAuthProviderConfig
 	err := r.db.SelectContext(ctx, &providers, query)
 	if err != nil {
@@ -35,7 +35,7 @@ func (r *OAuthRepo) ListProviders(ctx context.Context) ([]OAuthProviderConfig, e
 }
 
 func (r *OAuthRepo) GetProvider(ctx context.Context, idOrName string) (*OAuthProviderConfig, error) {
-	query := `SELECT id, provider_name, enabled, COALESCE(client_id, '') AS client_id, COALESCE(client_secret, '') AS client_secret, COALESCE(redirect_uri, '') AS redirect_uri, COALESCE(base_url, '') AS base_url, COALESCE(tenant, '') AS tenant, created_at, updated_at FROM oauth_providers WHERE id = $1 OR provider_name = $2`
+	query := `SELECT id, provider_name, enabled, COALESCE(allow_signup, TRUE) AS allow_signup, COALESCE(client_id, '') AS client_id, COALESCE(client_secret, '') AS client_secret, COALESCE(redirect_uri, '') AS redirect_uri, COALESCE(base_url, '') AS base_url, COALESCE(tenant, '') AS tenant, created_at, updated_at FROM oauth_providers WHERE id = $1 OR provider_name = $2`
 	var p OAuthProviderConfig
 	err := r.db.GetContext(ctx, &p, query, idOrName, idOrName)
 	if err != nil {
@@ -54,18 +54,19 @@ func (r *OAuthRepo) SaveProvider(ctx context.Context, p *OAuthProviderConfig) er
 	}
 	p.UpdatedAt = now
 	query := `INSERT INTO oauth_providers (
-		id, provider_name, enabled, client_id, client_secret, redirect_uri, base_url, tenant, created_at, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		id, provider_name, enabled, allow_signup, client_id, client_secret, redirect_uri, base_url, tenant, created_at, updated_at
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 	ON CONFLICT(id) DO UPDATE SET
 		provider_name = excluded.provider_name,
 		enabled = excluded.enabled,
+		allow_signup = excluded.allow_signup,
 		client_id = excluded.client_id,
 		client_secret = excluded.client_secret,
 		redirect_uri = excluded.redirect_uri,
 		base_url = excluded.base_url,
 		tenant = excluded.tenant,
 		updated_at = excluded.updated_at`
-	_, err := r.db.ExecContext(ctx, query, p.ID, p.ProviderName, p.Enabled, p.ClientID, p.ClientSecret, p.RedirectURI, p.BaseURL, p.Tenant, p.CreatedAt, p.UpdatedAt)
+	_, err := r.db.ExecContext(ctx, query, p.ID, p.ProviderName, p.Enabled, p.AllowSignup, p.ClientID, p.ClientSecret, p.RedirectURI, p.BaseURL, p.Tenant, p.CreatedAt, p.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("failed to save oauth provider: %w", err)
 	}

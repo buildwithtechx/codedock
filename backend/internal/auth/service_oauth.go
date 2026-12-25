@@ -50,6 +50,7 @@ func getEnvOAuthProvider(name string) *OAuthProviderConfig {
 			ClientID:     id,
 			ClientSecret: secret,
 			Enabled:      true,
+			AllowSignup:  true,
 		}
 	}
 	return nil
@@ -158,7 +159,7 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 	if err != nil || p == nil {
 		return "", "", nil, errors.New("oauth provider not found: " + providerName)
 	}
-	email, err := ExchangeCode(p, code)
+	email, verified, err := ExchangeCode(p, code)
 	if err != nil || email == "" {
 		return "", "", nil, errors.New("failed oauth code exchange")
 	}
@@ -171,6 +172,12 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 		u = nil
 	}
 	if u == nil {
+		if !p.AllowSignup {
+			return "", "", nil, errors.New("account creation is disabled for this oauth provider")
+		}
+		if !verified {
+			return "", "", nil, errors.New("oauth provider did not return a verified email address")
+		}
 		users.FirstUserSetupLock.Lock()
 		u, err = s.userRepo.GetUserByEmail(ctx, email)
 		var notFound *utils.NotFoundError

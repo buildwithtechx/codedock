@@ -160,6 +160,10 @@ func (cm *CronManager) ExecuteScheduledTask(ctx context.Context, scheduledTaskID
 	if err != nil || j == nil {
 		return "", fmt.Errorf("scheduledTask %s not found: %w", scheduledTaskID, err)
 	}
+	if j.Status != ScheduledTaskStatusActive {
+		slog.Info("skipping inactive scheduled task", "id", scheduledTaskID, "status", j.Status)
+		return "", nil
+	}
 	app, err := cm.store.GetAppService(j.ServiceID)
 	if err != nil || app == nil {
 		return "", fmt.Errorf("service %s for scheduledTask %s not found: %w", j.ServiceID, scheduledTaskID, err)

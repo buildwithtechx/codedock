@@ -59,12 +59,6 @@ export const primaryNavigation: DashboardNavigationItem[] = [
     icon: Rocket,
   },
   {
-    title: 'Actions',
-    description: 'CI workflows and runner execution',
-    to: '/actions',
-    icon: PlayCircle,
-  },
-  {
     title: 'Monitoring',
     description: 'Health, system issues and metrics',
     to: '/monitoring',
@@ -146,19 +140,7 @@ export const getSystemNavigation = (isCloud: boolean): DashboardNavigationItem[]
   ];
 };
 
-export const getHelpNavigation = (isCloud: boolean): DashboardNavigationItem[] => {
-  if (!isCloud) {
-    return [];
-  }
-  return [
-    {
-      title: 'Support',
-      description: 'Tickets, help center, and cloud assistance',
-      to: '/support',
-      icon: HelpCircle,
-    },
-  ];
-};
+export const getHelpNavigation = (_isCloud: boolean): DashboardNavigationItem[] => [];
 
 export const hiddenNavigation: DashboardNavigationItem[] = [
   {

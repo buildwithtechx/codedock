@@ -194,6 +194,11 @@ export function ProjectVariablesTab({ projectId }: ProjectVariablesTabProps) {
                     className={cn('pr-9 font-mono text-xs', item.show && 'demo-blur')}
                     data-demo-blur={item.show ? 'true' : undefined}
                     type={item.show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    data-bwignore="true"
+                    spellCheck={false}
                     value={item.value}
                     onChange={(e) => {
                       const updated = [...entries];
@@ -235,12 +240,21 @@ export function ProjectVariablesTab({ projectId }: ProjectVariablesTabProps) {
             <Input
               placeholder="VARIABLE_NAME"
               className="w-1/3 font-mono text-xs uppercase"
+              autoComplete="off"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              spellCheck={false}
               value={newKey}
               onChange={(e) => setNewKey(e.target.value.toUpperCase())}
             />
             <Input
               placeholder="Value"
               className="flex-1 font-mono text-xs"
+              autoComplete="new-password"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              data-bwignore="true"
+              spellCheck={false}
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
             />

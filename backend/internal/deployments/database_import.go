@@ -3,7 +3,9 @@ package deployments
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
@@ -12,9 +14,35 @@ import (
 	"codedock/backend/internal/utils"
 )
 
+func checkImportDiskSpace(dataDir, sourceURL string) error {
+	const minFreeBytes = uint64(1 << 30) // 1 GiB minimum headroom
+	required := minFreeBytes
+	if info, err := os.Stat(sourceURL); err == nil && info.Size() > 0 {
+		required = uint64(info.Size())*2 + minFreeBytes
+	}
+	var stat syscall.Statfs_t
+	target := dataDir
+	if target == "" {
+		target = os.TempDir()
+	}
+	if err := syscall.Statfs(target, &stat); err != nil {
+		return nil // non-fatal on filesystems without statfs support
+	}
+	available := stat.Bavail * uint64(stat.Bsize)
+	if available < required {
+		return fmt.Errorf("insufficient disk space for database import: need %d bytes free, have %d bytes", required, available)
+	}
+	return nil
+}
+
 func (d *DatabaseDeployer) ImportData(ctx context.Context, dbConfig *databases.Database, sourceURL string) error {
 	if d.dockerClient == nil {
 		return fmt.Errorf("docker daemon connection is not available")
+	}
+	if !utils.IsDryRun() {
+		if err := checkImportDiskSpace(utils.GetDataDir(), sourceURL); err != nil {
+			return err
+		}
 	}
 	release, err := d.acquireVolume(dbConfig.ID)
 	if err != nil {

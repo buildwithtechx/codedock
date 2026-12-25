@@ -35,7 +35,9 @@ func (d *Deployer) StopAppService(ctx context.Context, app *appsmod.AppService) 
 				stopErr = err
 			}
 		}
-		_ = d.containerManager.StopAndRemove(ctx, containerName)
+		if err := d.containerManager.StopAndRemove(ctx, containerName); err != nil && stopErr == nil {
+			stopErr = err
+		}
 	}
 	if stopErr != nil {
 		return fmt.Errorf("failed stopping app service: %w", stopErr)

@@ -77,14 +77,27 @@ func (h *Handler) ObserveRuntime(c echo.Context) error {
 }
 
 func (h *Handler) RuntimeLogs(c echo.Context) error {
+	since := c.QueryParam("since")
+	until := c.QueryParam("until")
 	if h.runtime == nil {
-		return utils.Success(c, "Runtime logs", map[string]string{"logs": ""})
+		return utils.Success(c, "Runtime logs", filterLogWindow("", since, until))
 	}
 	res, err := h.runtime.Logs(c.Request().Context(), c.Param("id"))
 	if err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
-	return utils.Success(c, "Runtime logs", res)
+	if since == "" && until == "" {
+		return utils.Success(c, "Runtime logs", res)
+	}
+	raw := ""
+	if m, ok := res.(map[string]any); ok {
+		if s, ok := m["logs"].(string); ok {
+			raw = s
+		}
+	} else if m, ok := res.(map[string]string); ok {
+		raw = m["logs"]
+	}
+	return utils.Success(c, "Runtime logs", filterLogWindow(raw, since, until))
 }
 
 func (h *Handler) RuntimeLogStream(c echo.Context) error {

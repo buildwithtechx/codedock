@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"codedock/backend/internal/backups/storage"
 )
 
 type S3DestinationConfig struct {
@@ -22,7 +24,12 @@ type S3DestinationConfig struct {
 	PathPrefix      string
 }
 
-var s3HTTPClient = &http.Client{Timeout: 30 * time.Second}
+var s3HTTPClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
 
 type S3Error struct {
 	Status  int
@@ -128,6 +135,9 @@ func signedS3Request(ctx context.Context, dest S3DestinationConfig, method, key 
 	endpoint := strings.TrimPrefix(dest.Endpoint, "https://")
 	endpoint = strings.TrimPrefix(endpoint, "http://")
 	endpoint = strings.TrimRight(endpoint, "/")
+	if err := storage.ValidateS3Endpoint(endpoint); err != nil {
+		return nil, err
+	}
 
 	region := dest.Region
 	if region == "" {

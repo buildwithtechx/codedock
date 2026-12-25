@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LayoutGrid,
   Mail,
-  PlayCircle,
   Rocket,
   Server,
   Settings,
@@ -34,7 +33,6 @@ export function getSidebarSections(counts: SidebarCounts): {
         icon: Rocket,
         statusDot: counts.apps && counts.apps > 0 ? 'running' : null,
       },
-      { title: 'Actions', url: '/actions', icon: PlayCircle },
       {
         title: 'Analytics',
         url: '/monitoring',
@@ -72,7 +70,6 @@ export const HEADER_SECTION_TITLES: Record<string, string> = {
   projects: 'Projects',
   apps: 'Apps',
   servers: 'Servers',
-  actions: 'Actions',
   monitoring: 'Analytics',
   assistant: 'AI Agents',
   jobs: 'Cron Jobs',

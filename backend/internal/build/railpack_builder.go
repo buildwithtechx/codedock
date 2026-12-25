@@ -26,6 +26,8 @@ func (r *RailpackBuilder) Build(ctx context.Context, opts BuildOptions, engineNa
 	if opts.LogWriter != nil {
 		fmt.Fprintf(opts.LogWriter, "🌟 [Railpack/Nixpacks] Auto-detecting language & framework in %s...\n", opts.SourceDir)
 	}
+	restoreRailpack := ensureRailpackHealthcheckPackages(opts.SourceDir)
+	defer restoreRailpack()
 	stack := r.detectLanguageStack(opts.SourceDir)
 	if opts.LogWriter != nil {
 		fmt.Fprintf(opts.LogWriter, "🛠️ [Railpack/Nixpacks] Stack detected: %s\n", stack)

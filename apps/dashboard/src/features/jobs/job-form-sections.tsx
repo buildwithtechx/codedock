@@ -166,6 +166,11 @@ export function KeyValueEditor({
               onChange={(e) => setItem(i, { value: e.target.value })}
               placeholder="value"
               type={secret ? 'password' : 'text'}
+              autoComplete={secret ? 'new-password' : 'off'}
+              data-1p-ignore="true"
+              data-lpignore="true"
+              data-bwignore="true"
+              spellCheck={false}
               className="w-1/2 rounded-xl border border-border/60 bg-background px-3 py-2 font-mono text-foreground text-sm outline-none transition-colors focus:border-primary/50"
             />
             <button

@@ -1,1 +1,0 @@
-ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS telemetry_enabled BOOLEAN NOT NULL DEFAULT FALSE;

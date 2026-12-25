@@ -18,7 +18,7 @@ type testSupportClaims struct {
 
 func TestSupportHandler_Lifecycle(t *testing.T) {
 	e := echo.New()
-	handler := NewSupportHandler()
+	handler := NewSupportHandler(newMemorySupportRepo())
 	claims := &testSupportClaims{
 		UserID: "user-123",
 		Email:  "testuser@codedock.local",

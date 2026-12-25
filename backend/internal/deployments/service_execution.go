@@ -27,7 +27,19 @@ func (w *deploymentLogWriter) Write(p []byte) (n int, err error) {
 	return n, err
 }
 
+func isEndedDeploymentStatus(status DeploymentStatus) bool {
+	switch status {
+	case DeploymentStatusReady, DeploymentStatusFailed, DeploymentStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
+	if d == nil || isEndedDeploymentStatus(d.Status) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	s.operationMu.Lock()
 	if s.operations == nil {

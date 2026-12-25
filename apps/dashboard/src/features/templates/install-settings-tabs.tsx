@@ -106,7 +106,11 @@ function VariableField({
       <Input
         id={`install-${variable.key}`}
         type={variable.secret ? 'password' : 'text'}
-        autoComplete="off"
+        autoComplete={variable.secret ? 'new-password' : 'off'}
+        data-1p-ignore="true"
+        data-lpignore="true"
+        data-bwignore="true"
+        spellCheck={false}
         placeholder={placeholder}
         value={value}
         disabled={disabled}

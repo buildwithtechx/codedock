@@ -35,13 +35,20 @@ func TestRunMigrationsPostgres(t *testing.T) {
 	}
 	expectedCount := len(entries)
 	var count int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM goose_db_version WHERE version_id > 0 AND is_applied = TRUE`).Scan(&count); err != nil {
 		t.Fatalf("count applied migrations: %v", err)
 	}
 	if count != expectedCount {
 		t.Fatalf("expected %d applied migrations, got %d", expectedCount, count)
 	}
-	for _, table := range []string{"users", "projects", "deployments", "managed_servers", "migration_runs", "traffic_buckets", "schema_migrations", "mail_servers"} {
+	requiredTables := []string{
+		"users", "projects", "environments", "app_services", "env_vars",
+		"deployments", "managed_servers", "migration_runs", "traffic_buckets",
+		"goose_db_version", "mail_servers",
+		"action_workflows", "action_runs", "action_runners",
+		"support_tickets", "support_messages",
+	}
+	for _, table := range requiredTables {
 		var exists bool
 		query := `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1)`
 		if err := db.QueryRowContext(ctx, query, table).Scan(&exists); err != nil {
@@ -51,11 +58,21 @@ func TestRunMigrationsPostgres(t *testing.T) {
 			t.Fatalf("expected table %s to exist", table)
 		}
 	}
+	for _, dropped := range []string{"project_apps", "service_vars"} {
+		var exists bool
+		query := `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1)`
+		if err := db.QueryRowContext(ctx, query, dropped).Scan(&exists); err != nil {
+			t.Fatalf("check dropped table %s: %v", dropped, err)
+		}
+		if exists {
+			t.Fatalf("expected legacy table %s to be absent", dropped)
+		}
+	}
 	expectations := []pgColumnExpectation{
 		{table: "deployments", column: "trigger", dataType: "text"},
 		{table: "users", column: "is_active", dataType: "boolean", defaultValue: "true"},
+		{table: "oauth_providers", column: "allow_signup", dataType: "boolean", defaultValue: "true"},
 		{table: "attention_issues", column: "first_seen", dataType: "timestamp with time zone"},
-		{table: "schema_migrations", column: "applied_at", dataType: "timestamp with time zone", defaultValue: "CURRENT_TIMESTAMP"},
 	}
 	for _, want := range expectations {
 		var dataType, columnDefault string
@@ -73,7 +90,7 @@ func TestRunMigrationsPostgres(t *testing.T) {
 	if err := RunMigrations(db); err != nil {
 		t.Fatalf("second run failed: %v", err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM goose_db_version WHERE version_id > 0 AND is_applied = TRUE`).Scan(&count); err != nil {
 		t.Fatalf("recount applied migrations: %v", err)
 	}
 	if count != expectedCount {

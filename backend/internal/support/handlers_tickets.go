@@ -15,28 +15,25 @@ func (h *SupportHandler) CreateTicket(c echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
 	}
-
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "support store is not initialized")
+	}
 	var input CloudSupportCustomerInput
 	if err := c.Bind(&input); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid request body")
 	}
-
 	subject := strings.TrimSpace(input.Subject)
 	message := strings.TrimSpace(input.Message)
 	if subject == "" || message == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "Subject and message are required")
 	}
-
 	category := input.Category
 	if category == "" {
 		category = CloudSupportCategoryGeneral
 	}
-
 	now := time.Now().UTC()
-	ticketID := generateSupportID()
-
 	record := &CloudSupportTicketRecord{
-		ID:        ticketID,
+		ID:        generateSupportID(),
 		AccountID: userID,
 		Subject:   subject,
 		Category:  category,
@@ -45,16 +42,10 @@ func (h *SupportHandler) CreateTicket(c echo.Context) error {
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-
-	h.mu.Lock()
-	h.tickets[ticketID] = record
-	h.messages[ticketID] = []*CloudSupportMessageRecord{}
-	h.mu.Unlock()
-
-	return c.JSON(http.StatusCreated, CloudSupportReceipt{
-		ID:        ticketID,
-		CreatedAt: now.Format(time.RFC3339),
-	})
+	if err := h.repo.CreateTicket(c.Request().Context(), record); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(http.StatusCreated, CloudSupportReceipt{ID: record.ID, CreatedAt: now.Format(time.RFC3339)})
 }
 
 func (h *SupportHandler) GetTicket(c echo.Context) error {
@@ -62,47 +53,17 @@ func (h *SupportHandler) GetTicket(c echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
 	}
-
-	id := c.Param("id")
-
-	h.mu.RLock()
-	record, exists := h.tickets[id]
-	msgs := h.messages[id]
-	h.mu.RUnlock()
-
-	if !exists || record.AccountID != userID {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "support store is not initialized")
+	}
+	record, msgs, err := h.repo.GetTicket(c.Request().Context(), c.Param("id"), userID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if record == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "Ticket not found")
 	}
-
-	var messageItems []CloudSupportCustomerMessageItem
-	for _, m := range msgs {
-		messageItems = append(messageItems, CloudSupportCustomerMessageItem{
-			ID:        m.ID,
-			Author:    m.Author,
-			Body:      m.Body,
-			CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339),
-		})
-	}
-	if messageItems == nil {
-		messageItems = []CloudSupportCustomerMessageItem{}
-	}
-
-	detail := CloudSupportCustomerDetail{
-		Ticket: CloudSupportCustomerTicketDetail{
-			CloudSupportCustomerTicket: CloudSupportCustomerTicket{
-				ID:        record.ID,
-				Subject:   record.Subject,
-				Category:  record.Category,
-				Status:    record.Status,
-				CreatedAt: record.CreatedAt.UTC().Format(time.RFC3339),
-				UpdatedAt: record.UpdatedAt.UTC().Format(time.RFC3339),
-			},
-			Message: record.Message,
-		},
-		Messages: messageItems,
-	}
-
-	return c.JSON(http.StatusOK, detail)
+	return c.JSON(http.StatusOK, buildTicketDetail(record, msgs))
 }
 
 func (h *SupportHandler) ReplyTicket(c echo.Context) error {
@@ -110,61 +71,40 @@ func (h *SupportHandler) ReplyTicket(c echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
 	}
-
-	id := c.Param("id")
-
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "support store is not initialized")
+	}
 	var input CloudSupportCustomerReply
 	if err := c.Bind(&input); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid request body")
 	}
-
 	body := strings.TrimSpace(input.Message)
 	if body == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "Message body cannot be empty")
+		return echo.NewHTTPError(http.StatusBadRequest, "Message is required")
 	}
-
-	h.mu.Lock()
-	record, exists := h.tickets[id]
-	if !exists || record.AccountID != userID {
-		h.mu.Unlock()
+	ctx := c.Request().Context()
+	id := c.Param("id")
+	record, _, err := h.repo.GetTicket(ctx, id, userID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if record == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "Ticket not found")
 	}
-
 	now := time.Now().UTC()
-	record.UpdatedAt = now
-	msgRecord := &CloudSupportMessageRecord{
+	msg := &CloudSupportMessageRecord{
 		ID:        generateMessageID(),
 		TicketID:  id,
 		Author:    CloudSupportAuthorCustomer,
 		Body:      body,
 		CreatedAt: now,
 	}
-	h.messages[id] = append(h.messages[id], msgRecord)
-	msgs := h.messages[id]
-	h.mu.Unlock()
-
-	var messageItems []CloudSupportCustomerMessageItem
-	for _, m := range msgs {
-		messageItems = append(messageItems, CloudSupportCustomerMessageItem{
-			ID:        m.ID,
-			Author:    m.Author,
-			Body:      m.Body,
-			CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339),
-		})
+	if err := h.repo.AddMessage(ctx, msg, now); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
-
-	return c.JSON(http.StatusCreated, CloudSupportCustomerDetail{
-		Ticket: CloudSupportCustomerTicketDetail{
-			CloudSupportCustomerTicket: CloudSupportCustomerTicket{
-				ID:        record.ID,
-				Subject:   record.Subject,
-				Category:  record.Category,
-				Status:    record.Status,
-				CreatedAt: record.CreatedAt.UTC().Format(time.RFC3339),
-				UpdatedAt: record.UpdatedAt.UTC().Format(time.RFC3339),
-			},
-			Message: record.Message,
-		},
-		Messages: messageItems,
-	})
+	record, msgs, err := h.repo.GetTicket(ctx, id, userID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(http.StatusCreated, buildTicketDetail(record, msgs))
 }
