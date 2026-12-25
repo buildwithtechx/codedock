@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { artifactName, downloadUrl, mapPlatform, releaseTag } from './lib.js';
+import { artifactName, downloadUrl, mapPlatform, releaseTag } from '../lib.js';
 
 test('maps node platforms to release artifacts', () => {
   assert.deepEqual(mapPlatform('darwin', 'arm64'), {

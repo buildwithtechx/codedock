@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "workspaces": [
+    "apps/cli",
     "apps/dashboard",
     "apps/desktop",
     "apps/docs",
