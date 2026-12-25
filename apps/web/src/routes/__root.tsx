@@ -23,7 +23,7 @@ function RootComponent() {
       <PosthogTracking />
       <SmoothScroll />
 
-      <div className="site-motion dark bg-night font-inter text-snow overflow-x-clip">
+      <div className="site-motion group/site dark bg-night font-inter text-snow overflow-x-clip">
         <a
           href="#main-content"
           className="focus:bg-snow focus:text-night sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:p-4"

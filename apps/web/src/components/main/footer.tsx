@@ -9,7 +9,7 @@ import { SiteLink } from '../site-link';
 export function Footer() {
   return (
     <footer className="bg-night font-inter text-snow border-t border-white/8 text-[13px]">
-      <div className="mx-auto max-w-[1392px] px-6 pt-14 md:px-14">
+      <div className="mx-auto max-w-[1392px] px-6 pt-14 group-has-data-scene/site:pb-14 md:px-14">
         <nav
           aria-label="Footer navigation"
           className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-6"
@@ -59,7 +59,7 @@ export function Footer() {
             </SiteLink>
           </div>
         </div>
-        <div className="mt-14 md:mt-20">
+        <div className="mt-14 group-has-data-scene/site:hidden md:mt-20">
           <HarborArtwork />
         </div>
       </div>

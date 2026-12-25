@@ -9,7 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, process.argv[2] ?? 'dist');
 const headTags = /^(?:<title>.*?<\/title>|<(?:meta|link)\b[^>]*>)+/s;
 const templateTags = /\s*(?:<title>.*?<\/title>|<meta\s+name="description"[^>]*>)/gs;
-const notFoundTitle = 'This page is not here.';
+const notFoundTitle = 'This page is lost at sea.';
 const emptyRoot = '<div id="root"></div>';
 
 function collectChunks(manifest, key, chunks = new Set()) {

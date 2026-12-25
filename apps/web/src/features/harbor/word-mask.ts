@@ -25,7 +25,3 @@ export function createWordMask(columns: number, rows: number, baseline: number):
     return data[(row * columns + column) * 4 + 3] / 255;
   };
 }
-
-export function loadWordFont() {
-  return document.fonts.load(`${fontWeight} 100px Inter`, word);
-}

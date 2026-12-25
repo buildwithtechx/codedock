@@ -1,9 +1,17 @@
-import { createHarborScene } from './harbor-scene';
-import { loadWordFont } from './word-mask';
+export interface ScenePointer {
+  x: number;
+  y: number;
+  strength: number;
+}
+
+export type CreateScene = (
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D
+) => { render: (time: number, pointer: ScenePointer) => void };
 
 const stillTime = 6;
 
-export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
+export function runScene(canvas: HTMLCanvasElement, createScene: CreateScene, animated: boolean) {
   const context = canvas.getContext('2d');
   if (!context) return () => {};
 
@@ -14,7 +22,7 @@ export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
   let frame = 0;
   let previous = 0;
   let elapsed = animated ? 0 : stillTime;
-  let scene = createHarborScene(canvas, context);
+  let scene = createScene(canvas, context);
 
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
@@ -33,7 +41,7 @@ export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
   };
   const rebuild = () => {
     if (!connected) return;
-    scene = createHarborScene(canvas, context);
+    scene = createScene(canvas, context);
     refresh();
   };
   const follow = (event: PointerEvent) => {
@@ -56,7 +64,7 @@ export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
   const size = new ResizeObserver(rebuild);
   visibility.observe(canvas);
   size.observe(canvas);
-  loadWordFont().then(rebuild, () => {});
+  document.fonts.load('600 100px Inter').then(rebuild, () => {});
   document.fonts.addEventListener('loadingdone', rebuild);
   canvas.addEventListener('pointermove', follow);
   canvas.addEventListener('pointerleave', release);

@@ -1,11 +1,6 @@
+import type { ScenePointer } from '#/lib/run-scene';
 import { drawShip, shipHeight, shipPaint, shipWidth } from './ship';
 import { createWordMask } from './word-mask';
-
-interface Pointer {
-  x: number;
-  y: number;
-  strength: number;
-}
 
 interface Dot {
   column: number;
@@ -96,7 +91,7 @@ export function createHarborScene(canvas: HTMLCanvasElement, context: CanvasRend
     }
   };
 
-  const drawWord = (time: number, pointer: Pointer) => {
+  const drawWord = (time: number, pointer: ScenePointer) => {
     const touched = pointer.strength > 0.01;
     context.globalAlpha = 1;
     context.drawImage(restingWord, 0, 0, width, height);
@@ -145,7 +140,7 @@ export function createHarborScene(canvas: HTMLCanvasElement, context: CanvasRend
     }
   };
 
-  const drawWater = (time: number, pointer: Pointer, shipLeft: number) => {
+  const drawWater = (time: number, pointer: ScenePointer, shipLeft: number) => {
     const risen = Math.min(time / riseDuration, 1);
     const touched = pointer.strength > 0.01;
     for (let row = waterline + 1; row < rows; row++) {
@@ -178,7 +173,7 @@ export function createHarborScene(canvas: HTMLCanvasElement, context: CanvasRend
   const route = columns + shipWidth;
 
   return {
-    render(time: number, pointer: Pointer) {
+    render(time: number, pointer: ScenePointer) {
       const gridPointer = { ...pointer, x: pointer.x / cell, y: pointer.y / cell };
       const shipLeft = ((shipWidth * 1.3 + time * shipSpeed) % route) - shipWidth;
       const lift = 0.5 + Math.sin(time * 1.3) * 0.5;
