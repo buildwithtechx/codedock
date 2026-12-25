@@ -36,7 +36,7 @@ func TestE2EAppWebhooksVolumesAndLogDrains(t *testing.T) {
 	envData, _ := envsList[0].(map[string]any)
 	envID, _ := envData["id"].(string)
 
-	res, body, err = h.post("/api/environments/"+envID+"/apps", map[string]any{
+	res, body, err = h.post("/api/environments/"+envID+"/services", map[string]any{
 		"projectId":   projID,
 		"name":        "ext-web-app",
 		"runtimeMode": "docker",
