@@ -35,17 +35,19 @@ func RegisterRoutes(
 	mw RouteMiddleware,
 ) {
 	// Deployments CRUD & inspection
+	var readMw, triggerMw []echo.MiddlewareFunc
+	if mw.RequireScope != nil {
+		readMw = append(readMw, mw.RequireScope("deployments:read"))
+		triggerMw = append(triggerMw, mw.RequireScope("deployments:trigger"))
+	}
+
 	if authGroup != nil && depHandler != nil {
-		var readMw []echo.MiddlewareFunc
-		if mw.RequireScope != nil {
-			readMw = append(readMw, mw.RequireScope("deployments:read"))
-		}
 		authGroup.GET("/deployments", depHandler.ListOrganizationDeployments, readMw...)
 		authGroup.GET("/deployments/:id", depHandler.Get, readMw...)
-		authGroup.GET("/projects/:id/deployments", depHandler.ListProjectDeployments, withMw(append(readMw, mw.ProjectAuth)...)...)
-		authGroup.GET("/services/:serviceId/deployments", depHandler.ListServiceDeployments, withMw(append(readMw, mw.ServiceAuth)...)...)
-		authGroup.GET("/services/:serviceId/previews", depHandler.ListPRPreviews, withMw(mw.ServiceAuth)...)
-		authGroup.GET("/services/:serviceId/metrics", depHandler.GetMetrics, withMw(mw.ServiceAuth)...)
+		authGroup.GET("/projects/:id/deployments", depHandler.ListProjectDeployments, withMw(append(append([]echo.MiddlewareFunc{}, readMw...), mw.ProjectAuth)...)...)
+		authGroup.GET("/services/:serviceId/deployments", depHandler.ListServiceDeployments, withMw(append(append([]echo.MiddlewareFunc{}, readMw...), mw.ServiceAuth)...)...)
+		authGroup.GET("/services/:serviceId/previews", depHandler.ListPRPreviews, withMw(append(append([]echo.MiddlewareFunc{}, readMw...), mw.ServiceAuth)...)...)
+		authGroup.GET("/services/:serviceId/metrics", depHandler.GetMetrics, withMw(append(append([]echo.MiddlewareFunc{}, readMw...), mw.ServiceAuth)...)...)
 
 		var logsMw []echo.MiddlewareFunc
 		if mw.RequireScope != nil {
@@ -57,18 +59,18 @@ func RegisterRoutes(
 
 	// Lifecycle operations
 	if authGroup != nil && lifecycleHandler != nil {
-		authGroup.GET("/projects/:id/deployments/admission", lifecycleHandler.GetAdmission)
-		authGroup.POST("/services/:serviceId/deploy", lifecycleHandler.Trigger, withMw(mw.ServiceAdmin)...)
-		authGroup.POST("/projects/:id/deploy", lifecycleHandler.TriggerProject, withMw(mw.ProjectAdmin)...)
-		authGroup.POST("/deployments/:id/rollback", lifecycleHandler.Rollback)
-		authGroup.POST("/deployments/:id/retry", lifecycleHandler.Retry)
-		authGroup.POST("/deployments/:id/pin", lifecycleHandler.TogglePin)
-		authGroup.POST("/deployments/:id/cancel", lifecycleHandler.Cancel)
+		authGroup.GET("/projects/:id/deployments/admission", lifecycleHandler.GetAdmission, readMw...)
+		authGroup.POST("/services/:serviceId/deploy", lifecycleHandler.Trigger, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), mw.ServiceAdmin)...)...)
+		authGroup.POST("/projects/:id/deploy", lifecycleHandler.TriggerProject, withMw(append(append([]echo.MiddlewareFunc{}, triggerMw...), mw.ProjectAdmin)...)...)
+		authGroup.POST("/deployments/:id/rollback", lifecycleHandler.Rollback, triggerMw...)
+		authGroup.POST("/deployments/:id/retry", lifecycleHandler.Retry, triggerMw...)
+		authGroup.POST("/deployments/:id/pin", lifecycleHandler.TogglePin, triggerMw...)
+		authGroup.POST("/deployments/:id/cancel", lifecycleHandler.Cancel, triggerMw...)
 	}
 
 	// Archive deploy
 	if authGroup != nil && archiveHandler != nil {
-		authGroup.POST("/deploy/archive", archiveHandler.DeployArchive)
+		authGroup.POST("/deploy/archive", archiveHandler.DeployArchive, triggerMw...)
 	}
 
 	// Registries

@@ -59,3 +59,52 @@ func TestRegisterRoutesAppliesRoleMiddleware(t *testing.T) {
 		}
 	}
 }
+
+func TestRegisterRoutesAppliesDomainScopeMiddleware(t *testing.T) {
+	e := echo.New()
+	g := e.Group("/api")
+
+	var recorded []string
+	recordScope := func(scope string) echo.MiddlewareFunc {
+		return func(next echo.HandlerFunc) echo.HandlerFunc {
+			return func(c echo.Context) error {
+				recorded = append(recorded, scope)
+				return c.NoContent(http.StatusForbidden)
+			}
+		}
+	}
+
+	RegisterRoutes(g, RoutesConfig{
+		Handler: NewDomainHandler(nil, nil, nil, nil, nil),
+		Middleware: RouteMiddleware{
+			RequireScope: recordScope,
+		},
+	})
+
+	cases := []struct {
+		method string
+		path   string
+		want   string
+	}{
+		{http.MethodGet, "/api/domains", "domains:read"},
+		{http.MethodGet, "/api/projects/p-1/domains", "domains:read"},
+		{http.MethodGet, "/api/services/s-1/domains", "domains:read"},
+		{http.MethodPost, "/api/services/s-1/domains", "domains:write"},
+		{http.MethodDelete, "/api/domains/d-1", "domains:delete"},
+		{http.MethodPost, "/api/domains/d-1/verify", "domains:write"},
+		{http.MethodGet, "/api/domains/d-1/verify", "domains:read"},
+	}
+
+	for _, tc := range cases {
+		recorded = nil
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s %s: expected 403 from middleware, got %d", tc.method, tc.path, rec.Code)
+		}
+		if len(recorded) != 1 || recorded[0] != tc.want {
+			t.Fatalf("%s %s: expected scope %q, got %v", tc.method, tc.path, tc.want, recorded)
+		}
+	}
+}
