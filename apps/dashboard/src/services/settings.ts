@@ -7,8 +7,10 @@ import type {
   GetServerSettingsResponse,
   GetUpdateStatusResponse,
   GitAppsManifestRequest,
+  PublicSettings,
   SaveGithubAppPayload,
   SaveGithubAppResponse,
+  SetupStatus,
   SystemStats,
   UpdateServerSettingsResponse,
   UpdateSettingsRequest,
@@ -25,43 +27,17 @@ export const settingsService = {
     }
   },
 
-  getSetupStatus: async (): Promise<BaseResponse<{ setupRequired: boolean; cwd?: string }>> => {
+  getSetupStatus: async (): Promise<BaseResponse<SetupStatus>> => {
     try {
-      return await apiClient.get<BaseResponse<{ setupRequired: boolean; cwd?: string }>>(
-        '/system/setup-status'
-      );
+      return await apiClient.get<BaseResponse<SetupStatus>>('/system/setup-status');
     } catch (error) {
       throw handleApiError(error);
     }
   },
 
-  getPublicSettings: async (): Promise<
-    BaseResponse<{
-      registrationEnabled: boolean;
-      siteName?: string;
-      emailEnabled: boolean;
-      cloudMode: boolean;
-      selfHosted?: boolean;
-      version?: string;
-      hostDomain?: string;
-      defaultWildcardDomain?: string;
-      serverIp?: string;
-    }>
-  > => {
+  getPublicSettings: async (): Promise<BaseResponse<PublicSettings>> => {
     try {
-      return await apiClient.get<
-        BaseResponse<{
-          registrationEnabled: boolean;
-          siteName?: string;
-          emailEnabled: boolean;
-          cloudMode: boolean;
-          selfHosted?: boolean;
-          version?: string;
-          hostDomain?: string;
-          defaultWildcardDomain?: string;
-          serverIp?: string;
-        }>
-      >('/system/public');
+      return await apiClient.get<BaseResponse<PublicSettings>>('/system/public');
     } catch (error) {
       throw handleApiError(error);
     }

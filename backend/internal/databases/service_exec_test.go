@@ -147,3 +147,75 @@ func TestQuoteIdentifiers(t *testing.T) {
 		t.Fatalf("quoteMySQLIdent() = %q", got)
 	}
 }
+
+func TestExtractFirstJSONObjectKeysDeduplicates(t *testing.T) {
+	raw := `[{"id":1,"name":"alice","id":2,"name":"bob","email":"a@example.com"}]`
+	got := extractFirstJSONObjectKeys(raw)
+	want := []string{"id", "name", "email"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("extractFirstJSONObjectKeys() = %v, want %v", got, want)
+	}
+}
+
+func TestExecMySQLEmptyResultPreservesColumns(t *testing.T) {
+	mysqlDB := &Database{Engine: DatabaseEngineMySQL, Username: "appuser", Password: "pw", DatabaseName: "app"}
+	emptyXML := `<?xml version="1.0"?>
+<resultset statement="SELECT * FROM users WHERE false" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+</resultset>`
+	showColsXML := `<?xml version="1.0"?>
+<resultset statement="SHOW COLUMNS FROM users">
+  <row><field name="Field">id</field><field name="Type">int</field></row>
+  <row><field name="Field">email</field><field name="Type">varchar(255)</field></row>
+  <row><field name="Field">created_at</field><field name="Type">datetime</field></row>
+</resultset>`
+
+	// Empty <resultset> for SELECT * queries SHOW COLUMNS.
+	ex := &fakeContainerExec{
+		handler: func(_ []string, stdin string) (string, string, int, error) {
+			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(stdin)), "SHOW COLUMNS FROM") {
+				if !strings.Contains(stdin, "`users`") {
+					t.Fatalf("expected quoted table name in SHOW COLUMNS, got %q", stdin)
+				}
+				return showColsXML, "", 0, nil
+			}
+			return emptyXML, "", 0, nil
+		},
+	}
+	res, err := execMySQLQuery(context.Background(), ex, mysqlDB, "SELECT * FROM users WHERE false")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.RowCount != 0 || strings.Join(res.Columns, ",") != "id,email,created_at" {
+		t.Fatalf("expected empty rows with columns [id email created_at], got rowCount=%d cols=%v", res.RowCount, res.Columns)
+	}
+
+	// Completely empty stdout (observed in some MySQL/MariaDB CLI builds) also falls back cleanly.
+	emptyStdoutEx := &fakeContainerExec{
+		handler: func(_ []string, stdin string) (string, string, int, error) {
+			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(stdin)), "SHOW COLUMNS FROM") {
+				return showColsXML, "", 0, nil
+			}
+			return "", "", 0, nil
+		},
+	}
+	res, err = execMySQLQuery(context.Background(), emptyStdoutEx, mysqlDB, "SELECT * FROM users WHERE 1=0")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.RowCount != 0 || strings.Join(res.Columns, ",") != "id,email,created_at" {
+		t.Fatalf("expected empty stdout to preserve columns [id email created_at], got rowCount=%d cols=%v", res.RowCount, res.Columns)
+	}
+
+	// Explicit column list preserves aliases and deduplicates repeated labels without running SHOW COLUMNS.
+	explicitEx := &fakeContainerExec{stdout: emptyXML}
+	res, err = execMySQLQuery(context.Background(), explicitEx, mysqlDB, "SELECT u.id, o.id, u.email AS user_email, COUNT(o.id) AS total FROM users u JOIN orders o ON o.user_id = u.id WHERE false")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(explicitEx.calls) != 1 {
+		t.Fatalf("expected single exec call for explicit select list, got %d", len(explicitEx.calls))
+	}
+	if res.RowCount != 0 || strings.Join(res.Columns, ",") != "id,user_email,total" {
+		t.Fatalf("expected columns [id user_email total], got rowCount=%d cols=%v", res.RowCount, res.Columns)
+	}
+}

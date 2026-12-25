@@ -895,6 +895,36 @@ func (q *Queries) NextActionRunNumber(ctx context.Context, workflowID string) (i
 	return column_1, err
 }
 
+const requeueExpiredActionCommands = `-- name: RequeueExpiredActionCommands :execrows
+UPDATE action_commands ac
+SET status = 'pending', session_id = NULL, leased_at = NULL, updated_at = $2
+WHERE ac.runner_id = $1
+  AND ac.status = 'leased'
+  AND (
+      ac.session_id IS NULL
+      OR NOT EXISTS (
+          SELECT 1 FROM action_runner_sessions s
+          WHERE s.id = ac.session_id
+            AND s.runner_id = ac.runner_id
+            AND s.status NOT IN ('expired', 'closed', 'revoked')
+            AND s.expires_at > $2
+      )
+  )
+`
+
+type RequeueExpiredActionCommandsParams struct {
+	RunnerID  string    `json:"runner_id"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) RequeueExpiredActionCommands(ctx context.Context, arg RequeueExpiredActionCommandsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, requeueExpiredActionCommands, arg.RunnerID, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const touchActionRunnerHeartbeat = `-- name: TouchActionRunnerHeartbeat :exec
 UPDATE action_runners
 SET status = $2, last_heartbeat = $3, updated_at = $4

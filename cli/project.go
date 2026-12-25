@@ -18,12 +18,18 @@ var projectCmd = &cobra.Command{
 var projectListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List projects",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		projects, err := client.ListProjects()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing projects: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		projects, err := c.ListProjects()
+		if err != nil {
+			return fmt.Errorf("error listing projects: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(projects)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -31,48 +37,91 @@ var projectListCmd = &cobra.Command{
 		for _, p := range projects {
 			fmt.Fprintf(w, "%s\t%s\t%s\n", p.ID, p.Name, p.Description)
 		}
-		w.Flush()
+		return w.Flush()
+	},
+}
+
+var projectGetCmd = &cobra.Command{
+	Use:   "get [id]",
+	Short: "Get details for a project",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
+		project, err := c.GetProject(args[0])
+		if err != nil {
+			return fmt.Errorf("error getting project: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(project)
+		}
+
+		fmt.Printf("ID:          %s\n", project.ID)
+		fmt.Printf("Name:        %s\n", project.Name)
+		if project.Description != "" {
+			fmt.Printf("Description: %s\n", project.Description)
+		}
+		return nil
 	},
 }
 
 var projectCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a project",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		desc, _ := cmd.Flags().GetString("description")
 
 		if name == "" {
-			fmt.Println("Error: --name flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--name flag is required")
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		req := &pkgclient.CreateProjectRequest{
 			Name:        name,
 			Description: desc,
 		}
 
-		created, err := client.CreateProject(req)
+		created, err := c.CreateProject(req)
 		if err != nil {
-			fmt.Printf("Error creating project: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error creating project: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(created)
+		}
+
 		fmt.Printf("Project %s created successfully with ID: %s\n", created.Name, created.ID)
+		return nil
 	},
 }
 
 var projectDestroyCmd = &cobra.Command{
-	Use:   "destroy [id]",
-	Short: "Destroy a project",
-	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		if err := client.DeleteProject(args[0]); err != nil {
-			fmt.Printf("Error destroying project: %v\n", err)
-			os.Exit(1)
+	Use:     "destroy [id]",
+	Aliases: []string{"delete"},
+	Short:   "Destroy a project",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.DeleteProject(args[0]); err != nil {
+			return fmt.Errorf("error destroying project: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": args[0], "deleted": true})
+		}
+
 		fmt.Printf("Project %s destroyed successfully\n", args[0])
+		return nil
 	},
 }
 
@@ -80,6 +129,6 @@ func init() {
 	projectCreateCmd.Flags().StringP("name", "n", "", "Project name (required)")
 	projectCreateCmd.Flags().StringP("description", "d", "", "Project description")
 
-	projectCmd.AddCommand(projectListCmd, projectCreateCmd, projectDestroyCmd)
+	projectCmd.AddCommand(projectListCmd, projectGetCmd, projectCreateCmd, projectDestroyCmd)
 	rootCmd.AddCommand(projectCmd)
 }

@@ -12,6 +12,7 @@ import type {
 import type { BaseResponse } from '#/interfaces/base';
 import type {
   CreateProjectResponse,
+  CreateProjectTokenResult,
   GetProjectResponse,
   ListDomainsResponse,
   ListProjectsResponse,
@@ -135,9 +136,9 @@ export const projectSettingsService = {
   createToken: async (
     projectId: string,
     payload: CreateTokenRequest
-  ): Promise<BaseResponse<{ token: string; projectToken: ProjectToken }>> => {
+  ): Promise<BaseResponse<CreateProjectTokenResult>> => {
     try {
-      return await apiClient.post<BaseResponse<{ token: string; projectToken: ProjectToken }>>(
+      return await apiClient.post<BaseResponse<CreateProjectTokenResult>>(
         `/projects/${projectId}/tokens`,
         payload
       );

@@ -64,7 +64,7 @@ func (c *Client) DeployCompose(projectID string, composeContent []byte, filename
 		return 0, err
 	}
 
-	req, err := nethttp.NewRequest("POST", fmt.Sprintf("%s/api/v1/compose/deploy", c.BaseURL), &body)
+	req, err := nethttp.NewRequest("POST", fmt.Sprintf("%s/api/compose/deploy", c.BaseURL), &body)
 	if err != nil {
 		return 0, err
 	}

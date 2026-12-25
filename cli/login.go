@@ -26,14 +26,18 @@ var loginCmd = &cobra.Command{
 	Use:   "login",
 	Short: "Authenticate with your Codedock server",
 	Long:  `Authenticate your CLI with a self-hosted Codedock server instance using email/password, Personal Access Token, or local operator credentials.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		serverURL := strings.TrimSpace(loginServerURL)
-		if serverURL == "" {
-			serverURL = os.Getenv("CODEDOCK_SERVER_URL")
+	RunE: func(cmd *cobra.Command, args []string) error {
+		existing, err := config.Load()
+		if err != nil {
+			return fmt.Errorf("failed to load config: %w", err)
 		}
+
+		targetProfile := firstNonEmpty(flagProfile, os.Getenv("CODEDOCK_PROFILE"), existing.ActiveProfileName())
+
+		serverURL := config.ResolveServerURL(firstNonEmpty(loginServerURL, flagServer))
 		if serverURL == "" {
-			if existing, err := config.Load(); err == nil && existing != nil && existing.ServerURL != "" {
-				serverURL = existing.ServerURL
+			if p, ok := existing.GetProfile(targetProfile); ok && p.ServerURL != "" {
+				serverURL = p.ServerURL
 			}
 		}
 
@@ -47,19 +51,14 @@ var loginCmd = &cobra.Command{
 		serverURL = strings.TrimSuffix(serverURL, "/")
 
 		if serverURL == "" {
-			fmt.Println("Error: Server URL is required.")
-			os.Exit(1)
+			return fmt.Errorf("server URL is required")
 		}
 
-		token := strings.TrimSpace(loginToken)
-		if token == "" {
-			token = strings.TrimSpace(os.Getenv("CODEDOCK_TOKEN"))
-		}
+		token := firstNonEmpty(loginToken, flagToken, os.Getenv("CODEDOCK_TOKEN"))
 		if token == "" && loginTokenFile != "" {
 			data, err := os.ReadFile(loginTokenFile)
 			if err != nil {
-				fmt.Printf("❌ Failed to read token file: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("failed to read token file: %w", err)
 			}
 			token = strings.TrimSpace(string(data))
 		}
@@ -73,46 +72,35 @@ var loginCmd = &cobra.Command{
 				byteToken, err := term.ReadPassword(int(syscall.Stdin))
 				fmt.Println()
 				if err != nil {
-					fmt.Printf("❌ Failed to read internal token: %v\n", err)
-					os.Exit(1)
+					return fmt.Errorf("failed to read internal token: %w", err)
 				}
 				internalToken = strings.TrimSpace(string(byteToken))
 			}
-			fmt.Println("Exchanging local operator credential for CLI session...")
+			if !flagJSON {
+				fmt.Println("Exchanging local operator credential for CLI session...")
+			}
 			authResp, err := apiClient.ExchangeLocalCLISession(internalToken)
 			if err != nil {
-				fmt.Printf("❌ Local session exchange failed: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("local session exchange failed: %w", err)
 			}
-			if err := config.Save(&config.Config{
-				ServerURL: serverURL,
-				Token:     authResp.Token,
-				Email:     authResp.User.Email,
-			}); err != nil {
-				fmt.Printf("❌ Failed to save configuration: %v\n", err)
-				os.Exit(1)
+			if err := saveProfileLogin(existing, targetProfile, serverURL, authResp.Token, authResp.User.Email); err != nil {
+				return err
 			}
-			fmt.Printf("✅ Successfully authenticated local session as %s\n", authResp.User.Email)
-			return
+			return printLoginSuccess(targetProfile, serverURL, authResp.User.Email)
 		}
 
 		if token != "" {
-			fmt.Println("Verifying token...")
+			if !flagJSON {
+				fmt.Println("Verifying token...")
+			}
 			user, err := apiClient.VerifyToken(token)
 			if err != nil {
-				fmt.Printf("❌ Token verification failed: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("token verification failed: %w", err)
 			}
-			if err := config.Save(&config.Config{
-				ServerURL: serverURL,
-				Token:     token,
-				Email:     user.Email,
-			}); err != nil {
-				fmt.Printf("❌ Failed to save configuration: %v\n", err)
-				os.Exit(1)
+			if err := saveProfileLogin(existing, targetProfile, serverURL, token, user.Email); err != nil {
+				return err
 			}
-			fmt.Printf("✅ Successfully authenticated via token as %s\n", user.Email)
-			return
+			return printLoginSuccess(targetProfile, serverURL, user.Email)
 		}
 
 		email := strings.TrimSpace(loginEmail)
@@ -129,30 +117,23 @@ var loginCmd = &cobra.Command{
 			byteToken, err := term.ReadPassword(int(syscall.Stdin))
 			fmt.Println()
 			if err != nil {
-				fmt.Printf("❌ Failed to read token: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("failed to read token: %w", err)
 			}
 			pastedToken := strings.TrimSpace(string(byteToken))
 			if pastedToken == "" {
-				fmt.Println("Error: email or token is required.")
-				os.Exit(1)
+				return fmt.Errorf("email or token is required")
 			}
-			fmt.Println("Verifying token...")
+			if !flagJSON {
+				fmt.Println("Verifying token...")
+			}
 			user, err := apiClient.VerifyToken(pastedToken)
 			if err != nil {
-				fmt.Printf("❌ Token verification failed: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("token verification failed: %w", err)
 			}
-			if err := config.Save(&config.Config{
-				ServerURL: serverURL,
-				Token:     pastedToken,
-				Email:     user.Email,
-			}); err != nil {
-				fmt.Printf("❌ Failed to save configuration: %v\n", err)
-				os.Exit(1)
+			if err := saveProfileLogin(existing, targetProfile, serverURL, pastedToken, user.Email); err != nil {
+				return err
 			}
-			fmt.Printf("✅ Successfully authenticated via token as %s\n", user.Email)
-			return
+			return printLoginSuccess(targetProfile, serverURL, user.Email)
 		}
 
 		if password == "" {
@@ -160,13 +141,14 @@ var loginCmd = &cobra.Command{
 			bytePassword, err := term.ReadPassword(int(syscall.Stdin))
 			fmt.Println()
 			if err != nil {
-				fmt.Println("Error reading password:", err)
-				os.Exit(1)
+				return fmt.Errorf("error reading password: %w", err)
 			}
 			password = string(bytePassword)
 		}
 
-		fmt.Println("Authenticating...")
+		if !flagJSON {
+			fmt.Println("Authenticating...")
+		}
 
 		authResp, err := apiClient.Login(email, password)
 		if err != nil && strings.Contains(err.Error(), "2FA code required") {
@@ -174,27 +156,46 @@ var loginCmd = &cobra.Command{
 			byteTotp, readErr := term.ReadPassword(int(syscall.Stdin))
 			fmt.Println()
 			if readErr != nil {
-				fmt.Printf("❌ Failed to read 2FA code: %v\n", readErr)
-				os.Exit(1)
+				return fmt.Errorf("failed to read 2FA code: %w", readErr)
 			}
 			authResp, err = apiClient.LoginWithTOTP(email, password, strings.TrimSpace(string(byteTotp)))
 		}
 		if err != nil {
-			fmt.Printf("❌ Authentication failed: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("authentication failed: %w", err)
 		}
 
-		if err := config.Save(&config.Config{
-			ServerURL: serverURL,
-			Token:     authResp.Token,
-			Email:     authResp.User.Email,
-		}); err != nil {
-			fmt.Printf("❌ Failed to save configuration: %v\n", err)
-			os.Exit(1)
+		if err := saveProfileLogin(existing, targetProfile, serverURL, authResp.Token, authResp.User.Email); err != nil {
+			return err
 		}
-
-		fmt.Printf("✅ Successfully logged in as %s\n", authResp.User.Email)
+		return printLoginSuccess(targetProfile, serverURL, authResp.User.Email)
 	},
+}
+
+func saveProfileLogin(cfg *config.Config, profileName, serverURL, token, email string) error {
+	cfg.SetProfile(profileName, config.Profile{
+		ServerURL: serverURL,
+		Token:     token,
+		Email:     email,
+	})
+	if err := cfg.UseProfile(profileName); err != nil {
+		return fmt.Errorf("failed to activate profile %q: %w", profileName, err)
+	}
+	if err := config.Save(cfg); err != nil {
+		return fmt.Errorf("failed to save configuration: %w", err)
+	}
+	return nil
+}
+
+func printLoginSuccess(profileName, serverURL, email string) error {
+	if flagJSON {
+		return outputJSON(map[string]string{
+			"profile":   profileName,
+			"serverUrl": serverURL,
+			"email":     email,
+		})
+	}
+	fmt.Printf("Successfully logged in as %s (profile: %s)\n", email, profileName)
+	return nil
 }
 
 func init() {

@@ -178,6 +178,36 @@ func TestListOrganizationDeployments_RejectsProjectOnlyAndUnauthorizedProject(t 
 	}
 }
 
+func TestAuthorizeDeployment_ProjectScopedToken(t *testing.T) {
+	repo := newMockDeploymentRepo()
+	require.NoError(t, repo.Create(context.Background(), &Deployment{ID: "dep-tok", ProjectID: "proj-1", BuildLogs: "ok"}))
+	svc := NewDeploymentService(repo, nil, nil, nil, nil, nil)
+	h := NewDeploymentHandler(svc, nil, &fakeProjectLookup{allow: false}, nil, nil)
+	e := echo.New()
+
+	call := func(boundProjectID, depID string) int {
+		req := httptest.NewRequest(http.MethodGet, "/deployments/"+depID, nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+		c.SetParamNames("id")
+		c.SetParamValues(depID)
+		c.Set("user", struct {
+			UserID string
+			Role   string
+		}{UserID: "tok-1", Role: "token"})
+		if boundProjectID != "" {
+			c.Set("project_id", boundProjectID)
+		}
+		require.NoError(t, h.Get(c))
+		return rec.Code
+	}
+
+	assert.Equal(t, http.StatusForbidden, call("", "dep-tok"))
+	assert.Equal(t, http.StatusForbidden, call("proj-other", "dep-tok"))
+	assert.Equal(t, http.StatusNotFound, call("proj-1", "dep-missing"))
+	assert.Equal(t, http.StatusOK, call("proj-1", "dep-tok"))
+}
+
 func TestResolveImportDiskTargetAndParseRedisMemory(t *testing.T) {
 	volDir := t.TempDir()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

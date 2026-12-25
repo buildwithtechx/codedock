@@ -16,12 +16,18 @@ var actionsCmd = &cobra.Command{
 var actionsWorkflowsCmd = &cobra.Command{
 	Use:   "workflows",
 	Short: "List action workflows",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		workflows, err := client.ListWorkflows()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing workflows: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		workflows, err := c.ListWorkflows()
+		if err != nil {
+			return fmt.Errorf("error listing workflows: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(workflows)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -29,19 +35,25 @@ var actionsWorkflowsCmd = &cobra.Command{
 		for _, wf := range workflows {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%t\n", wf.ID, wf.Name, wf.Trigger, wf.Enabled)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
 var actionsRunsCmd = &cobra.Command{
 	Use:   "runs",
 	Short: "List action execution runs",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		runs, err := client.ListRuns()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing action runs: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		runs, err := c.ListRuns()
+		if err != nil {
+			return fmt.Errorf("error listing action runs: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(runs)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -49,7 +61,7 @@ var actionsRunsCmd = &cobra.Command{
 		for _, r := range runs {
 			fmt.Fprintf(w, "%s\t%s\t#%d\t%s\t%s\t%ds\n", r.ID, r.Name, r.Number, r.Status, r.TriggeredBy, r.DurationS)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
@@ -57,16 +69,23 @@ var actionsRunRetryCmd = &cobra.Command{
 	Use:   "retry <run-id>",
 	Short: "Retry an action run",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
-		client := getClient()
-		run, err := client.RetryRun(id)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error retrying action run: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		run, err := c.RetryRun(id)
+		if err != nil {
+			return fmt.Errorf("error retrying action run: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(run)
 		}
 
 		fmt.Printf("Action run retried: %s (#%d, Status: %s)\n", run.Name, run.Number, run.Status)
+		return nil
 	},
 }
 
@@ -74,28 +93,41 @@ var actionsRunCancelCmd = &cobra.Command{
 	Use:   "cancel <run-id>",
 	Short: "Cancel an active action run",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
-		client := getClient()
-		run, err := client.CancelRun(id)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error cancelling action run: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		run, err := c.CancelRun(id)
+		if err != nil {
+			return fmt.Errorf("error cancelling action run: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(run)
 		}
 
 		fmt.Printf("Action run cancelled: %s (#%d, Status: %s)\n", run.Name, run.Number, run.Status)
+		return nil
 	},
 }
 
 var actionsRunnersCmd = &cobra.Command{
 	Use:   "runners",
 	Short: "List action execution runners",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		runners, err := client.ListRunners()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing runners: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		runners, err := c.ListRunners()
+		if err != nil {
+			return fmt.Errorf("error listing runners: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(runners)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -103,7 +135,7 @@ var actionsRunnersCmd = &cobra.Command{
 		for _, r := range runners {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%t\n", r.ID, r.Name, r.Mode, r.Status, r.Enabled)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 

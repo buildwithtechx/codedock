@@ -425,6 +425,7 @@ type Querier interface {
 	RemoveOrganizationMember(ctx context.Context, id string) error
 	RenamePasskeyCredential(ctx context.Context, arg RenamePasskeyCredentialParams) (int64, error)
 	RequestMigrationRunCancel(ctx context.Context, id string) (int64, error)
+	RequeueExpiredActionCommands(ctx context.Context, arg RequeueExpiredActionCommandsParams) (int64, error)
 	ReserveAutoscalingReplicas(ctx context.Context, arg ReserveAutoscalingReplicasParams) (int64, error)
 	ResolveAllOpenAttentionIssues(ctx context.Context, organizationID string) error
 	ResolveAuditResourceNames(ctx context.Context, dollar_1 []string) ([]ResolveAuditResourceNamesRow, error)

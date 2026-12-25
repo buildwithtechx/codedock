@@ -1,7 +1,6 @@
 import type {
   CreateNetworkInput,
   NetworkAccessPolicy,
-  NetworkMember,
   NetworkRollbackWatchdog,
   ServerNetwork,
 } from '#/interfaces/networks';
@@ -62,12 +61,4 @@ export const networksService = {
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/system/networks/${encodeURIComponent(id)}`);
   },
-};
-
-export type {
-  CreateNetworkInput,
-  NetworkAccessPolicy,
-  NetworkMember,
-  NetworkRollbackWatchdog,
-  ServerNetwork,
 };

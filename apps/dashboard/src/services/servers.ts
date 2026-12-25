@@ -238,5 +238,3 @@ export async function testServerConnection(
   const result = await serverService.testSSH(payload);
   return { ok: result.success, message: result.message };
 }
-
-export type { ServerConnectionVerdict } from '#/interfaces/server';

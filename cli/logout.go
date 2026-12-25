@@ -11,19 +11,37 @@ import (
 var logoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Log out of your Codedock account and clear credentials",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load()
-		if err == nil && cfg.Token != "" && cfg.ServerURL != "" {
-			client := getClient()
-			_ = client.Logout()
+		if err != nil {
+			return fmt.Errorf("failed to load config: %w", err)
 		}
 
-		if err := clearConfig(); err != nil {
-			fmt.Printf("❌ Failed to clear config: %v\n", err)
-			os.Exit(1)
+		targetProfile := firstNonEmpty(flagProfile, os.Getenv("CODEDOCK_PROFILE"), cfg.ActiveProfileName())
+		if c, err := getClient(); err == nil {
+			_ = c.Logout()
 		}
 
-		fmt.Println("👋 Successfully logged out.")
+		if _, ok := cfg.GetProfile(targetProfile); ok {
+			if err := cfg.DeleteProfile(targetProfile); err != nil {
+				return fmt.Errorf("failed to remove profile %q: %w", targetProfile, err)
+			}
+			if err := config.Save(cfg); err != nil {
+				return fmt.Errorf("failed to save config: %w", err)
+			}
+		} else if err := clearConfig(); err != nil {
+			return fmt.Errorf("failed to clear config: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{
+				"loggedOut": true,
+				"profile":   targetProfile,
+			})
+		}
+
+		fmt.Printf("Successfully logged out (profile: %s).\n", targetProfile)
+		return nil
 	},
 }
 

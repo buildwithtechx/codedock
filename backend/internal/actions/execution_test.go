@@ -11,6 +11,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	cdkdb "codedock/backend/database"
+	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/users"
 )
 
@@ -251,5 +253,63 @@ func TestRunnerSessionAndCommandLifecycle(t *testing.T) {
 	}
 	if repo.commands[cmd.ID].Status != "completed" {
 		t.Fatalf("expected command status completed, got %s", repo.commands[cmd.ID].Status)
+	}
+}
+
+func TestLeasePendingCommandsRequeuesExpiredAndInactiveSessions(t *testing.T) {
+	db := testdb.Open(t)
+	if err := cdkdb.RunMigrations(db); err != nil {
+		t.Fatalf("run migrations: %v", err)
+	}
+	repo := NewRepository(db)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	runnerID := "r-lease-recover"
+	if err := repo.CreateRunner(ctx, &ActionRunner{
+		ID: runnerID, Name: "runner-recover", Kind: "self-hosted", Mode: "docker",
+		Status: "online", Enabled: true, CreatedAt: now.Format(time.RFC3339), UpdatedAt: now.Format(time.RFC3339),
+	}); err != nil {
+		t.Fatalf("create runner: %v", err)
+	}
+
+	sessions := []*ActionRunnerSession{
+		{ID: "s-expired", RunnerID: runnerID, TokenHash: "h1", Status: "active", LastHeartbeatAt: now.Add(-2 * time.Hour), ExpiresAt: now.Add(-time.Minute), CreatedAt: now, UpdatedAt: now},
+		{ID: "s-revoked", RunnerID: runnerID, TokenHash: "h2", Status: "revoked", LastHeartbeatAt: now, ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "s-active", RunnerID: runnerID, TokenHash: "h3", Status: "active", LastHeartbeatAt: now, ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "s-replacement", RunnerID: runnerID, TokenHash: "h4", Status: "active", LastHeartbeatAt: now, ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+	}
+	for _, s := range sessions {
+		if err := repo.CreateRunnerSession(ctx, s); err != nil {
+			t.Fatalf("create session %s: %v", s.ID, err)
+		}
+	}
+
+	cmds := []*ActionCommandRecord{
+		{ID: "cmd-exp", RunnerID: runnerID, SessionID: "s-expired", Kind: "run_job", Status: "leased", CreatedAt: now.Add(-3 * time.Minute), UpdatedAt: now},
+		{ID: "cmd-rev", RunnerID: runnerID, SessionID: "s-revoked", Kind: "run_job", Status: "leased", CreatedAt: now.Add(-2 * time.Minute), UpdatedAt: now},
+		{ID: "cmd-act", RunnerID: runnerID, SessionID: "s-active", Kind: "run_job", Status: "leased", CreatedAt: now.Add(-time.Minute), UpdatedAt: now},
+	}
+	for _, cmd := range cmds {
+		if err := repo.CreateCommand(ctx, cmd); err != nil {
+			t.Fatalf("create command %s: %v", cmd.ID, err)
+		}
+	}
+
+	leased, err := repo.LeasePendingCommands(ctx, runnerID, "s-replacement", 10, now)
+	if err != nil {
+		t.Fatalf("lease pending commands: %v", err)
+	}
+	if len(leased) != 2 {
+		t.Fatalf("expected 2 recovered commands, got %d (%+v)", len(leased), leased)
+	}
+	gotIDs := leased[0].ID + "," + leased[1].ID
+	if gotIDs != "cmd-exp,cmd-rev" {
+		t.Fatalf("expected cmd-exp,cmd-rev, got %s", gotIDs)
+	}
+	for _, c := range leased {
+		if c.SessionID != "s-replacement" || c.Status != "leased" {
+			t.Fatalf("expected command %s leased by s-replacement, got status=%s session=%s", c.ID, c.Status, c.SessionID)
+		}
 	}
 }

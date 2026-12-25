@@ -117,6 +117,9 @@ jobs:
             rm dist/codedock.exe
           done
 
+          # 3. Generate SHA-256 checksums for all release archives
+          (cd dist && sha256sum *.tar.gz > checksums.txt)
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

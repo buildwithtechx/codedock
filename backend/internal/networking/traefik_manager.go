@@ -112,7 +112,7 @@ func traefikImage() string {
 	if img := config.Get().Traefik.Image; img != "" {
 		return img
 	}
-	return "traefik:v3.6"
+	return "traefik:v3.8"
 }
 
 func dockerSocketPath() string {

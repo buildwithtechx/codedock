@@ -46,12 +46,20 @@ func (g *AuthGuard) RequireScope(requiredScope string) echo.MiddlewareFunc {
 	}
 }
 
+func isAPITokenRole(role users.UserRole) bool {
+	return role == "token" || role == "api"
+}
+
+func isActiveOrgMemberStatus(status organizations.MemberStatus) bool {
+	return status == organizations.MemberStatusAccepted || status == organizations.MemberStatus("active")
+}
+
 func (g *AuthGuard) verifyScope(c echo.Context, requiredScope string) error {
 	userClaims, ok := c.Get("user").(*users.UserClaims)
 	if !ok || userClaims == nil {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
-	if userClaims.Role == "api" {
+	if isAPITokenRole(userClaims.Role) {
 		scopes, ok := c.Get("api_scopes").([]string)
 		if !ok {
 			return echo.NewHTTPError(http.StatusForbidden, "insufficient scopes")
@@ -120,7 +128,7 @@ func (g *AuthGuard) verifyProjectRole(c echo.Context, minPermission organization
 		return echo.NewHTTPError(http.StatusBadRequest, "missing project id")
 	}
 
-	if userClaims.Role == "api" {
+	if isAPITokenRole(userClaims.Role) {
 		if c.Get("project_id") != projectID {
 			return echo.NewHTTPError(http.StatusForbidden, "api token not authorized for this project")
 		}
@@ -147,7 +155,7 @@ func (g *AuthGuard) verifyProjectRole(c echo.Context, minPermission organization
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to verify organization membership")
 	}
-	if member == nil || member.Status != organizations.MemberStatusAccepted {
+	if member == nil || !isActiveOrgMemberStatus(member.Status) {
 		return echo.NewHTTPError(http.StatusForbidden, "you do not have access to this project's organization")
 	}
 
@@ -219,7 +227,7 @@ func (g *AuthGuard) verifyOrgRole(c echo.Context, minPermission organizations.Me
 		return echo.NewHTTPError(http.StatusBadRequest, "missing organization id")
 	}
 
-	if userClaims.Role == "api" {
+	if isAPITokenRole(userClaims.Role) {
 		projectID, _ := c.Get("project_id").(string)
 		if projectID != "" && g.ProjectRepo != nil {
 			project, err := g.ProjectRepo.Get(c.Request().Context(), projectID)
@@ -241,7 +249,7 @@ func (g *AuthGuard) verifyOrgRole(c echo.Context, minPermission organizations.Me
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to verify organization membership")
 	}
-	if member == nil || member.Status != organizations.MemberStatusAccepted {
+	if member == nil || !isActiveOrgMemberStatus(member.Status) {
 		return echo.NewHTTPError(http.StatusForbidden, "you do not have access to this organization")
 	}
 

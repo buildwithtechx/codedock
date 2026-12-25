@@ -17,18 +17,23 @@ var domainsCmd = &cobra.Command{
 var domainsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List domains for a service",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		serviceID, _ := cmd.Flags().GetString("service")
 		if serviceID == "" {
-			fmt.Println("Error: --service flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--service flag is required")
 		}
 
-		client := getClient()
-		domains, err := client.ListDomains(serviceID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing domains: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		domains, err := c.ListDomains(serviceID)
+		if err != nil {
+			return fmt.Errorf("error listing domains: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(domains)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -36,25 +41,27 @@ var domainsListCmd = &cobra.Command{
 		for _, domain := range domains {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", domain.ID, domain.DomainName, domain.PathPrefix, domain.SSLCertStatus, domain.RedirectTo)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
 var domainsAddCmd = &cobra.Command{
 	Use:   "add",
 	Short: "Add a domain to a service",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		serviceID, _ := cmd.Flags().GetString("service")
 		domainName, _ := cmd.Flags().GetString("domain")
 		if serviceID == "" || domainName == "" {
-			fmt.Println("Error: --service and --domain flags are required")
-			os.Exit(1)
+			return fmt.Errorf("--service and --domain flags are required")
 		}
 
 		redirectTo, _ := cmd.Flags().GetString("redirect")
 		pathPrefix, _ := cmd.Flags().GetString("prefix")
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		req := &pkgclient.DomainConfig{
 			DomainName: domainName,
 			ServiceID:  serviceID,
@@ -62,12 +69,17 @@ var domainsAddCmd = &cobra.Command{
 			PathPrefix: pathPrefix,
 		}
 
-		created, err := client.AddDomain(serviceID, req)
+		created, err := c.AddDomain(serviceID, req)
 		if err != nil {
-			fmt.Printf("Error adding domain: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error adding domain: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(created)
+		}
+
 		fmt.Printf("Domain %s added successfully with ID: %s\n", created.DomainName, created.ID)
+		return nil
 	},
 }
 
@@ -75,13 +87,21 @@ var domainsRemoveCmd = &cobra.Command{
 	Use:   "remove [id]",
 	Short: "Remove a domain",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		if err := client.RemoveDomain(args[0]); err != nil {
-			fmt.Printf("Error removing domain: %v\n", err)
-			os.Exit(1)
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.RemoveDomain(args[0]); err != nil {
+			return fmt.Errorf("error removing domain: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": args[0], "removed": true})
+		}
+
 		fmt.Printf("Domain %s removed successfully\n", args[0])
+		return nil
 	},
 }
 

@@ -27,6 +27,7 @@ func registerServerRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	serversService := serversmod.NewService(d.ServerRepo, serversUserLookup, d.SSHManager)
 	serverAudit := &adapters.ServerAuditLoggerAdapter{Audit: &adapters.AuditDomainAdapter{Audit: d.AuditService}}
 	serversHandler := serversmod.NewHandler(serversService, serverAudit)
+	serversHandler.SetHostRunner(serversmod.NewDefaultHostRunner(d.SSHManager))
 
 	takeoverRepo := takeover.NewTakeoverRepository(d.DB, d.Vault)
 	takeoverCreator := &adapters.ProjectCreatorAdapter{Projects: d.ProjectRepo, Apps: d.AppRepo}

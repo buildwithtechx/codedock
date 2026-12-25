@@ -201,9 +201,18 @@ func (r *AuditLogRepo) GetSettings(ctx context.Context, orgID string) (*AuditSet
 	}, nil
 }
 
+var ErrInvalidRetentionDays = errors.New("retention days invalid")
+
 func (r *AuditLogRepo) UpdateSettings(ctx context.Context, settings *AuditSettings) error {
-	if settings.RetentionDays < 1 || settings.RetentionDays > math.MaxInt32 {
-		return fmt.Errorf("retention days must be between 1 and %d", math.MaxInt32)
+	if settings.RetentionDays < 0 || settings.RetentionDays > math.MaxInt32 {
+		return fmt.Errorf("%w: must be between 1 and %d", ErrInvalidRetentionDays, math.MaxInt32)
+	}
+	if settings.RetentionDays == 0 {
+		existing, err := r.GetSettings(ctx, settings.OrganizationID)
+		if err != nil {
+			return err
+		}
+		settings.RetentionDays = existing.RetentionDays
 	}
 	err := r.queries.UpsertAuditSettings(ctx, store.UpsertAuditSettingsParams{
 		OrganizationID: settings.OrganizationID,

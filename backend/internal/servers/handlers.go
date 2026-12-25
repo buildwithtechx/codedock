@@ -15,8 +15,9 @@ type AuditLogger interface {
 }
 
 type Handler struct {
-	service Service
-	audit   AuditLogger
+	service    Service
+	audit      AuditLogger
+	hostRunner HostRunner
 	*managed.ControlsHandler
 }
 
@@ -24,7 +25,14 @@ func NewHandler(service Service, audit AuditLogger) *Handler {
 	return &Handler{
 		service:         service,
 		audit:           audit,
+		hostRunner:      NewDefaultHostRunner(nil),
 		ControlsHandler: managed.NewControlsHandler(),
+	}
+}
+
+func (h *Handler) SetHostRunner(runner HostRunner) {
+	if runner != nil {
+		h.hostRunner = runner
 	}
 }
 

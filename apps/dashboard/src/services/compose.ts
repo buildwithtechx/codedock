@@ -1,7 +1,8 @@
+import type { ComposeStack, ComposeStackReview } from '#/features/projects/compose-stack-types';
 import type { BaseResponse } from '#/interfaces/base';
+import type { ComposeStackConfig } from '#/interfaces/compose';
 import { apiClient } from '#/lib/api-client';
 import { handleApiError } from '#/lib/error';
-import type { ComposeStack, ComposeStackReview } from '#/features/projects/compose-stack-types';
 
 export const composeService = {
   listStacks: async (projectId: string): Promise<BaseResponse<ComposeStack[]>> => {
@@ -55,7 +56,7 @@ export const composeService = {
   getStackConfig: async (
     projectId: string,
     stackId: string
-  ): Promise<BaseResponse<{ stack: ComposeStack; content: string }>> => {
+  ): Promise<BaseResponse<ComposeStackConfig>> => {
     try {
       const response = await apiClient.get<
         BaseResponse<

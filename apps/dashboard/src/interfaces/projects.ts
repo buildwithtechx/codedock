@@ -57,3 +57,13 @@ export type ListDomainsResponse = BaseResponse<DomainConfig[]>;
 export type CreateDomainResponse = BaseResponse<DomainConfig>;
 export type ListMembersResponse = BaseResponse<ProjectMember[]>;
 export type ListTokensResponse = BaseResponse<ProjectToken[]>;
+
+export interface CreateProjectTokenResult {
+  token: string;
+  projectToken: ProjectToken;
+}
+
+export interface CanvasObserveResult {
+  logs: string;
+  metrics: Record<string, unknown>;
+}

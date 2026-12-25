@@ -126,6 +126,22 @@ FROM action_commands
 WHERE runner_id = $1
 ORDER BY created_at ASC;
 
+-- name: RequeueExpiredActionCommands :execrows
+UPDATE action_commands ac
+SET status = 'pending', session_id = NULL, leased_at = NULL, updated_at = $2
+WHERE ac.runner_id = $1
+  AND ac.status = 'leased'
+  AND (
+      ac.session_id IS NULL
+      OR NOT EXISTS (
+          SELECT 1 FROM action_runner_sessions s
+          WHERE s.id = ac.session_id
+            AND s.runner_id = ac.runner_id
+            AND s.status NOT IN ('expired', 'closed', 'revoked')
+            AND s.expires_at > $2
+      )
+  );
+
 -- name: LeasePendingActionCommands :many
 WITH pending AS (
     SELECT ac.id

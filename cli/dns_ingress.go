@@ -21,20 +21,26 @@ var ingressCmd = &cobra.Command{
 var ingressListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List ingress tunnel connections",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		connections, err := client.ListIngressConnections()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing ingress connections: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		connections, err := c.ListIngressConnections()
+		if err != nil {
+			return fmt.Errorf("error listing ingress connections: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(connections)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
 		fmt.Fprintln(w, "ID\tSERVER\tNAME\tCONNECTOR\tSTATUS")
-		for _, c := range connections {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", c.ID, c.ServerID, c.Name, c.Connector, c.Status)
+		for _, conn := range connections {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", conn.ID, conn.ServerID, conn.Name, conn.Connector, conn.Status)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
@@ -42,7 +48,7 @@ var ingressConnectCmd = &cobra.Command{
 	Use:   "connect <server-id> <tunnel-name>",
 	Short: "Connect a Cloudflare ingress tunnel to a server",
 	Args:  cobra.ExactArgs(2),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		serverID := args[0]
 		tunnelName := args[1]
 		connector, _ := cmd.Flags().GetString("connector")
@@ -50,14 +56,21 @@ var ingressConnectCmd = &cobra.Command{
 			connector = "managed"
 		}
 
-		client := getClient()
-		conn, err := client.ConnectIngress(serverID, tunnelName, connector)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error connecting ingress: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		conn, err := c.ConnectIngress(serverID, tunnelName, connector)
+		if err != nil {
+			return fmt.Errorf("error connecting ingress: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(conn)
 		}
 
 		fmt.Printf("Ingress tunnel connected: %s (ID: %s, Status: %s)\n", conn.Name, conn.ID, conn.Status)
+		return nil
 	},
 }
 
@@ -65,16 +78,23 @@ var ingressRetryCmd = &cobra.Command{
 	Use:   "retry <id>",
 	Short: "Retry reconciliation for an ingress tunnel",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
-		client := getClient()
-		conn, err := client.RetryIngress(id)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error retrying ingress: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		conn, err := c.RetryIngress(id)
+		if err != nil {
+			return fmt.Errorf("error retrying ingress: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(conn)
 		}
 
 		fmt.Printf("Ingress reconciliation retried: %s (Status: %s)\n", conn.Name, conn.Status)
+		return nil
 	},
 }
 
@@ -82,15 +102,22 @@ var ingressDisconnectCmd = &cobra.Command{
 	Use:   "disconnect <id>",
 	Short: "Disconnect an ingress tunnel",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
-		client := getClient()
-		if err := client.DisconnectIngress(id); err != nil {
-			fmt.Printf("Error disconnecting ingress: %v\n", err)
-			os.Exit(1)
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
+		if err := c.DisconnectIngress(id); err != nil {
+			return fmt.Errorf("error disconnecting ingress: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": id, "disconnected": true})
 		}
 
 		fmt.Printf("Ingress tunnel %s disconnected successfully\n", id)
+		return nil
 	},
 }
 

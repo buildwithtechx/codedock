@@ -9,7 +9,7 @@ import (
 
 func TestVerifyToken(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/auth/me" {
+		if r.URL.Path != "/api/auth/me" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -45,7 +45,7 @@ func TestVerifyToken(t *testing.T) {
 func TestExchangeLocalCLISession(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/system/local-cli-session":
+		case "/api/system/local-cli-session":
 			if r.Header.Get("X-Internal-Token") != "secret-operator-key" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
@@ -55,7 +55,7 @@ func TestExchangeLocalCLISession(t *testing.T) {
 				"token":     "session-jwt-xyz",
 				"expiresAt": "2026-10-17T12:00:00Z",
 			})
-		case "/api/v1/auth/me":
+		case "/api/auth/me":
 			if r.Header.Get("Authorization") != "Bearer session-jwt-xyz" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return

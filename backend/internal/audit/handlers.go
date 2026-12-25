@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -80,6 +81,9 @@ func (h *AuditLogHandler) UpdateSettings(c echo.Context) error {
 		req.OrganizationID = "default"
 	}
 	if err := h.auditService.UpdateSettings(c.Request().Context(), &req); err != nil {
+		if errors.Is(err, ErrInvalidRetentionDays) {
+			return utils.Error(c, http.StatusBadRequest, err.Error())
+		}
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 	return utils.Success(c, "Audit settings updated", req)

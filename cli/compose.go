@@ -17,15 +17,17 @@ var composeAnalyzeCmd = &cobra.Command{
 	Use:   "analyze <file>",
 	Short: "Analyze a docker-compose.yml file",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		filename := args[0]
 		content, err := os.ReadFile(filename)
 		if err != nil {
-			fmt.Printf("❌ Failed to read file: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to read file: %w", err)
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		projectID, _ := cmd.Flags().GetString("project")
 
 		req := &codedockclient.ComposeAnalyzeRequest{
@@ -33,15 +35,21 @@ var composeAnalyzeCmd = &cobra.Command{
 			ComposeContent: string(content),
 		}
 
-		fmt.Println("🔍 Analyzing compose file...")
-		res, err := client.AnalyzeCompose(req)
+		if !flagJSON {
+			fmt.Println("Analyzing compose file...")
+		}
+		res, err := c.AnalyzeCompose(req)
 		if err != nil {
-			fmt.Printf("❌ Failed to analyze: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to analyze compose: %w", err)
 		}
 
-		fmt.Printf("✅ Analysis complete!\n")
+		if flagJSON {
+			return outputJSON(res)
+		}
+
+		fmt.Println("Analysis complete!")
 		fmt.Printf("Found %d app services and %d databases.\n", len(res.AppServices), len(res.Databases))
+		return nil
 	},
 }
 
@@ -49,25 +57,33 @@ var composeDeployCmd = &cobra.Command{
 	Use:   "deploy <file>",
 	Short: "Deploy a docker-compose.yml file",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		filename := args[0]
 		content, err := os.ReadFile(filename)
 		if err != nil {
-			fmt.Printf("❌ Failed to read file: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to read file: %w", err)
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		projectID, _ := cmd.Flags().GetString("project")
 
-		fmt.Printf("🚀 Deploying compose file %s...\n", filename)
-		count, err := client.DeployCompose(projectID, content, filename)
+		if !flagJSON {
+			fmt.Printf("Deploying compose file %s...\n", filename)
+		}
+		count, err := c.DeployCompose(projectID, content, filename)
 		if err != nil {
-			fmt.Printf("❌ Failed to deploy: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to deploy compose: %w", err)
 		}
 
-		fmt.Printf("✅ Deployment successful! Created %d resources.\n", count)
+		if flagJSON {
+			return outputJSON(map[string]int{"created": count})
+		}
+
+		fmt.Printf("Deployment successful! Created %d resources.\n", count)
+		return nil
 	},
 }
 

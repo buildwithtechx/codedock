@@ -89,6 +89,11 @@ func (r *postgresMigrationRepository) DeleteSource(ctx context.Context, id strin
 		if active > 0 {
 			return fmt.Errorf("source still has %d active run(s)", active)
 		}
+		if _, getErr := r.queries.GetMigrationSourceByID(ctx, id); getErr == nil {
+			return fmt.Errorf("migration source could not be deleted due to concurrent run state change; please retry")
+		} else if !errors.Is(getErr, sql.ErrNoRows) {
+			return fmt.Errorf("failed to verify migration source existence: %w", getErr)
+		}
 		return sql.ErrNoRows
 	}
 	return nil

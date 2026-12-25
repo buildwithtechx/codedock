@@ -21,7 +21,7 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func TestListServers(t *testing.T) {
 	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/servers" || r.Method != http.MethodGet {
+		if r.URL.Path != "/api/servers" || r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -42,10 +42,29 @@ func TestListServers(t *testing.T) {
 	}
 }
 
+func TestGetServer(t *testing.T) {
+	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/servers/srv-1" || r.Method != http.MethodGet {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"data": Server{ID: "srv-1", Name: "primary"}})
+	})
+	defer done()
+
+	server, err := client.GetServer("srv-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.ID != "srv-1" || server.Name != "primary" {
+		t.Fatalf("unexpected server: %+v", server)
+	}
+}
+
 func TestCreateServer(t *testing.T) {
 	var received CreateServerRequest
 	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/servers" || r.Method != http.MethodPost {
+		if r.URL.Path != "/api/servers" || r.Method != http.MethodPost {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -69,7 +88,7 @@ func TestCreateServer(t *testing.T) {
 func TestDeleteServer(t *testing.T) {
 	var deleted string
 	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/servers/srv-9" || r.Method != http.MethodDelete {
+		if r.URL.Path != "/api/servers/srv-9" || r.Method != http.MethodDelete {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -90,7 +109,7 @@ func TestUpdateServer(t *testing.T) {
 	var received UpdateServerRequest
 	budget := int64(24 * 1024 * 1024 * 1024)
 	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/servers/srv-update" || r.Method != http.MethodPatch {
+		if r.URL.Path != "/api/servers/srv-update" || r.Method != http.MethodPatch {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -120,7 +139,7 @@ func TestServerNetworkSettings(t *testing.T) {
 	var patched UpdateServerNetworkSettingsRequest
 	internet := true
 	client, done := stubServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/servers/srv-1/network-settings" {
+		if r.URL.Path != "/api/servers/srv-1/network-settings" {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}

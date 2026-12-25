@@ -20,7 +20,7 @@ var deployCmd = &cobra.Command{
 	Use:   "deploy [path|service-id]",
 	Short: "Deploy a local directory or trigger deployment for an existing service",
 	Args:  cobra.MaximumNArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		target := "."
 		if len(args) > 0 {
 			target = args[0]
@@ -28,46 +28,43 @@ var deployCmd = &cobra.Command{
 
 		fi, err := os.Stat(target)
 		if err == nil && fi.IsDir() {
-			runLocalDirectoryDeploy(target)
-			return
+			return runLocalDirectoryDeploy(target)
 		}
 
 		if len(args) == 1 {
-			runServiceTriggerDeploy(args[0])
-			return
+			return runServiceTriggerDeploy(args[0])
 		}
 
-		fmt.Println("❌ Specified target is not a valid directory or service ID")
-		os.Exit(1)
+		return fmt.Errorf("specified target %q is not a valid directory or service ID", target)
 	},
 }
 
-func runLocalDirectoryDeploy(targetDir string) {
+func runLocalDirectoryDeploy(targetDir string) error {
 	absDir, err := filepath.Abs(targetDir)
 	if err != nil {
-		fmt.Printf("❌ Invalid target directory: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid target directory: %w", err)
 	}
 
-	client := getClient()
+	c, err := getClient()
+	if err != nil {
+		return err
+	}
 
 	projectID := deployProjectID
 	if projectID == "" {
-		projects, err := client.ListProjects()
+		projects, err := c.ListProjects()
 		if err != nil {
-			fmt.Printf("❌ Failed to list projects: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to list projects: %w", err)
 		}
 		if len(projects) > 0 {
 			projectID = projects[0].ID
 		} else {
-			p, err := client.CreateProject(&pkgclient.CreateProjectRequest{
+			p, err := c.CreateProject(&pkgclient.CreateProjectRequest{
 				Name:        "default-project",
 				Description: "Default Project",
 			})
 			if err != nil {
-				fmt.Printf("❌ Failed to create project: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("failed to create project: %w", err)
 			}
 			projectID = p.ID
 		}
@@ -78,41 +75,57 @@ func runLocalDirectoryDeploy(targetDir string) {
 		appName = filepath.Base(absDir)
 	}
 
-	fmt.Printf("📦 Packaging local directory: %s...\n", absDir)
+	if !flagJSON {
+		fmt.Printf("Packaging local directory: %s...\n", absDir)
+	}
 	tmpArchive := filepath.Join(os.TempDir(), fmt.Sprintf("codedock-cli-%s.tar.gz", uuid.New().String()[:8]))
 	if err := createTarGzArchive(absDir, tmpArchive); err != nil {
-		fmt.Printf("❌ Failed to package archive: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to package archive: %w", err)
 	}
 	defer os.Remove(tmpArchive)
 
-	fmt.Printf("🚀 Deploying %s to Codedock...\n", appName)
-	res, err := client.DeployArchive(projectID, appName, tmpArchive)
+	if !flagJSON {
+		fmt.Printf("Deploying %s to Codedock...\n", appName)
+	}
+	res, err := c.DeployArchive(projectID, appName, tmpArchive)
 	if err != nil {
-		fmt.Printf("❌ Deployment failed: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("deployment failed: %w", err)
 	}
 
-	fmt.Println("✅ Deployment complete!")
-	fmt.Printf("   App Name: %s\n", res.AppName)
-	fmt.Printf("   App ID:   %s\n", res.AppID)
+	if flagJSON {
+		return outputJSON(res)
+	}
+
+	fmt.Println("Deployment complete!")
+	fmt.Printf("   App Name:  %s\n", res.AppName)
+	fmt.Printf("   App ID:    %s\n", res.AppID)
 	fmt.Printf("   Container: %s\n", res.ContainerID)
+	return nil
 }
 
-func runServiceTriggerDeploy(serviceID string) {
-	client := getClient()
-
-	fmt.Printf("🚀 Triggering deployment for service %s...\n", serviceID)
-	deployment, err := client.TriggerDeployment(serviceID)
+func runServiceTriggerDeploy(serviceID string) error {
+	c, err := getClient()
 	if err != nil {
-		fmt.Printf("❌ Failed to trigger deployment: %v\n", err)
-		os.Exit(1)
+		return err
 	}
 
-	fmt.Printf("✅ Deployment started!\n")
+	if !flagJSON {
+		fmt.Printf("Triggering deployment for service %s...\n", serviceID)
+	}
+	deployment, err := c.TriggerDeployment(serviceID)
+	if err != nil {
+		return fmt.Errorf("failed to trigger deployment: %w", err)
+	}
+
+	if flagJSON {
+		return outputJSON(deployment)
+	}
+
+	fmt.Println("Deployment started!")
 	fmt.Printf("ID: %s\n", deployment.ID)
 	fmt.Printf("Status: %s\n", deployment.Status)
 	fmt.Printf("To check status, run: codedock status %s\n", serviceID)
+	return nil
 }
 
 func init() {

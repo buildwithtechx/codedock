@@ -40709,6 +40709,10 @@
                             "description": "Primary mail domain",
                             "type": "string"
                           },
+                          "hostname": {
+                            "description": "Mail server hostname",
+                            "type": "string"
+                          },
                           "id": {
                             "description": "Mail server ID",
                             "type": "string"
@@ -40932,6 +40936,10 @@
                     "description": "Primary mail domain",
                     "type": "string"
                   },
+                  "hostname": {
+                    "description": "Mail server hostname",
+                    "type": "string"
+                  },
                   "maildUrl": {
                     "description": "maild base URL",
                     "type": "string"
@@ -40977,6 +40985,10 @@
                         },
                         "domain": {
                           "description": "Primary mail domain",
+                          "type": "string"
+                        },
+                        "hostname": {
+                          "description": "Mail server hostname",
                           "type": "string"
                         },
                         "id": {
@@ -41405,6 +41417,10 @@
                         },
                         "domain": {
                           "description": "Primary mail domain",
+                          "type": "string"
+                        },
+                        "hostname": {
+                          "description": "Mail server hostname",
                           "type": "string"
                         },
                         "id": {

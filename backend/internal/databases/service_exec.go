@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -177,6 +178,7 @@ func extractFirstJSONObjectKeys(raw string) []string {
 		return nil
 	}
 	var keys []string
+	seen := map[string]struct{}{}
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
@@ -186,7 +188,10 @@ func extractFirstJSONObjectKeys(raw string) []string {
 		if !ok {
 			break
 		}
-		keys = append(keys, key)
+		if _, exists := seen[key]; !exists {
+			seen[key] = struct{}{}
+			keys = append(keys, key)
+		}
 		var discard json.RawMessage
 		if err := dec.Decode(&discard); err != nil {
 			break
@@ -237,6 +242,16 @@ func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, que
 	}
 	raw := strings.TrimSpace(stdout)
 	if raw == "" {
+		if isRowReturningSQL(clean) {
+			if metaCols := fetchMySQLColumnOrder(ctx, ex, db, bin, clean); len(metaCols) > 0 {
+				return &DatabaseQueryResponse{
+					Columns:         metaCols,
+					Rows:            []map[string]any{},
+					RowCount:        0,
+					ExecutionTimeMs: time.Since(start).Milliseconds(),
+				}, nil
+			}
+		}
 		return &DatabaseQueryResponse{ExecutionTimeMs: time.Since(start).Milliseconds()}, nil
 	}
 	cols, rows, ok := parseMySQLXMLResult(raw)
@@ -246,12 +261,280 @@ func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, que
 			ExecutionTimeMs: time.Since(start).Milliseconds(),
 		}, nil
 	}
+	if len(rows) == 0 && len(cols) == 0 && isRowReturningSQL(clean) {
+		if metaCols := fetchMySQLColumnOrder(ctx, ex, db, bin, clean); len(metaCols) > 0 {
+			cols = metaCols
+		}
+	}
 	return &DatabaseQueryResponse{
 		Columns:         cols,
 		Rows:            rows,
 		RowCount:        len(rows),
 		ExecutionTimeMs: time.Since(start).Milliseconds(),
 	}, nil
+}
+
+var (
+	mysqlSimpleTableQueryRe = regexp.MustCompile("(?is)^\\s*(?:SELECT\\s+\\*\\s+FROM|TABLE)\\s+((?:`[^`]+`|[A-Za-z0-9_$]+)(?:\\.(?:`[^`]+`|[A-Za-z0-9_$]+))?)(?:\\s+(?:WHERE|ORDER\\s+BY|GROUP\\s+BY|HAVING|LIMIT)\\b.*)?$")
+	mysqlSelectPrefixRe     = regexp.MustCompile("(?is)^SELECT\\s+(?:(?:ALL|DISTINCT|DISTINCTROW|HIGH_PRIORITY|STRAIGHT_JOIN|SQL_SMALL_RESULT|SQL_BIG_RESULT|SQL_BUFFER_RESULT|SQL_NO_CACHE|SQL_CALC_FOUND_ROWS)\\s+)*")
+	mysqlAliasAsRe          = regexp.MustCompile("(?is)\\bAS\\s+(`(?:``|[^`])+`|\"(?:\"\"|[^\"])+\"|[A-Za-z0-9_$]+)\\s*$")
+	mysqlSimpleColRefRe     = regexp.MustCompile("^(?:(?:`(?:``|[^`])+`|[A-Za-z0-9_$]+)\\.)?(`(?:``|[^`])+`|[A-Za-z0-9_$]+)$")
+)
+
+func unquoteMySQLIdent(raw string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) >= 2 && s[0] == '`' && s[len(s)-1] == '`' {
+		return strings.ReplaceAll(s[1:len(s)-1], "``", "`")
+	}
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+		return strings.ReplaceAll(s[1:len(s)-1], `""`, `"`)
+	}
+	return s
+}
+
+func quoteMySQLQualifiedTable(raw string) string {
+	var parts []string
+	var cur strings.Builder
+	inQuote := false
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if ch == '`' {
+			if inQuote && i+1 < len(raw) && raw[i+1] == '`' {
+				cur.WriteString("``")
+				i++
+				continue
+			}
+			inQuote = !inQuote
+			cur.WriteByte(ch)
+			continue
+		}
+		if ch == '.' && !inQuote {
+			parts = append(parts, quoteMySQLIdent(unquoteMySQLIdent(cur.String())))
+			cur.Reset()
+			continue
+		}
+		cur.WriteByte(ch)
+	}
+	if cur.Len() > 0 {
+		parts = append(parts, quoteMySQLIdent(unquoteMySQLIdent(cur.String())))
+	}
+	return strings.Join(parts, ".")
+}
+
+func fetchMySQLColumnOrder(ctx context.Context, ex containerExecutor, db *Database, bin, cleanQuery string) []string {
+	if m := mysqlSimpleTableQueryRe.FindStringSubmatch(cleanQuery); len(m) == 2 {
+		tableRef := quoteMySQLQualifiedTable(m[1])
+		if tableRef != "" {
+			cmd := []string{bin, "-X", "-u", db.Username, "-p" + db.Password, db.DatabaseName}
+			stdout, _, exitCode, err := ex.Exec(ctx, db, cmd, fmt.Sprintf("SHOW COLUMNS FROM %s;\n", tableRef))
+			if err == nil && exitCode == 0 {
+				if _, rows, ok := parseMySQLXMLResult(strings.TrimSpace(stdout)); ok && len(rows) > 0 {
+					cols := make([]string, 0, len(rows))
+					for _, r := range rows {
+						if name, ok := r["Field"].(string); ok && name != "" {
+							cols = append(cols, name)
+						}
+					}
+					if len(cols) > 0 {
+						return cols
+					}
+				}
+			}
+		}
+	}
+	return parseMySQLSelectColumns(cleanQuery)
+}
+
+func parseMySQLSelectColumns(cleanQuery string) []string {
+	trimmed := strings.TrimSpace(cleanQuery)
+	loc := mysqlSelectPrefixRe.FindStringIndex(trimmed)
+	if loc == nil {
+		return nil
+	}
+	rest := trimmed[loc[1]:]
+	selectList := rest
+	depth := 0
+	var quote byte
+	for i := 0; i < len(rest); i++ {
+		ch := rest[i]
+		if quote != 0 {
+			if ch == '\\' && quote != '`' && i+1 < len(rest) {
+				i++
+				continue
+			}
+			if ch == quote {
+				if i+1 < len(rest) && rest[i+1] == quote {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		if ch == '/' && i+1 < len(rest) && rest[i+1] == '*' {
+			if end := strings.Index(rest[i+2:], "*/"); end >= 0 {
+				i = i + 2 + end + 1
+				continue
+			}
+			return nil
+		}
+		if (ch == '-' && i+1 < len(rest) && rest[i+1] == '-' && (i+2 >= len(rest) || rest[i+2] == ' ' || rest[i+2] == '\t' || rest[i+2] == '\n' || rest[i+2] == '\r')) || ch == '#' {
+			if nl := strings.IndexByte(rest[i:], '\n'); nl >= 0 {
+				i += nl
+				continue
+			}
+			return nil
+		}
+		switch ch {
+		case '\'', '"', '`':
+			quote = ch
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if depth == 0 && (ch == 'F' || ch == 'f') && matchesWordAt(rest, i, "FROM") {
+				selectList = rest[:i]
+				i = len(rest)
+			}
+		}
+	}
+	if strings.TrimSpace(selectList) == "" {
+		return nil
+	}
+	// Bail out on top-level set operations so column lists stay unambiguous.
+	if hasTopLevelKeyword(rest, "UNION", "INTERSECT", "EXCEPT") {
+		return nil
+	}
+	items := splitTopLevelCSV(selectList)
+	cols := make([]string, 0, len(items))
+	seen := map[string]struct{}{}
+	for _, item := range items {
+		expr := strings.TrimSpace(item)
+		if expr == "" || expr == "*" || strings.HasSuffix(expr, ".*") {
+			return nil
+		}
+		var label string
+		if m := mysqlAliasAsRe.FindStringSubmatch(expr); len(m) == 2 {
+			label = unquoteMySQLIdent(m[1])
+		} else if m := mysqlSimpleColRefRe.FindStringSubmatch(expr); len(m) == 2 {
+			label = unquoteMySQLIdent(m[1])
+		} else {
+			label = expr
+		}
+		if label != "" {
+			if _, exists := seen[label]; !exists {
+				seen[label] = struct{}{}
+				cols = append(cols, label)
+			}
+		}
+	}
+	if len(cols) == 0 {
+		return nil
+	}
+	return cols
+}
+
+func matchesWordAt(s string, idx int, word string) bool {
+	end := idx + len(word)
+	if end > len(s) {
+		return false
+	}
+	if idx > 0 && isIdentChar(s[idx-1]) {
+		return false
+	}
+	if end < len(s) && isIdentChar(s[end]) {
+		return false
+	}
+	return strings.EqualFold(s[idx:end], word)
+}
+
+func isIdentChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '$'
+}
+
+func hasTopLevelKeyword(s string, keywords ...string) bool {
+	depth := 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if quote != 0 {
+			if ch == '\\' && quote != '`' && i+1 < len(s) {
+				i++
+				continue
+			}
+			if ch == quote {
+				if i+1 < len(s) && s[i+1] == quote {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		switch ch {
+		case '\'', '"', '`':
+			quote = ch
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if depth == 0 {
+				for _, kw := range keywords {
+					if matchesWordAt(s, i, kw) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func splitTopLevelCSV(s string) []string {
+	var parts []string
+	start := 0
+	depth := 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if quote != 0 {
+			if ch == '\\' && quote != '`' && i+1 < len(s) {
+				i++
+				continue
+			}
+			if ch == quote {
+				if i+1 < len(s) && s[i+1] == quote {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		switch ch {
+		case '\'', '"', '`':
+			quote = ch
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				parts = append(parts, s[start:i])
+				start = i + 1
+			}
+		}
+	}
+	parts = append(parts, s[start:])
+	return parts
 }
 
 type mysqlXMLField struct {

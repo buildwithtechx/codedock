@@ -230,6 +230,16 @@ func (a *App) RequireProjectRole(permission organizations.MemberPermission) echo
 				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 			}
 			project := c.Param("id")
+			if user.Role == "token" || user.Role == "api" {
+				selected, _ := c.Get("project_id").(string)
+				if selected == "" || selected != project {
+					return echo.NewHTTPError(http.StatusForbidden, "token does not have access to this project")
+				}
+				if permission != "" && permission != organizations.MemberPermissionMember {
+					return echo.NewHTTPError(http.StatusForbidden, "api tokens cannot perform administrative actions")
+				}
+				return next(c)
+			}
 			if selected, ok := c.Get("project_id").(string); ok && selected != "" && selected != project {
 				return echo.NewHTTPError(http.StatusForbidden, "token does not have access to this project")
 			}

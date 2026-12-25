@@ -12,6 +12,7 @@
 
 - **Do not run build or test commands after every change.** Just make the code change. If something breaks, the user will say so.
 - Run `npm run fmt` (`go fmt ./...` and `npm run format:fix`) before committing or finishing a session. NEVER run `prettier` (`npx prettier`) — Biome is our strict formatter.
+- **Before pushing or opening a PR:** Run `cubic review` (or `cubic review --base main --json`) to catch review issues locally, fix valid findings, and validate GitHub Actions workflows with `act -l` (or `act pull_request -j <job>` when verifying workflow changes locally).
 - Prefer `read`/`grep`/`glob` tools over `bash` for file exploration.
 - When making edits, read the file first, then use `edit` for targeted changes.
 

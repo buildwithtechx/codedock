@@ -1,7 +1,8 @@
 import type { BaseResponse } from '#/interfaces/base';
 import type {
   Cluster,
-  ClusterNode,
+  ClusterDatabaseBackup,
+  ClusterDatabaseCredentials,
   ClusterOperation,
   ClusterReview,
   ComputeCluster,
@@ -114,10 +115,8 @@ export const clustersService = {
     projectId: string,
     clusterId: string,
     recordId: string
-  ): Promise<BaseResponse<{ username: string; password: string; host: string; port: number }>> => {
-    return apiClient.get<
-      BaseResponse<{ username: string; password: string; host: string; port: number }>
-    >(
+  ): Promise<BaseResponse<ClusterDatabaseCredentials>> => {
+    return apiClient.get<BaseResponse<ClusterDatabaseCredentials>>(
       `/projects/${encodeURIComponent(projectId)}/clusters/${encodeURIComponent(clusterId)}/databases/${encodeURIComponent(recordId)}/credentials`
     );
   },
@@ -126,16 +125,8 @@ export const clustersService = {
     projectId: string,
     clusterId: string,
     recordId: string
-  ): Promise<
-    BaseResponse<
-      { name: string; phase: string; startedAt: string; stoppedAt: string; error: string }[]
-    >
-  > => {
-    return apiClient.get<
-      BaseResponse<
-        { name: string; phase: string; startedAt: string; stoppedAt: string; error: string }[]
-      >
-    >(
+  ): Promise<BaseResponse<ClusterDatabaseBackup[]>> => {
+    return apiClient.get<BaseResponse<ClusterDatabaseBackup[]>>(
       `/projects/${encodeURIComponent(projectId)}/clusters/${encodeURIComponent(clusterId)}/databases/${encodeURIComponent(recordId)}/backups`
     );
   },
@@ -169,6 +160,3 @@ export const clustersService = {
     );
   },
 };
-
-export type { ClusterNode, ComputeCluster };
-export * from '#/interfaces/clusters';

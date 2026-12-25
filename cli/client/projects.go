@@ -20,13 +20,40 @@ func (c *Client) ListProjects() ([]*ProjectConfig, error) {
 	}
 
 	var result struct {
-		Data []*ProjectConfig `json:"data"`
+		Data json.RawMessage `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
 
-	return result.Data, nil
+	var list []*ProjectConfig
+	if len(result.Data) == 0 || string(result.Data) == "null" {
+		return []*ProjectConfig{}, nil
+	}
+	if result.Data[0] == '[' {
+		if err := json.Unmarshal(result.Data, &list); err != nil {
+			return nil, err
+		}
+		return list, nil
+	}
+	var paginated struct {
+		Records  []*ProjectConfig `json:"records"`
+		Items    []*ProjectConfig `json:"items"`
+		Projects []*ProjectConfig `json:"projects"`
+	}
+	if err := json.Unmarshal(result.Data, &paginated); err != nil {
+		return nil, err
+	}
+	switch {
+	case paginated.Records != nil:
+		return paginated.Records, nil
+	case paginated.Items != nil:
+		return paginated.Items, nil
+	case paginated.Projects != nil:
+		return paginated.Projects, nil
+	default:
+		return []*ProjectConfig{}, nil
+	}
 }
 
 func (c *Client) CreateProject(req *CreateProjectRequest) (*ProjectConfig, error) {

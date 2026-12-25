@@ -206,3 +206,20 @@ export interface MemoryStats {
   totalMb: number;
   usedMb: number;
 }
+
+export interface SetupStatus {
+  setupRequired: boolean;
+  cwd?: string;
+}
+
+export interface PublicSettings {
+  registrationEnabled: boolean;
+  siteName?: string;
+  emailEnabled: boolean;
+  cloudMode: boolean;
+  selfHosted?: boolean;
+  version?: string;
+  hostDomain?: string;
+  defaultWildcardDomain?: string;
+  serverIp?: string;
+}

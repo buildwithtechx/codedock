@@ -119,3 +119,13 @@ export type DatabaseReview = {
   operation: DatabaseOperation;
   confirmation: string;
 };
+
+export interface RevealedDatabaseCredentials {
+  password?: string;
+}
+
+export interface DatabaseTableDataPage {
+  rows?: Record<string, unknown>[];
+  columns?: string[];
+  rowCount?: number;
+}

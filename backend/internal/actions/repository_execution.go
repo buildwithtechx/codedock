@@ -239,6 +239,12 @@ func (r *PostgresRepository) CreateCommand(ctx context.Context, cmd *ActionComma
 }
 
 func (r *PostgresRepository) LeasePendingCommands(ctx context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error) {
+	if _, err := r.queries.RequeueExpiredActionCommands(ctx, store.RequeueExpiredActionCommandsParams{
+		RunnerID:  runnerID,
+		UpdatedAt: now,
+	}); err != nil {
+		return nil, err
+	}
 	rows, err := r.queries.LeasePendingActionCommands(ctx, store.LeasePendingActionCommandsParams{
 		RunnerID:  runnerID,
 		Limit:     limit,

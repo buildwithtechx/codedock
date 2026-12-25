@@ -6,6 +6,7 @@ func mailServerSchema() Schema {
 		RF("organizationId", Str("Organization ID")),
 		F("serverId", Str("Codedock server ID")),
 		RF("domain", Str("Primary mail domain")),
+		F("hostname", Str("Mail server hostname")),
 		RF("maildUrl", Str("maild base URL")),
 		F("webmailUrl", Str("Webmail URL")),
 		F("createdAt", DateTime("Creation time")),
@@ -123,7 +124,7 @@ func mailOperations() []Operation {
 	mail := "mail"
 	return []Operation{
 		{Method: "GET", Path: "/api/mail/servers", Summary: "List mail servers", Tags: []string{mail}, Auth: AuthUser, Response: Arr("Mail servers", mailServerSchema())},
-		{Method: "POST", Path: "/api/mail/servers", Summary: "Register a mail server", Tags: []string{mail}, Auth: AuthOrgAdmin, Code: 201, Request: JSON(Obj("Register mail server", F("organizationId", Str("Organization ID")), F("serverId", Str("Codedock server ID")), RF("domain", Str("Primary mail domain")), RF("maildUrl", Str("maild base URL")), F("webmailUrl", Str("Webmail URL")), RF("apiToken", Str("maild API token")))), Response: mailServerSchema()},
+		{Method: "POST", Path: "/api/mail/servers", Summary: "Register a mail server", Tags: []string{mail}, Auth: AuthOrgAdmin, Code: 201, Request: JSON(Obj("Register mail server", F("organizationId", Str("Organization ID")), F("serverId", Str("Codedock server ID")), RF("domain", Str("Primary mail domain")), F("hostname", Str("Mail server hostname")), RF("maildUrl", Str("maild base URL")), F("webmailUrl", Str("Webmail URL")), RF("apiToken", Str("maild API token")))), Response: mailServerSchema()},
 		{Method: "GET", Path: "/api/mail/servers/:id", Summary: "Get a mail server", Tags: []string{mail}, Auth: AuthUser, Response: mailServerSchema()},
 		{Method: "DELETE", Path: "/api/mail/servers/:id", Summary: "Remove a mail server", Tags: []string{mail}, Auth: AuthOrgAdmin, Raw: true, Code: 204, Response: EmptySchema()},
 		{Method: "GET", Path: "/api/mail/servers/:id/domains", Summary: "List mail domains", Tags: []string{mail}, Auth: AuthUser, Response: Arr("Mail domains", mailDomainSchema())},

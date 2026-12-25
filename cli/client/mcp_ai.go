@@ -99,7 +99,7 @@ func (c *Client) ListMCPTools() ([]MCPToolDescriptor, error) {
 }
 
 func (c *Client) SendMCPJSONRPC(rawRequest []byte) ([]byte, error) {
-	req, err := nethttp.NewRequest("POST", fmt.Sprintf("%s/api/v1/mcp", c.BaseURL), bytes.NewReader(rawRequest))
+	req, err := nethttp.NewRequest("POST", fmt.Sprintf("%s/api/mcp", c.BaseURL), bytes.NewReader(rawRequest))
 	if err != nil {
 		return nil, err
 	}
