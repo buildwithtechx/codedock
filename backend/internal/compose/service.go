@@ -13,6 +13,7 @@ import (
 	"time"
 
 	dockerplatform "codedock/backend/internal/docker"
+
 	"github.com/google/uuid"
 )
 
@@ -131,7 +132,7 @@ func (s *ComposeStackService) Review(ctx context.Context, request ComposeStackRe
 }
 
 func composeReviewDigest(request ComposeStackRequest, config string) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%s:%s:%s:%d:%s", request.ID, request.EnvironmentID, request.Name, request.RepositoryURL, request.Branch, request.Revision, config)))
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s:%s:%s:%s:%s:%d:%s", request.ID, request.EnvironmentID, request.Name, request.RepositoryURL, request.Branch, request.Revision, config))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -232,5 +233,16 @@ func (s *ComposeStackService) Restart(ctx context.Context, project, id string) e
 
 func (s *ComposeStackService) Stop(ctx context.Context, project, id string) error {
 	slog.Info("Stopping stack", "project", project, "id", id)
-	return s.store.Observe(ctx, id, "STOPPED", "Stack stopped manually", "")
+	stack, err := s.store.Get(ctx, project, id)
+	if err != nil {
+		return err
+	}
+	if stopper, ok := s.runtime.(interface {
+		Stop(context.Context, *ComposeStack) error
+	}); ok {
+		if err := stopper.Stop(ctx, stack); err != nil {
+			return err
+		}
+	}
+	return s.store.Observe(ctx, id, "STOPPED", "Stack stopped manually", "[]")
 }

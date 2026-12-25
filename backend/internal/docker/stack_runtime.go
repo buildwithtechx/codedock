@@ -69,9 +69,15 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 	}
 	images := []string{}
 	for name, service := range config.Services {
-		if service["build"] == nil {
-			images = append(images, name)
+		if service["build"] != nil {
+			continue
 		}
+		if img, ok := service["image"].(string); ok && img != "" {
+			if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
+				continue
+			}
+		}
+		images = append(images, name)
 	}
 	if len(images) > 0 {
 		args := append([]string{"pull"}, images...)
@@ -86,6 +92,16 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 		return fmt.Errorf("stack activation was interrupted or failed; some services may have changed. Review per-service states before retrying: %w", err)
 	}
 	return progress("READINESS")
+}
+
+func (r *StackRuntime) Stop(ctx context.Context, stack *ComposeStack) error {
+	if r.docker == nil {
+		return fmt.Errorf("local Docker is unavailable")
+	}
+	if _, err := r.command(ctx, stack.ID, stack.Config, nil, "stop"); err != nil {
+		return fmt.Errorf("stop stack: %w", err)
+	}
+	return nil
 }
 
 func (r *StackRuntime) Results(ctx context.Context, id string) ([]ComposeServiceResult, error) {
@@ -150,6 +166,13 @@ func (r *StackRuntime) command(ctx context.Context, id, content string, variable
 	var stderr limitedComposeOutput
 	command.Stdout, command.Stderr = &output, &stderr
 	if err := command.Run(); err != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if len(detail) > 400 {
+			detail = detail[len(detail)-400:]
+		}
+		if detail != "" {
+			return nil, fmt.Errorf("Docker Compose command %s failed (%w): %s", args[0], err, detail)
+		}
 		return nil, fmt.Errorf("Docker Compose command %s failed (%w)", args[0], err)
 	}
 	if args[0] == "config" && strings.Contains(stderr.String(), "variable is not set") {
