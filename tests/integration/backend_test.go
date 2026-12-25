@@ -9,14 +9,14 @@ import (
 	"codedock/internal/app"
 	cdkdb "codedock/internal/db"
 	"codedock/internal/testdb"
-	"codedock/internal/utils"
+	"codedock/internal/vault"
 )
 
 func TestCodedockBackendInitialization(t *testing.T) {
 	t.Setenv("CODEDOCK_JWT_SECRET", "testsecret")
 
 	dataDir := t.TempDir()
-	vlt, err := utils.NewVault(dataDir)
+	vlt, err := vault.NewVault(dataDir)
 	if err != nil {
 		t.Fatalf("failed to create vault: %v", err)
 	}

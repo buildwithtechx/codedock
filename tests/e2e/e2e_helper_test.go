@@ -17,13 +17,13 @@ import (
 	"codedock/internal/app"
 	cdkdb "codedock/internal/db"
 	"codedock/internal/testdb"
-	"codedock/internal/utils"
+	"codedock/internal/vault"
 )
 
 type e2eHarness struct {
 	server    *httptest.Server
 	db        *sql.DB
-	vault     *utils.Vault
+	vault     *vault.Vault
 	dataDir   string
 	client    *http.Client
 	authToken string
@@ -34,7 +34,7 @@ func newE2EHarness(t *testing.T) *e2eHarness {
 	t.Setenv("CODEDOCK_JWT_SECRET", jwtSecret)
 
 	dataDir := t.TempDir()
-	vlt, err := utils.NewVault(dataDir)
+	vlt, err := vault.NewVault(dataDir)
 	if err != nil {
 		t.Fatalf("failed to create vault: %v", err)
 	}

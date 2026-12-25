@@ -15,7 +15,7 @@ import (
 	"codedock/internal/projects"
 	templatesmod "codedock/internal/templates"
 	"codedock/internal/testdb"
-	"codedock/internal/utils"
+	"codedock/internal/vault"
 )
 
 type oneclickIntegrationRuntime struct {
@@ -86,7 +86,7 @@ func newOneClickIntegrationService(t *testing.T) (*templatesmod.OneClickService,
 	if err := cdkdb.RunMigrations(db); err != nil {
 		t.Fatalf("failed to run migrations: %v", err)
 	}
-	vlt, err := utils.NewVault(t.TempDir())
+	vlt, err := vault.NewVault(t.TempDir())
 	if err != nil {
 		t.Fatalf("failed to create vault: %v", err)
 	}

@@ -15,7 +15,7 @@ import (
 	"codedock/internal/servers"
 	"codedock/internal/testdb"
 	"codedock/internal/users"
-	"codedock/internal/utils"
+	"codedock/internal/vault"
 	"github.com/docker/docker/client"
 )
 
@@ -24,7 +24,7 @@ func setupTestApp(t *testing.T) (*app.App, *sql.DB, string, string) {
 	t.Setenv("CODEDOCK_JWT_SECRET", jwtSecret)
 
 	dataDir := t.TempDir()
-	vlt, err := utils.NewVault(dataDir)
+	vlt, err := vault.NewVault(dataDir)
 	if err != nil {
 		t.Fatalf("failed to create vault: %v", err)
 	}
