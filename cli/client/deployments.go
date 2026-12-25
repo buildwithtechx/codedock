@@ -114,13 +114,30 @@ func (c *Client) ListDeployments(serviceID string) ([]Deployment, error) {
 	}
 
 	var result struct {
-		Data []Deployment `json:"data"`
+		Data json.RawMessage `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
 
-	return result.Data, nil
+	var list []Deployment
+	if err := json.Unmarshal(result.Data, &list); err == nil {
+		if list == nil {
+			return []Deployment{}, nil
+		}
+		return list, nil
+	}
+
+	var paged struct {
+		Items []Deployment `json:"items"`
+	}
+	if err := json.Unmarshal(result.Data, &paged); err != nil {
+		return nil, fmt.Errorf("decode deployments response: %w", err)
+	}
+	if paged.Items == nil {
+		return []Deployment{}, nil
+	}
+	return paged.Items, nil
 }
 
 func (c *Client) GetDeploymentLogs(deploymentID string) (string, error) {
@@ -136,13 +153,28 @@ func (c *Client) GetDeploymentLogs(deploymentID string) (string, error) {
 	}
 
 	var result struct {
-		Data string `json:"data"`
+		Data json.RawMessage `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return "", err
 	}
 
-	return result.Data, nil
+	var raw string
+	if err := json.Unmarshal(result.Data, &raw); err == nil {
+		return raw, nil
+	}
+
+	var payload struct {
+		BuildLogs string `json:"buildLogs"`
+		Logs      string `json:"logs"`
+	}
+	if err := json.Unmarshal(result.Data, &payload); err != nil {
+		return "", fmt.Errorf("decode deployment logs response: %w", err)
+	}
+	if payload.BuildLogs != "" {
+		return payload.BuildLogs, nil
+	}
+	return payload.Logs, nil
 }
 
 func (c *Client) GetServiceMetrics(serviceID string) ([]ServiceMetric, error) {

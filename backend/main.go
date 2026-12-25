@@ -67,7 +67,12 @@ func startServer() {
 	} else {
 		traefikMgr.SetLogDir(traefikLogDir)
 	}
-	if err := networking.EnsureTraefikErrorPages(networking.DynamicDir, config.Get().Server.Port); err != nil {
+	traefikDynamicDir := filepath.Join(dataDir, "traefik-dynamic")
+	if abs, err := filepath.Abs(traefikDynamicDir); err == nil {
+		traefikDynamicDir = abs
+	}
+	traefikMgr.SetDynamicDir(traefikDynamicDir)
+	if err := networking.EnsureTraefikErrorPages(traefikMgr.DynamicDir(), config.Get().Server.Port); err != nil {
 		slog.Warn("failed to write Traefik error page config", "err", err)
 	}
 	if err := traefikMgr.EnsureTraefikRunning(context.Background()); err != nil {

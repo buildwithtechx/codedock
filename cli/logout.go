@@ -29,8 +29,12 @@ var logoutCmd = &cobra.Command{
 			if err := config.Save(cfg); err != nil {
 				return fmt.Errorf("failed to save config: %w", err)
 			}
-		} else if err := clearConfig(); err != nil {
-			return fmt.Errorf("failed to clear config: %w", err)
+		} else if len(cfg.Profiles) == 0 && flagProfile == "" && os.Getenv("CODEDOCK_PROFILE") == "" {
+			if err := clearConfig(); err != nil {
+				return fmt.Errorf("failed to clear config: %w", err)
+			}
+		} else {
+			return fmt.Errorf("profile %q not found", targetProfile)
 		}
 
 		if flagJSON {

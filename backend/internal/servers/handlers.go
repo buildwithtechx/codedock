@@ -170,6 +170,29 @@ func (h *Handler) TestSSH(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "invalid request payload")
 	}
 
+	if req.SSHHost == "" && req.ServerID != "" {
+		userID, _, ok := utils.ExtractUser(c)
+		if !ok {
+			return utils.Error(c, http.StatusUnauthorized, "unauthorized")
+		}
+		srv, err := h.service.GetServer(c.Request().Context(), req.ServerID, userID)
+		if err != nil {
+			return utils.Error(c, http.StatusNotFound, "server not found")
+		}
+		if srv.IsLocal {
+			return utils.Error(c, http.StatusBadRequest, "local control plane does not use SSH")
+		}
+		req.SSHHost = srv.SSHHost
+		if req.SSHHost == "" {
+			req.SSHHost = srv.IPAddress
+		}
+		req.SSHPort = srv.SSHPort
+		req.SSHUser = srv.SSHUser
+		req.SSHKey = srv.SSHKey
+		req.SSHPrivateKey = srv.SSHPrivateKey
+		req.SSHPassword = srv.SSHPassword
+	}
+
 	if err := h.service.TestSSH(c.Request().Context(), req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, err.Error())
 	}

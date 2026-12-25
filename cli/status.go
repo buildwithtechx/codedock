@@ -5,7 +5,6 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"codedock/cli/client"
 	"github.com/spf13/cobra"
 )
 
@@ -25,9 +24,9 @@ var statusCmd = &cobra.Command{
 			return fmt.Errorf("error retrieving service status: %w", err)
 		}
 
-		deployments, depErr := c.ListDeployments(serviceID)
-		if depErr != nil {
-			deployments = []client.Deployment{}
+		deployments, err := c.ListDeployments(serviceID)
+		if err != nil {
+			return fmt.Errorf("error retrieving deployments: %w", err)
 		}
 
 		if flagJSON {
