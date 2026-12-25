@@ -221,7 +221,8 @@ func TestStackStopRejectedDuringActiveDeployment(t *testing.T) {
 
 	// Also reject Stop when persisted status is BACKING_UP even without an in-memory runner entry.
 	store.stack.Status = "BACKING_UP"
-	if err := service.Stop(context.Background(), "project", "stack-active"); err == nil {
+	freshService := NewComposeStackService(store, &stackTestRuntime{cancel: true})
+	if err := freshService.Stop(context.Background(), "project", "stack-active"); err == nil {
 		t.Fatal("expected Stop to fail when persisted stack status is BACKING_UP")
 	}
 }

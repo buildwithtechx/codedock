@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +81,7 @@ func TestStackRuntimeShouldPullService(t *testing.T) {
 }
 
 func TestExecContainer_ContextCancelClosesHijackedConn(t *testing.T) {
+	started := make(chan struct{}, 1)
 	closed := make(chan struct{}, 1)
 	sockPath := filepath.Join(t.TempDir(), "docker.sock")
 	ln, err := net.Listen("unix", sockPath)
@@ -89,8 +91,10 @@ func TestExecContainer_ContextCancelClosesHijackedConn(t *testing.T) {
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/exec"):
+			_, _ = io.Copy(io.Discard, r.Body)
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": "exec-1"})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/start"):
+			_, _ = io.Copy(io.Discard, r.Body)
 			hj, ok := w.(http.Hijacker)
 			if !ok {
 				http.Error(w, "no hijack", http.StatusInternalServerError)
@@ -109,6 +113,10 @@ func TestExecContainer_ContextCancelClosesHijackedConn(t *testing.T) {
 			}()
 			_, _ = rw.WriteString("HTTP/1.1 101 UPGRADED\r\nContent-Type: application/vnd.docker.raw-stream\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n")
 			_ = rw.Flush()
+			select {
+			case started <- struct{}{}:
+			default:
+			}
 			// Block until client closes the hijacked connection.
 			_, _ = bufio.NewReader(conn).ReadByte()
 		default:
@@ -124,16 +132,24 @@ func TestExecContainer_ContextCancelClosesHijackedConn(t *testing.T) {
 	}
 	defer cli.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	go func() {
+		select {
+		case <-started:
+			time.Sleep(50 * time.Millisecond)
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 
 	start := time.Now()
 	_, err = ExecContainer(ctx, cli, "ctr-1", []string{"sleep", "60"}, "", 1024)
 	if err == nil {
 		t.Fatal("expected error on canceled exec context")
 	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected deadline exceeded error, got: %v", err)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context canceled error, got: %v", err)
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Fatalf("ExecContainer hung past context cancellation: %v", time.Since(start))

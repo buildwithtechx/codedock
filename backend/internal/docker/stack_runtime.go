@@ -94,7 +94,7 @@ func (r *StackRuntime) shouldPullService(ctx context.Context, service map[string
 	switch policy {
 	case "never", "build":
 		return false
-	case "always":
+	case "always", "daily", "weekly", "hourly":
 		return true
 	case "missing", "if_not_present":
 		if img, ok := service["image"].(string); ok && img != "" && r.docker != nil {
@@ -102,6 +102,9 @@ func (r *StackRuntime) shouldPullService(ctx context.Context, service map[string
 				return false
 			}
 		}
+		return true
+	}
+	if strings.HasPrefix(policy, "every_") {
 		return true
 	}
 	if service["build"] != nil {

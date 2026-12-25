@@ -47,7 +47,12 @@ func (h *DeploymentHandler) ListOrganizationDeployments(c echo.Context) error {
 		if !ok {
 			return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 		}
-		if role != "admin" && role != "owner" && !h.projectLookup.HasPermission(c.Request().Context(), projectID, userID, role, "") {
+		if role == "token" {
+			boundProjectID, _ := c.Get("project_id").(string)
+			if boundProjectID != projectID {
+				return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+			}
+		} else if role != "admin" && role != "owner" && !h.projectLookup.HasPermission(c.Request().Context(), projectID, userID, role, "") {
 			return utils.Error(c, http.StatusForbidden, "insufficient permissions")
 		}
 	}

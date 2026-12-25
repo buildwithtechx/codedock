@@ -55,6 +55,13 @@ func (h *ActionsHandler) authorizeRunRead(c echo.Context, runID string) (*Action
 	if wf == nil || wf.ProjectID == "" {
 		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
 	}
+	if role == "token" {
+		boundProjectID, _ := c.Get("project_id").(string)
+		if boundProjectID == "" || boundProjectID != wf.ProjectID {
+			return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+		}
+		return run, nil
+	}
 	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
 		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
 	}

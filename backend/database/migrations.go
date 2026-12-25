@@ -112,7 +112,12 @@ func bridgeLegacySchemaMigrations(ctx context.Context, db *sql.DB) error {
 	reconcile := []string{
 		`ALTER TABLE projects ALTER COLUMN organization_id DROP NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_personal_access_tokens_token_hash ON personal_access_tokens(token_hash)`,
+		`DELETE FROM ingress_hostnames ih WHERE NOT EXISTS (SELECT 1 FROM ingress_connections ic WHERE ic.id = ih.connection_id)`,
+		`DELETE FROM ingress_hostnames ih USING ingress_hostnames dup
+			WHERE ih.domain_id IS NOT NULL AND ih.domain_id = dup.domain_id AND ih.ctid < dup.ctid`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_ingress_hostnames_domain_id ON ingress_hostnames(domain_id) WHERE domain_id IS NOT NULL`,
+		`DELETE FROM route_protection rp USING route_protection dup
+			WHERE rp.hostname = dup.hostname AND rp.ctid < dup.ctid`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_route_protection_hostname ON route_protection(hostname)`,
 		`DO $$ BEGIN
 			IF NOT EXISTS (
@@ -124,6 +129,7 @@ func bridgeLegacySchemaMigrations(ctx context.Context, db *sql.DB) error {
 					FOREIGN KEY (connection_id) REFERENCES ingress_connections(id) ON DELETE CASCADE;
 			END IF;
 		END $$`,
+		`DELETE FROM notification_device_tokens dt WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = dt.user_id)`,
 		`DO $$ BEGIN
 			IF NOT EXISTS (
 				SELECT 1 FROM pg_constraint

@@ -201,6 +201,7 @@ func safeOutboundDialContextWithLookup(dialer *net.Dialer, lookup ipAddrLookupFu
 // resolved destination IPs inside DialContext to prevent DNS rebinding and SSRF.
 func NewSafeS3HTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
 	transport.DialContext = SafeOutboundDialContext(nil)
 	return &http.Client{
 		Timeout:   30 * time.Second,

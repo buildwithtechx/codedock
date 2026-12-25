@@ -134,12 +134,14 @@ func probeHTTP(ctx context.Context, targetURL, hostHeader string) bool {
 func probeHTTPWithTLS(ctx context.Context, targetURL, hostHeader, tlsServerName string) bool {
 	client := http.Client{Timeout: 2 * time.Second}
 	if tlsServerName != "" {
-		client.Transport = &http.Transport{
+		tr := &http.Transport{
 			TLSClientConfig: &tls.Config{
 				ServerName:         tlsServerName,
 				InsecureSkipVerify: true,
 			},
 		}
+		defer tr.CloseIdleConnections()
+		client.Transport = tr
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {

@@ -35,9 +35,14 @@ func extractRunnerSessionID(c echo.Context) string {
 		return sid
 	}
 	if c.Request().Body != nil {
-		body, err := io.ReadAll(c.Request().Body)
+		const maxRunnerAuthBodyBytes = 1 << 20
+		limited := io.LimitReader(c.Request().Body, maxRunnerAuthBodyBytes+1)
+		body, err := io.ReadAll(limited)
+		if err != nil || len(body) > maxRunnerAuthBodyBytes {
+			return ""
+		}
 		c.Request().Body = io.NopCloser(bytes.NewReader(body))
-		if err == nil && len(body) > 0 {
+		if len(body) > 0 {
 			var payload struct {
 				SessionID string `json:"sessionId"`
 			}
