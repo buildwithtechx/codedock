@@ -1,106 +1,52 @@
-import { ArrowRight, ExternalLink } from 'lucide-react';
-import { SiteLink } from '../../components/site-link';
-import { productLinks } from '../../lib/product-links';
-import type { ComparisonContent } from './comparison-content';
+import { BackLink } from '#/components/design/back-link';
+import { FeatureGrid } from '#/components/design/feature-grid';
+import { Page } from '#/components/design/page';
+import { PageHero } from '#/components/design/page-hero';
+import { TextLink } from '#/components/design/text-link';
+import { productLinks } from '#/lib/product-links';
+import { ComparisonSources } from './comparison-sources';
+import { comparisons } from './comparisons';
+import { Round } from './round';
 
-export function ComparisonPage({ content }: { content: ComparisonContent }) {
+export function ComparisonPage({ id }: { id: keyof typeof comparisons }) {
+  const content = comparisons[id];
   return (
-    <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-      <SiteLink href="/vs" className="text-muted-foreground text-sm hover:text-primary">
-        Back to all comparisons
-      </SiteLink>
-      <p className="mt-9 font-semibold text-primary text-xs uppercase tracking-widest">
-        Codedock vs. {content.name}
-      </p>
-      <h1 className="mt-5 max-w-4xl text-balance font-extrabold text-4xl leading-tight tracking-tight sm:text-6xl">
-        {content.tagline}
-      </h1>
-      <p className="mt-6 max-w-3xl text-lg text-muted-foreground leading-relaxed">
-        {content.description}
-      </p>
-      <div className="mt-12 overflow-x-auto rounded-2xl border border-border bg-card/70">
-        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-          <caption className="sr-only">
-            Codedock and {content.name}: deployment and operations comparison
-          </caption>
-          <thead>
-            <tr className="border-border border-b">
-              <th scope="col" className="w-1/4 p-5 font-medium text-muted-foreground">
-                What matters
-              </th>
-              <th scope="col" className="w-[37.5%] bg-primary/5 p-5 font-bold text-primary">
-                Codedock
-              </th>
-              <th scope="col" className="p-5 font-bold">
-                {content.name}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {content.rows.map((row) => (
-              <tr key={row.criterion} className="border-border border-b last:border-0">
-                <th scope="row" className="p-5 font-medium">
-                  {row.criterion}
-                </th>
-                <td className="bg-primary/5 p-5 text-muted-foreground leading-relaxed">
-                  {row.codedock}
-                </td>
-                <td className="p-5 text-muted-foreground leading-relaxed">{row.alternative}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <Page>
+      <PageHero
+        align="center"
+        label={<BackLink href="/vs">All comparisons</BackLink>}
+        title={content.tagline}
+        description={content.description}
+      />
+      <div className="mx-auto max-w-[1080px] px-2 md:px-0">
+        <div
+          aria-hidden="true"
+          className="hidden grid-cols-[1fr_220px_1fr] items-baseline gap-x-10 pb-8 text-[32px] font-[590] tracking-[-0.02em] lg:grid"
+        >
+          <span className="text-snow text-right">Codedock</span>
+          <span className="text-haze text-center text-[15px] font-normal tracking-normal">vs</span>
+          <span className="text-fog">{content.name}</span>
+        </div>
+        {content.rows.map((row) => (
+          <Round key={row.criterion} row={row} name={content.name} />
+        ))}
       </div>
-      <div className="mt-8 grid gap-5 md:grid-cols-2">
-        <section className="rounded-2xl border border-primary/25 bg-primary/5 p-7">
-          <h2 className="font-bold text-xl">When Codedock fits</h2>
-          <p className="mt-4 text-muted-foreground text-sm leading-relaxed">
-            {content.codedockFit}
-          </p>
-          <SiteLink
-            href={productLinks.installation}
-            className="mt-6 inline-flex items-center gap-2 font-semibold text-primary text-sm"
-          >
-            Start self-hosting
-            <ArrowRight className="size-4" />
-          </SiteLink>
-        </section>
-        <section className="rounded-2xl border border-border bg-card/70 p-7">
-          <h2 className="font-bold text-xl">When {content.name} fits</h2>
-          <p className="mt-4 text-muted-foreground text-sm leading-relaxed">
-            {content.alternativeFit}
-          </p>
-        </section>
+      <div className="py-16 md:py-24">
+        <FeatureGrid className="md:grid-cols-2">
+          <section className="bg-night text-fog p-6 text-[15px] leading-6 md:p-8">
+            <h2 className="text-snow mb-3 text-xl font-[510]">When Codedock fits</h2>
+            <p className="mb-6">{content.codedockFit}</p>
+            <TextLink href={productLinks.installation}>Start self-hosting</TextLink>
+          </section>
+          <section className="bg-night text-fog p-6 text-[15px] leading-6 md:p-8">
+            <h2 className="text-snow mb-3 text-xl font-[510]">When {content.name} fits</h2>
+            <p>{content.alternativeFit}</p>
+          </section>
+        </FeatureGrid>
       </div>
-      <section className="mt-10 border-border border-t pt-7">
-        <h2 className="font-semibold text-sm">Sources & scope</h2>
-        <p className="mt-2 max-w-3xl text-muted-foreground text-xs leading-relaxed">
-          Reviewed against official documentation on October 5, 2026. This compares the workflows
-          described here, not every feature or plan. Check the vendor's current documentation before
-          choosing a platform. Self-hosting still has hosting, bandwidth, storage, and maintenance
-          costs.
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-4">
-          {content.sources.map((source) => (
-            <li key={source.href}>
-              <SiteLink
-                href={source.href}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary text-xs hover:underline"
-              >
-                {source.title}
-                <ExternalLink className="size-3" />
-              </SiteLink>
-            </li>
-          ))}
-          <li>
-            <SiteLink href={productLinks.docs} className="text-primary text-xs hover:underline">
-              Codedock documentation
-            </SiteLink>
-          </li>
-        </ul>
-      </section>
-    </div>
+      <div className="pb-28">
+        <ComparisonSources sources={content.sources} />
+      </div>
+    </Page>
   );
 }

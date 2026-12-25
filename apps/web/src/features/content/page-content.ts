@@ -4,7 +4,6 @@ export interface PageSection {
   points: string[];
 }
 export interface PageContent {
-  eyebrow: string;
   title: string;
   description: string;
   highlights: string[];

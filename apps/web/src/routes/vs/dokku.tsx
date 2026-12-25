@@ -9,5 +9,5 @@ export const Route = createFileRoute('/vs/dokku')({
   component: Page,
 });
 function Page() {
-  return <ComparisonPage content={content} />;
+  return <ComparisonPage id="dokku" />;
 }

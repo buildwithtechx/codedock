@@ -9,9 +9,9 @@ export function DesktopNavigation() {
       <NavigationMenu.List className="flex items-center gap-1">
         {navigationGroups.map((group) => (
           <NavigationMenu.Item key={group.label}>
-            <NavigationMenu.Trigger className="group flex items-center gap-1 rounded-lg px-3 py-2 text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary data-[state=open]:text-foreground">
+            <NavigationMenu.Trigger className="group text-fog hover:text-snow focus-visible:outline-iris data-[state=open]:text-snow flex h-8 items-center gap-1 rounded-full px-3 text-[13px] transition-colors duration-100 hover:bg-white/8 focus-visible:outline-2 data-[state=open]:bg-white/8">
               {group.label}
-              <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+              <ChevronDown className="size-3 transition-transform duration-300 group-data-[state=open]:rotate-180" />
             </NavigationMenu.Trigger>
             <NavigationMenu.Content className="w-[min(36rem,80vw)] p-3">
               <div className="grid gap-1 sm:grid-cols-2">
@@ -19,10 +19,10 @@ export function DesktopNavigation() {
                   <NavigationMenu.Link key={item.href} asChild>
                     <SiteLink
                       href={item.href}
-                      className="rounded-xl p-4 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+                      className="focus-visible:outline-iris rounded-xl p-4 transition-colors hover:bg-white/6 focus-visible:outline-2"
                     >
-                      <span className="block font-semibold text-sm">{item.label}</span>
-                      <span className="mt-1 block text-muted-foreground text-xs leading-relaxed">
+                      <span className="text-snow block text-[13px] font-[510]">{item.label}</span>
+                      <span className="text-fog mt-1 block text-xs leading-relaxed">
                         {item.description}
                       </span>
                     </SiteLink>
@@ -36,14 +36,14 @@ export function DesktopNavigation() {
           <NavigationMenu.Link asChild>
             <SiteLink
               href="/pricing"
-              className="rounded-lg px-3 py-2 text-muted-foreground text-sm hover:text-foreground"
+              className="text-fog hover:text-snow flex h-8 items-center rounded-full px-3 text-[13px] transition-colors duration-100 hover:bg-white/8"
             >
               Pricing
             </SiteLink>
           </NavigationMenu.Link>
         </NavigationMenu.Item>
       </NavigationMenu.List>
-      <NavigationMenu.Viewport className="absolute top-full left-0 mt-3 h-[var(--radix-navigation-menu-viewport-height)] w-[var(--radix-navigation-menu-viewport-width)] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" />
+      <NavigationMenu.Viewport className="ease-glide data-[state=open]:animate-menu absolute top-full right-0 mt-3 h-[var(--radix-navigation-menu-viewport-height)] w-[var(--radix-navigation-menu-viewport-width)] origin-top overflow-hidden rounded-xl border border-white/10 bg-[#131415] shadow-[0_24px_60px_#000] transition-[width,height] duration-300" />
     </NavigationMenu.Root>
   );
 }

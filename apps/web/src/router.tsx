@@ -1,28 +1,28 @@
-import { createRouter as createTanStackRouter, RouterProvider } from '@tanstack/react-router';
-import TanstackQueryProvider, { getContext } from './integrations/tanstack-query/root-provider';
+import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 
-const context = getContext();
+function keepEarlyScroll() {
+  let started = false;
+  return () => {
+    const scrolledEarly = !started && window.scrollY > 0;
+    started = true;
+    return !scrolledEarly;
+  };
+}
 
-export const router = createTanStackRouter({
-  routeTree,
-  context,
-  scrollRestoration: true,
-  defaultPreload: 'intent',
-  defaultPreloadStaleTime: 0,
-  defaultPreloadGcTime: 10_000,
-});
+export function createSiteRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    history,
+    scrollRestoration: history ? false : keepEarlyScroll(),
+    defaultPreload: 'viewport',
+    defaultPreloadStaleTime: 0,
+    defaultPreloadGcTime: 10_000,
+  });
+}
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createSiteRouter>;
   }
-}
-
-export function AppRouter() {
-  return (
-    <TanstackQueryProvider>
-      <RouterProvider router={router} />
-    </TanstackQueryProvider>
-  );
 }

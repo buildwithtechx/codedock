@@ -1,42 +1,36 @@
+import { HarborArtwork } from '#/features/harbor/harbor-artwork';
 import { footerGroups } from '../../lib/navigation';
 import { productLinks } from '../../lib/product-links';
+import { CodedockMark } from '../icons/codedock-mark';
 import { DiscordIcon } from '../icons/discord-icon';
 import { GithubIcon } from '../icons/github-icon';
 import { SiteLink } from '../site-link';
 
 export function Footer() {
   return (
-    <footer className="mt-12 border-border border-t bg-card/40">
-      <div className="mx-auto max-w-7xl px-6 py-14 lg:px-8">
-        <div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <SiteLink href="/" className="font-extrabold text-xl">
-              Codedock<span className="text-primary">.</span>
-            </SiteLink>
-            <p className="mt-2 text-muted-foreground text-sm">
-              Ship your applications. Own your infrastructure.
-            </p>
-          </div>
-          <SiteLink
-            href={productLinks.installation}
-            className="w-fit rounded-xl border border-border px-5 py-3 font-semibold text-sm hover:border-primary/50"
-          >
-            Start self-hosting →
-          </SiteLink>
-        </div>
+    <footer className="bg-night font-inter text-snow border-t border-white/8 text-[13px]">
+      <div className="mx-auto max-w-[1392px] px-6 pt-14 group-has-data-scene/site:pb-14 md:px-14">
         <nav
           aria-label="Footer navigation"
-          className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5"
+          className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-6"
         >
+          <SiteLink
+            href="/"
+            aria-label="Codedock home"
+            className="group flex h-fit w-fit items-center gap-2 text-[17px] font-[590] tracking-[-0.3px]"
+          >
+            <CodedockMark className="ease-spring size-6 transition-transform duration-700 group-hover:rotate-180" />
+            Codedock
+          </SiteLink>
           {footerGroups.map((group) => (
             <div key={group.label}>
-              <h2 className="mb-4 font-semibold text-sm">{group.label}</h2>
-              <ul className="space-y-3">
+              <h2 className="mb-2 leading-[22px] font-[510]">{group.label}</h2>
+              <ul>
                 {group.items.map((item) => (
                   <li key={item.href}>
                     <SiteLink
                       href={item.href}
-                      className="text-muted-foreground text-sm transition-colors hover:text-foreground"
+                      className="text-fog hover:text-snow block py-2.5 transition-colors duration-100 md:py-[5px]"
                     >
                       {item.label}
                     </SiteLink>
@@ -46,25 +40,27 @@ export function Footer() {
             </div>
           ))}
         </nav>
-        <div className="mt-12 flex flex-col justify-between gap-4 border-border border-t pt-6 text-muted-foreground text-xs sm:flex-row sm:items-center">
+        <div className="text-haze mt-16 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} Codedock. Source licensed under Apache-2.0.</p>
           <div className="flex items-center gap-5">
             <SiteLink
               href={productLinks.github}
               aria-label="View the source on GitHub"
-              className="hover:text-foreground"
+              className="ease-spring hover:text-snow transition duration-500 hover:-translate-y-1"
             >
               <GithubIcon className="size-4" />
             </SiteLink>
             <SiteLink
               href={productLinks.discord}
               aria-label="Join the Discord community"
-              className="hover:text-foreground"
+              className="ease-spring hover:text-snow transition duration-500 hover:-translate-y-1"
             >
               <DiscordIcon className="size-4" />
             </SiteLink>
-            <span>Your server. Your data.</span>
           </div>
+        </div>
+        <div className="mt-14 group-has-data-scene/site:hidden md:mt-20">
+          <HarborArtwork />
         </div>
       </div>
     </footer>

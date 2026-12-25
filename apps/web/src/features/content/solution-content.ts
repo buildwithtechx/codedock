@@ -2,7 +2,6 @@ import type { PageContent } from './page-content';
 
 export const solutionContent = {
   'self-hosted': {
-    eyebrow: 'Self-hosted PaaS',
     title: 'A deployment platform that lives on your server.',
     description:
       'Install Codedock on a Linux server, create your owner account, and deploy applications with a Go control plane and a browser dashboard.',
@@ -46,7 +45,6 @@ export const solutionContent = {
     docsLabel: 'Install Codedock',
   },
   enterprise: {
-    eyebrow: 'Teams & fleet operations',
     title: 'Make infrastructure visible to the whole team.',
     description:
       'Organize projects, permissions, worker servers, and operational history in a shared workspace. Evaluate the capabilities you need before rolling out to a larger fleet.',
@@ -90,7 +88,6 @@ export const solutionContent = {
     docsLabel: 'Read the fleet guide',
   },
   agencies: {
-    eyebrow: 'Agencies & teams',
     title: "Keep each client's work in its own workspace.",
     description:
       'Manage client projects, staging environments, configuration, and deployments with clear boundaries and a repeatable handover process.',

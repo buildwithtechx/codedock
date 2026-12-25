@@ -9,5 +9,5 @@ export const Route = createFileRoute('/vs/caprover')({
   component: Page,
 });
 function Page() {
-  return <ComparisonPage content={content} />;
+  return <ComparisonPage id="caprover" />;
 }

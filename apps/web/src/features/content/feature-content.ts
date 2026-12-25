@@ -2,7 +2,6 @@ import type { PageContent } from './page-content';
 
 export const featureContent = {
   'application-deployment': {
-    eyebrow: 'Application deployment',
     title: 'From a repository to a running service.',
     description:
       'Deploy source code, container images, and multi-service projects on infrastructure you control. Keep configuration, deployment history, and logs in the same workspace.',
@@ -46,7 +45,6 @@ export const featureContent = {
     docsLabel: 'Read the deployment guide',
   },
   databases: {
-    eyebrow: 'Database management',
     title: 'Your data. Your server. One workspace.',
     description:
       'Provision databases, inspect supported relational tables, run queries, and configure backups without leaving your deployment dashboard.',
@@ -90,7 +88,6 @@ export const featureContent = {
     docsLabel: 'Read the database guide',
   },
   monitoring: {
-    eyebrow: 'Monitoring & logs',
     title: 'Know what happened. See what is running.',
     description:
       'Move from deployment history to build output, live service logs, and container metrics without switching tools.',
@@ -134,7 +131,6 @@ export const featureContent = {
     docsLabel: 'Read the monitoring guide',
   },
   'ai-deployment': {
-    eyebrow: 'AI workloads',
     title: 'Bring AI workloads closer to your data.',
     description:
       "Run containerized AI services on your own hardware and connect your applications to them. Use Codedock's AI settings separately for deployment diagnosis.",

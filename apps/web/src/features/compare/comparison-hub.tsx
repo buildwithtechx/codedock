@@ -1,5 +1,6 @@
-import { ArrowUpRight } from 'lucide-react';
-import { SiteLink } from '../../components/site-link';
+import { Page } from '#/components/design/page';
+import { PageHero } from '#/components/design/page-hero';
+import { SiteLink } from '#/components/site-link';
 import { comparisons } from './comparisons';
 
 const comparisonIds = [
@@ -14,36 +15,38 @@ const comparisonIds = [
 
 export function ComparisonHub() {
   return (
-    <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-      <p className="font-semibold text-primary text-xs uppercase tracking-widest">Find your fit</p>
-      <h1 className="mt-5 max-w-4xl text-balance font-extrabold text-4xl tracking-tight sm:text-6xl">
-        A clearer choice for your next deployment.
-      </h1>
-      <p className="mt-6 max-w-3xl text-lg text-muted-foreground leading-relaxed">
-        Managed hosting, self-hosted PaaS, and container administration solve different problems.
-        Compare the workflow, ownership, and operational responsibility that matter to you.
-      </p>
-      <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {comparisonIds.map((id) => (
-          <SiteLink
+    <Page>
+      <PageHero
+        title="A clearer choice for your next deployment."
+        description="Managed hosting, self-hosted PaaS, and container administration solve different problems. Compare the workflow, ownership, and operational responsibility that matter to you."
+      />
+      <ul className="group/list px-2 pb-28 md:px-8 md:pb-40">
+        {comparisonIds.map((id, index) => (
+          <li
             key={id}
-            href={`/vs/${id}`}
-            className="group rounded-2xl border border-border bg-card/70 p-7 transition-colors hover:border-primary/50 hover:bg-primary/5"
+            className="animate-rise border-t border-white/8 last:border-b"
+            style={{ animationDelay: `${200 + index * 60}ms` }}
           >
-            <div className="mb-7 flex items-center justify-between">
-              <span className="rounded-lg border border-border px-3 py-1 font-mono text-muted-foreground text-xs">
-                vs. {comparisons[id].name}
-              </span>
-              <ArrowUpRight className="size-5 text-muted-foreground group-hover:text-primary" />
-            </div>
-            <h2 className="font-bold text-xl">Codedock vs. {comparisons[id].name}</h2>
-            <p className="mt-3 text-muted-foreground text-sm leading-relaxed">
-              {comparisons[id].tagline}
-            </p>
-            <p className="mt-6 font-semibold text-primary text-xs">Explore the comparison →</p>
-          </SiteLink>
+            <SiteLink
+              href={`/vs/${id}`}
+              className="group focus-visible:outline-iris flex flex-col items-start gap-x-10 gap-y-1 py-6 transition-opacity duration-300 focus-visible:outline-2 md:flex-row md:items-baseline md:justify-between md:py-7 md:group-hover/list:opacity-35 md:hover:opacity-100!"
+            >
+              <h2 className="text-snow text-[34px] leading-10 font-[590] tracking-[-0.02em] md:text-[52px] md:leading-14">
+                {comparisons[id].name}
+              </h2>
+              <p className="text-fog flex items-baseline gap-5 text-[15px] leading-6 md:text-right">
+                {comparisons[id].tagline}
+                <span
+                  aria-hidden="true"
+                  className="text-mist ease-glide hidden transition-transform duration-500 group-hover:translate-x-1 md:block"
+                >
+                  →
+                </span>
+              </p>
+            </SiteLink>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </Page>
   );
 }

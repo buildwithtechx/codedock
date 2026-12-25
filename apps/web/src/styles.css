@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
@@ -6,61 +5,21 @@
 @custom-variant dim (&:is(.dim *));
 
 @import '@codedock/ui/theme.css';
+@import './styles/fonts.css';
+@import './styles/design.css';
 
 html {
-  scroll-behavior: smooth;
-  color-scheme: light;
-}
-
-html.dark,
-html.dim {
   color-scheme: dark;
 }
 
 body {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124, 58, 237, 0.22), transparent),
-    radial-gradient(rgba(139, 92, 246, 0.25) 1.5px, transparent 1.5px);
-  background-size:
-    100% 100%,
-    36px 36px;
-  background-position:
-    center top,
-    center top;
-  background-attachment: fixed, fixed;
+  background-color: var(--color-night);
+  font-family: var(--font-inter);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-  }
-}
-
-@keyframes logo-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-33.333%);
-  }
-}
-
-.logo-track {
-  animation: logo-marquee 50s linear infinite;
-}
-
-.logo-track.reverse {
-  animation-direction: reverse;
-}
-
-.logo-marquee:hover .logo-track {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-track {
-    animation: none;
   }
 }
 
@@ -80,5 +39,5 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 58, 237, 0.6);
+  background: rgba(255, 255, 255, 0.24);
 }

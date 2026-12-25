@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { productLinks } from '../../lib/product-links';
+import { CodedockMark } from '../icons/codedock-mark';
 import { GithubIcon } from '../icons/github-icon';
 import { SiteLink } from '../site-link';
 import { DesktopNavigation } from './desktop-navigation';
@@ -29,38 +30,30 @@ export function Header() {
       : null;
 
   return (
-    <header className="sticky top-0 z-40 border-border border-b bg-background/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-5 lg:px-8">
+    <header className="bg-night font-inter text-snow sticky top-0 z-40 border-b border-white/8">
+      <div className="mx-auto flex h-[73px] max-w-[1392px] items-center justify-between gap-4 px-6 md:px-14">
         <SiteLink
           href="/"
           aria-label="Codedock home"
-          className="flex shrink-0 items-center gap-2.5 font-extrabold text-lg tracking-tight"
+          className="group flex h-11 shrink-0 items-center gap-2 text-[17px] font-[590] tracking-[-0.3px]"
         >
-          <img
-            src="/favicon.svg"
-            alt="Codedock"
-            className="size-8 rounded-xl object-contain shadow-xs"
-          />
+          <CodedockMark className="ease-spring size-6 transition-transform duration-700 group-hover:rotate-180" />
           Codedock
-          <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-medium text-[10px] text-muted-foreground sm:inline">
-            OPEN SOURCE
-          </span>
         </SiteLink>
-        <DesktopNavigation />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
+          <DesktopNavigation />
+          <span aria-hidden="true" className="mx-3 hidden h-4 w-px bg-white/10 lg:block" />
           <SiteLink
             href={productLinks.github}
             aria-label="Codedock on GitHub"
-            className="flex items-center gap-1.5 rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-fog hover:text-snow flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-100 hover:bg-white/8"
           >
-            <GithubIcon className="size-5" />
-            {formattedStars && (
-              <span className="font-semibold text-xs tracking-tight">★ {formattedStars}</span>
-            )}
+            <GithubIcon className="size-4" />
+            {formattedStars && <span>★ {formattedStars}</span>}
           </SiteLink>
           <SiteLink
             href={productLinks.cloud}
-            className="hidden rounded-xl bg-primary px-4 py-2.5 font-semibold text-sm text-white transition-colors hover:bg-primary/90 sm:block"
+            className="text-night ease-spring ml-2 hidden h-8 items-center rounded-full bg-[#e5e5e6] px-3 text-[13px] font-[510] transition duration-500 hover:scale-104 hover:bg-white active:scale-95 sm:flex"
           >
             Open Cloud
           </SiteLink>

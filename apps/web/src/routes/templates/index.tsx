@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { TemplateCatalog } from '#/features/templates/template-catalog';
+import { TemplatesPage } from '#/features/templates/templates-page';
 import { pageHead } from '#/lib/seo';
 export const Route = createFileRoute('/templates/')({
-  component: TemplateCatalog,
+  component: TemplatesPage,
   head: () =>
     pageHead(
       '/templates',
