@@ -10,9 +10,9 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/adapters"
 	authservices "codedock/backend/internal/auth"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/system"
 	"codedock/backend/internal/users"
 )

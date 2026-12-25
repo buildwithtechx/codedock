@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	cron "codedock/backend/internal/scheduler"
+	cron "codedock/backend/jobs"
 )
 
 type ScheduledTaskService struct {

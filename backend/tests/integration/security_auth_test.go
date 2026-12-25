@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"codedock/backend/bootstrap"
-	authservices "codedock/backend/internal/auth"
 	cdkdb "codedock/backend/database"
+	authservices "codedock/backend/internal/auth"
 	"codedock/backend/internal/servers"
 	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/users"

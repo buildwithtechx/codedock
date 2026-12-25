@@ -5,12 +5,12 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/actions"
 	"codedock/backend/internal/adapters"
 	appsmod "codedock/backend/internal/apps"
 	"codedock/backend/internal/apps/tasks"
 	"codedock/backend/internal/audit"
-	"codedock/backend/internal/config"
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/dns"
 	"codedock/backend/internal/dns/ingress"

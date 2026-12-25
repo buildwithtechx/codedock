@@ -5,11 +5,11 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/adapters"
 	"codedock/backend/internal/audit/operations"
 	backupmodule "codedock/backend/internal/backups"
 	modclusters "codedock/backend/internal/clusters"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/databases"
 	"codedock/backend/internal/http/middleware"
 	modmigrations "codedock/backend/internal/imports"

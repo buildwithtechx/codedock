@@ -29,12 +29,12 @@ import (
 	"codedock/backend/internal/organizations"
 	projectsmod "codedock/backend/internal/projects"
 	"codedock/backend/internal/projects/canvas"
-	cron "codedock/backend/internal/scheduler"
 	"codedock/backend/internal/servers"
 	"codedock/backend/internal/servers/managed"
 	settingsmodule "codedock/backend/internal/settings"
 	"codedock/backend/internal/ssh"
 	"codedock/backend/internal/users"
+	cron "codedock/backend/jobs"
 )
 
 type appServices struct {

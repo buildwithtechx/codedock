@@ -9,8 +9,8 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/auth"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/settings"
 	"codedock/backend/internal/users"
 )

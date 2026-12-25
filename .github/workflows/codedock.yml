@@ -87,7 +87,7 @@ jobs:
           # 1. Build the server daemon (codedockd)
           for GOARCH in amd64 arm64; do
             echo "Building codedockd for linux/$GOARCH..."
-            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.codedockVersion=$VERSION" -o dist/codedockd_linux_$GOARCH ./cmd
+            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.codedockVersion=$VERSION" -o dist/codedockd_linux_$GOARCH .
             tar -czf dist/codedockd_linux_$GOARCH.tar.gz -C dist codedockd_linux_$GOARCH
             rm dist/codedockd_linux_$GOARCH
           done

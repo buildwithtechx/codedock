@@ -5,8 +5,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/ai"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/http/middleware"
 	"codedock/backend/internal/mcp"
 	"codedock/backend/internal/utils"

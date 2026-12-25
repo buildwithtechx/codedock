@@ -15,7 +15,7 @@ This is the Codedock codebase — an open-source, self-hosted PaaS that turns an
 
 ### Backend (`cmd/`, `internal/`)
 
-1. **Entrypoint** — `cmd/main.go`: HTTP server daemon, wires dependencies
+1. **Entrypoint** — `backend/main.go`: HTTP server daemon, wires dependencies
 2. **Domain Modules** — `internal/modules/`: Self-contained vertical slices (`apps`, `auth`, `clusters`, `databases`, `deployments`, `git`, `monitoring`, `projects`, `servers`, `system`, `users`, etc.) containing models, repositories, services, handlers, and routes.
 3. **Platform Infrastructure** — `internal/platform/`: Infrastructure drivers and runtime execution utilities (`bare`, `build`, `database`, `docker`, `networking`, `notifications`, `observability`, `scheduler`, `ssh`, `storage`, `vault`).
 4. **Deploy Execution Engine** — `internal/deploy/`: Container deployment runtime, rollout state machine, cutover decider, autoscaler.

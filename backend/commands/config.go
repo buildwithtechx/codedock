@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/notifications"
 	"codedock/backend/internal/settings"
 )

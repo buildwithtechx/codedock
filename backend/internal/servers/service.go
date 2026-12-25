@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/ssh"
 )
 

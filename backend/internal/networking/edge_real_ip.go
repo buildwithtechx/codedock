@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 var (

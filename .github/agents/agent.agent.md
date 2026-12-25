@@ -20,7 +20,7 @@ You are a senior software engineer specializing in this codebase — the Go + Ty
 
 | Layer                | Location                 | Purpose                             |
 | -------------------- | ------------------------ | ----------------------------------- |
-| Backend entrypoint   | `cmd/main.go`   | HTTP server daemon startup          |
+| Backend entrypoint   | `backend/main.go`   | HTTP server daemon startup          |
 | Domain Modules       | `internal/modules/`      | Self-contained domain modules       |
 | Platform Drivers     | `internal/platform/`     | Infrastructure & runtime drivers    |
 | Deploy Runtime       | `internal/deploy/`       | Deployment & container rollout      |
@@ -73,7 +73,7 @@ You are a senior software engineer specializing in this codebase — the Go + Ty
 
 | What                   | Path                                         |
 | ---------------------- | -------------------------------------------- |
-| Backend entrypoint     | `cmd/main.go`                       |
+| Backend entrypoint     | `backend/main.go`                       |
 | HTTP server setup      | `internal/http/server.go`                    |
 | Auth module            | `internal/modules/auth/`                     |
 | Project module         | `internal/modules/projects/`                 |

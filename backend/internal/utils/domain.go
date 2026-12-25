@@ -5,7 +5,7 @@ import (
 	"hash/fnv"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 func GenerateAppDomain(projectNameOrID string, hostIP string, wildcardDomain string) string {

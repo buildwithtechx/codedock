@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/store"
 )
 

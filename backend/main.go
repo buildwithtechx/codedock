@@ -17,7 +17,7 @@ import (
 
 	"codedock/backend/bootstrap"
 	"codedock/backend/commands"
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/monitoring/observability"
 	"codedock/backend/internal/networking"

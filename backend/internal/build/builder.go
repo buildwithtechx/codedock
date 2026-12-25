@@ -10,8 +10,8 @@ import (
 	"github.com/docker/docker/client"
 	"golang.org/x/sync/semaphore"
 
+	"codedock/backend/configs"
 	appsmod "codedock/backend/internal/apps"
-	"codedock/backend/internal/config"
 	projectsmod "codedock/backend/internal/projects"
 )
 

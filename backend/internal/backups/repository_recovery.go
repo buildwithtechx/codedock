@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	systemdb "codedock/backend/internal/databases/supervisor"
 )
 

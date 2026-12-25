@@ -17,7 +17,7 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 const (

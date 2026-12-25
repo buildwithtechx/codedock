@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/store"
 )
 

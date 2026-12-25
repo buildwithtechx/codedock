@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/utils"
 )
 

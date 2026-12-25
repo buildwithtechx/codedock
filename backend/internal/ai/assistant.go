@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/apps"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/databases"
 	"codedock/backend/internal/mcp"
 	"codedock/backend/internal/projects"

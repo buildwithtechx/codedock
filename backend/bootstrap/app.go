@@ -9,9 +9,9 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mark3labs/mcp-go/server"
 
+	"codedock/backend/configs"
 	appsmod "codedock/backend/internal/apps"
 	backup "codedock/backend/internal/backups/storage"
-	"codedock/backend/internal/config"
 	deploy "codedock/backend/internal/deployments"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/http/middleware"
@@ -20,12 +20,13 @@ import (
 	notifications "codedock/backend/internal/notifications/dispatch"
 	"codedock/backend/internal/organizations"
 	projectsmod "codedock/backend/internal/projects"
-	cron "codedock/backend/internal/scheduler"
 	"codedock/backend/internal/ssh"
 	"codedock/backend/internal/support"
 	"codedock/backend/internal/users"
 	"codedock/backend/internal/utils"
 	"codedock/backend/internal/vault"
+	cron "codedock/backend/jobs"
+	"codedock/backend/listeners"
 	"codedock/backend/routes"
 )
 
@@ -97,7 +98,20 @@ func New(cfg Config) (*App, error) {
 	if cfg.TraefikManager != nil {
 		accessLogPath = cfg.TraefikManager.AccessLogPath()
 	}
-	configureListeners(services, cfg.Deployer, accessLogPath)
+	listeners.Configure(listeners.Deps{
+		SettingsRepo:        services.settingsRepo,
+		CronManager:         services.cronManager,
+		DeploymentListeners: services.deploymentListeners,
+		SSHManager:          services.sshManager,
+		DispatcherService:   services.dispatcherService,
+		BackupManager:       services.backupManager,
+		BackupService:       services.backupService,
+		DeploymentService:   services.deploymentService,
+		Autoscaler:          services.autoscaler,
+		TrafficRepo:         services.trafficRepo,
+		AnalyticsService:    services.analyticsService,
+		AccessLogPath:       accessLogPath,
+	})
 	if config.Get().Cloud.Enabled && cfg.DB != nil && services.dispatcherService != nil {
 		supportRepo := support.NewRepository(cfg.DB)
 		support.NewOutboxWorker(supportRepo, func(_ context.Context, msg *support.CloudSupportMessageRecord) error {

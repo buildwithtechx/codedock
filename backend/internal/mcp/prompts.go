@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/version"
 )
 

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 type Vault struct {

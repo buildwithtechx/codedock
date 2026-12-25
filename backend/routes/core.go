@@ -3,12 +3,12 @@ package routes
 import (
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/adapters"
 	aimod "codedock/backend/internal/ai"
 	"codedock/backend/internal/auth"
 	"codedock/backend/internal/billing"
 	composemod "codedock/backend/internal/compose"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/dns"
 	compose "codedock/backend/internal/docker"
 	"codedock/backend/internal/domains"

@@ -10,7 +10,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"codedock/apps/dashboard"
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 const (

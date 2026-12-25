@@ -10,7 +10,7 @@ import (
 
 	"github.com/docker/docker/client"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 type RailpackBuilder struct {

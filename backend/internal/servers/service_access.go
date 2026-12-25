@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/monitoring/observability"
 	"codedock/backend/internal/servers/managed"
 )

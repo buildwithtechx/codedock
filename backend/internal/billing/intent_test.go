@@ -10,8 +10,8 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/stripe/stripe-go/v78"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/billing"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/users"
 )
 

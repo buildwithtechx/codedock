@@ -6,7 +6,7 @@ import (
 
 	"github.com/posthog/posthog-go"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 var (

@@ -29,10 +29,10 @@ import (
 	"codedock/backend/internal/organizations"
 	projectsmod "codedock/backend/internal/projects"
 	"codedock/backend/internal/projects/canvas"
-	cron "codedock/backend/internal/scheduler"
 	settingsmodule "codedock/backend/internal/settings"
 	"codedock/backend/internal/ssh"
 	"codedock/backend/internal/users"
+	cron "codedock/backend/jobs"
 )
 
 func initDomainServices(s *appServices, cfg Config) (*appServices, error) {

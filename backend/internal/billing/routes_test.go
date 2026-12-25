@@ -5,9 +5,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/auth"
 	"codedock/backend/internal/billing"
-	"codedock/backend/internal/config"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/http/middleware"
 	"codedock/backend/internal/users"

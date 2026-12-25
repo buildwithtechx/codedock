@@ -9,9 +9,9 @@ import (
 
 	"github.com/docker/docker/client"
 
+	"codedock/backend/configs"
 	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/apps"
-	"codedock/backend/internal/config"
 	systemdb "codedock/backend/internal/databases/supervisor"
 	"codedock/backend/internal/deployments"
 	"codedock/backend/internal/projects"
