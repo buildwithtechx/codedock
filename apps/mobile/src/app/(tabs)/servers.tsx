@@ -31,7 +31,9 @@ export default function ServersScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => {
+                void refetch();
+              }}
               tintColor={colors.primary}
             />
           }
