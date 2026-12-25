@@ -18,6 +18,11 @@ const config = defineConfig({
     outDir: './dist',
     emptyOutDir: true,
   },
+  server: {
+    watch: {
+      ignored: ['**/.cloudflare/**', '**/.wrangler/**'],
+    },
+  },
 });
 
 export default config;

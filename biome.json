@@ -93,6 +93,7 @@
       "!**/data",
       "!**/bootstrap",
       "!**/*.astro",
+      "!apps/docs/src/content/**",
       "!**/router.tsx",
       "!**/router.ts",
       "!**/*.svg"

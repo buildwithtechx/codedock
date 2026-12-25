@@ -53,3 +53,7 @@ apps/web/public/sitemap.xml
 
 # Go workspace sum (authoritative sums live in each module's go.sum)
 go.work.sum
+
+# Cloudflare CLI / Wrangler build caches
+.cloudflare/
+.wrangler/
