@@ -10,8 +10,6 @@ const outDir = resolve(root, process.argv[2] ?? 'dist');
 const headTags = /^(?:<title>.*?<\/title>|<(?:meta|link)\b[^>]*>)+/s;
 const templateTags = /\s*(?:<title>.*?<\/title>|<meta\s+name="description"[^>]*>)/gs;
 const notFoundTitle = 'This page is not here.';
-const notFoundHead =
-  '<title>Page not found | Codedock</title><meta name="robots" content="noindex">';
 const emptyRoot = '<div id="root"></div>';
 
 function collectChunks(manifest, key, chunks = new Set()) {
@@ -84,6 +82,10 @@ try {
     await writeFile(file, page);
   }
   const notFoundMarkup = await renderPage('/404');
+  const { createMeta } = await server.ssrLoadModule('/src/lib/seo.ts');
+  const [{ title }] = createMeta({ title: 'Page not found' });
+  const safeTitle = title.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+  const notFoundHead = `<title>${safeTitle}</title><meta name="robots" content="noindex">`;
   if (!notFoundMarkup.includes(notFoundTitle)) throw new Error('The not-found page did not render');
   await writeFile(
     join(outDir, '404.html'),
