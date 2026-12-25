@@ -229,7 +229,10 @@ func (a *App) RequireProjectRole(permission organizations.MemberPermission) echo
 			if user == nil {
 				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 			}
-			project := c.Param("id")
+			project := c.Param("projectId")
+			if project == "" {
+				project = c.Param("id")
+			}
 			if user.Role == "token" || user.Role == "api" {
 				selected, _ := c.Get("project_id").(string)
 				if selected == "" || selected != project {
