@@ -41,3 +41,7 @@ export interface ActIssuePayload {
 export interface ActIssueOutcome {
   outcome: string;
 }
+
+export interface ClearIssueHistoryResult {
+  deleted: number;
+}

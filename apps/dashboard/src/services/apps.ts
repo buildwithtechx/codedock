@@ -1,3 +1,4 @@
+import type { BaseResponse } from '#/interfaces/base';
 import type {
   AppService,
   CreateAppResponse,
@@ -6,12 +7,12 @@ import type {
   GetAppResponse,
   ListAppsResponse,
   ListVariablesResponse,
+  RuntimeOperationStatus,
   UpdateAppResponse,
   UpdateAppServiceRequest,
   UpdateServiceVarRequest,
   Variable,
 } from '#/interfaces/services';
-import type { BaseResponse } from '#/interfaces/base';
 import type {
   InstallAppInput,
   InstallPreview,
@@ -371,9 +372,9 @@ export const appsService = {
   getRuntimeOperation: async (
     serviceId: string,
     operationId: string
-  ): Promise<BaseResponse<{ status: string; error: string }>> => {
+  ): Promise<BaseResponse<RuntimeOperationStatus>> => {
     try {
-      return await apiClient.get<BaseResponse<{ status: string; error: string }>>(
+      return await apiClient.get<BaseResponse<RuntimeOperationStatus>>(
         `/services/${encodeURIComponent(serviceId)}/runtime/operation?operationId=${encodeURIComponent(operationId)}`
       );
     } catch (error) {

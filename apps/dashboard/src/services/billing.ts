@@ -55,5 +55,4 @@ export const billingService = {
   },
 };
 
-export type { BillingConfig, PendingCheckout, TopupPack };
 export { isCloudPurchaseIntent };

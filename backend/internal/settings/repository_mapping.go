@@ -41,6 +41,7 @@ func fromServerSettingsRow(row store.GetServerSettingsRow) *ServerSettings {
 		CurrentVersion:              row.CurrentVersion,
 		LatestVersion:               row.LatestVersion,
 		LastUpdateCheck:             row.LastUpdateCheck,
+		ProxyErrorPage:              row.ProxyErrorPage,
 		UpdatedAt:                   row.UpdatedAt.String,
 	}
 }
@@ -84,6 +85,7 @@ func (r *SettingsRepo) toUpsertServerSettingsParams(cfg *ServerSettings) (store.
 		CurrentVersion:              cfg.CurrentVersion,
 		LatestVersion:               cfg.LatestVersion,
 		LastUpdateCheck:             cfg.LastUpdateCheck,
+		ProxyErrorPage:              cfg.ProxyErrorPage,
 		UpdatedAt:                   sql.NullString{String: cfg.UpdatedAt, Valid: cfg.UpdatedAt != ""},
 	}, nil
 }

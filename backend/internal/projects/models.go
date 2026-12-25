@@ -28,6 +28,7 @@ const (
 	MemberPermissionMember = organizations.MemberPermissionMember
 
 	MemberStatusAccepted = organizations.MemberStatusAccepted
+	MemberStatusActive   = organizations.MemberStatusActive
 )
 
 type ProjectConfig struct {

@@ -18,14 +18,20 @@ var backupCmd = &cobra.Command{
 var backupListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List database backups",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		databaseID, _ := cmd.Flags().GetString("database")
 
-		client := getClient()
-		backups, err := client.ListBackups(databaseID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing backups: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		backups, err := c.ListBackups(databaseID)
+		if err != nil {
+			return fmt.Errorf("error listing backups: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(backups)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -33,37 +39,44 @@ var backupListCmd = &cobra.Command{
 		for _, b := range backups {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", b.ID, b.Name, b.Schedule, b.Status)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
 var backupCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a database backup",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		databaseID, _ := cmd.Flags().GetString("database")
 		name, _ := cmd.Flags().GetString("name")
 		schedule, _ := cmd.Flags().GetString("schedule")
 
 		if projectID == "" || databaseID == "" || name == "" || schedule == "" {
-			fmt.Println("Error: --project, --database, --name, and --schedule flags are required")
-			os.Exit(1)
+			return fmt.Errorf("--project, --database, --name, and --schedule flags are required")
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		req := &pkgclient.BackupConfig{
 			DatabaseID: databaseID,
 			Name:       name,
 			Schedule:   schedule,
 		}
 
-		created, err := client.CreateBackup(req)
+		created, err := c.CreateBackup(req)
 		if err != nil {
-			fmt.Printf("Error creating backup: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error creating backup: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(created)
+		}
+
 		fmt.Printf("Backup %s created successfully with ID: %s\n", created.Name, created.ID)
+		return nil
 	},
 }
 
@@ -71,14 +84,22 @@ var backupTriggerCmd = &cobra.Command{
 	Use:   "trigger [id]",
 	Short: "Trigger a database backup manually",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		record, err := client.TriggerBackup(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error triggering backup: %v\n", err)
-			os.Exit(1)
+			return err
 		}
+		record, err := c.TriggerBackup(args[0])
+		if err != nil {
+			return fmt.Errorf("error triggering backup: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(record)
+		}
+
 		fmt.Printf("Backup triggered successfully with record ID: %s\n", record.ID)
+		return nil
 	},
 }
 
@@ -86,12 +107,18 @@ var backupHistoryCmd = &cobra.Command{
 	Use:   "history [id]",
 	Short: "List backup records for a backup config",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		records, err := client.ListBackupRecords(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error fetching backup history: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		records, err := c.ListBackupRecords(args[0])
+		if err != nil {
+			return fmt.Errorf("error fetching backup history: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(records)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -99,7 +126,7 @@ var backupHistoryCmd = &cobra.Command{
 		for _, r := range records {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\n", r.ID, r.Status, r.StartedAt, r.CompletedAt, r.FileSizeBytes)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 

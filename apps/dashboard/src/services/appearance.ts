@@ -1,4 +1,4 @@
-import type { AppearancePreferences, CustomTheme, ThemeMode } from '#/interfaces/appearance';
+import type { AppearancePreferences } from '#/interfaces/appearance';
 import { apiClient } from '#/lib/api-client';
 
 export const APPEARANCE_CACHE_POINTER = 'codedock-appearance-owner';
@@ -160,5 +160,3 @@ export async function setAppearance(
   );
   return response.appearance;
 }
-
-export type { AppearancePreferences, CustomTheme, ThemeMode };

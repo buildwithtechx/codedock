@@ -32,6 +32,7 @@ type UpdateServerRequest struct {
 }
 
 type TestSSHRequest struct {
+	ServerID      string `json:"serverId,omitempty"`
 	SSHHost       string `json:"sshHost"`
 	SSHPort       int    `json:"sshPort"`
 	SSHUser       string `json:"sshUser"`

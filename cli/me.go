@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 )
@@ -11,19 +10,26 @@ var meCmd = &cobra.Command{
 	Use:     "me",
 	Aliases: []string{"whoami"},
 	Short:   "Show current logged-in user",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-
-		user, err := client.Me()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("❌ Failed to fetch user profile: %v\n", err)
-			os.Exit(1)
+			return err
 		}
 
-		fmt.Printf("👤 Logged in as:\n")
+		user, err := c.Me()
+		if err != nil {
+			return fmt.Errorf("failed to fetch user profile: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(user)
+		}
+
+		fmt.Println("Logged in as:")
 		fmt.Printf("  Name:  %s\n", user.Name)
 		fmt.Printf("  Email: %s\n", user.Email)
 		fmt.Printf("  Role:  %s\n", user.Role)
+		return nil
 	},
 }
 

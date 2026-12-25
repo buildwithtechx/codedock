@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{{.StatusCode}} {{.Title}}</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --border: #e3e6eb;
+        --text: #111827;
+        --muted: #5b6472;
+        --badge-bg: #eef2f6;
+        --badge-text: #1f2937;
+        --shadow: 0 20px 30px -12px rgba(15, 23, 42, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0e14;
+          --surface: #121721;
+          --border: #232b38;
+          --text: #f3f4f6;
+          --muted: #98a2b3;
+          --badge-bg: #1b2230;
+          --badge-text: #e5e7eb;
+          --shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        width: 100%;
+        max-width: 480px;
+        padding: 36px 32px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        text-align: center;
+        box-shadow: var(--shadow);
+      }
+      .mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+      }
+      .code {
+        display: inline-block;
+        margin-bottom: 14px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .host {
+        display: inline-block;
+        margin-top: 18px;
+        padding: 6px 12px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+      }
+      footer {
+        margin-top: 20px;
+        color: var(--muted);
+        font-size: 12px;
+        opacity: 0.85;
+      }
+      footer span {
+        font-weight: 600;
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64" fill="none">
+          <rect width="64" height="64" rx="16" fill="#101827" />
+          <path d="M18 22h17a9 9 0 0 1 9 9v2a9 9 0 0 1-9 9H29" stroke="#60A5FA" stroke-width="6" stroke-linecap="round" />
+          <path d="M46 42H29a9 9 0 0 1-9-9v-2a9 9 0 0 1 9-9h6" stroke="#A78BFA" stroke-width="6" stroke-linecap="round" />
+          <path d="M31 32h2" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div><span class="code">{{.StatusCode}}</span></div>
+      <h1>{{.Title}}</h1>
+      <p>{{.Message}}</p>
+      {{if .Host}}<div class="host">{{.Host}}</div>{{end}}
+    </main>
+    <footer>Powered by <span>Codedock</span></footer>
+  </body>
+</html>

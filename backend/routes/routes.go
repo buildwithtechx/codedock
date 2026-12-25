@@ -2,6 +2,7 @@ package routes
 
 import (
 	"database/sql"
+	"strings"
 
 	"github.com/docker/docker/client"
 	"github.com/labstack/echo/v4"
@@ -25,6 +26,7 @@ import (
 	"codedock/backend/internal/http/middleware"
 	"codedock/backend/internal/mcp"
 	modmonitoring "codedock/backend/internal/monitoring"
+	"codedock/backend/internal/networking"
 	notifsmod "codedock/backend/internal/notifications"
 	"codedock/backend/internal/notifications/dispatch"
 	"codedock/backend/internal/organizations"
@@ -135,6 +137,9 @@ func Register(router *echo.Echo, d Deps) {
 	router.GET("/health/env", settingsHandler.GetHealthEnv)
 	apiGroup.GET("/health/env", settingsHandler.GetHealthEnv)
 
+	// Branded proxy error pages served to Traefik errors middleware
+	registerErrorPageRoute(router, d.SettingsService)
+
 	// Edge Authentication for routes
 	protectionService := domains.NewRouteProtectionService(d.RouteProtectionRepo, &adapters.ProjectLookupAdapter{ProjectService: d.ProjectService})
 	edgeAuthHandler := domains.NewEdgeAuthHandler(protectionService)
@@ -142,4 +147,53 @@ func Register(router *echo.Echo, d Deps) {
 
 	// Dashboard Single Page Application fallback
 	cdkhttp.SetupSPAFallback(router)
+}
+
+func registerErrorPageRoute(router *echo.Echo, settingsSvc *settingsmodule.SettingsService) {
+	router.GET("/_codedock/errors/:status", func(c echo.Context) error {
+		kind := c.Param("status")
+		rawHost := c.Request().Header.Get("X-Forwarded-Host")
+		if strings.TrimSpace(rawHost) == "" {
+			rawHost = c.QueryParam("host")
+		}
+		if strings.TrimSpace(rawHost) == "" {
+			rawHost = c.Request().Host
+		}
+
+		c.Response().Header().Set("Cache-Control", "no-store")
+		c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+		c.Response().Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		if prefersJSON(c.Request().Header.Get("Accept")) {
+			info := networking.ResolveErrorPage(kind, rawHost)
+			return c.JSON(info.StatusCode, map[string]any{
+				"status":  "error",
+				"code":    info.StatusCode,
+				"title":   info.Title,
+				"message": info.Message,
+				"host":    info.Host,
+			})
+		}
+
+		customHTML := ""
+		if settingsSvc != nil {
+			if cfg, err := settingsSvc.GetSettings(c.Request().Context()); err == nil && cfg != nil {
+				customHTML = cfg.ProxyErrorPage
+			}
+		}
+		statusCode, body := networking.RenderErrorPage(kind, rawHost, customHTML)
+		return c.HTML(statusCode, body)
+	})
+}
+
+func prefersJSON(accept string) bool {
+	if accept == "" {
+		return false
+	}
+	lower := strings.ToLower(accept)
+	jsonIdx := strings.Index(lower, "application/json")
+	if jsonIdx == -1 {
+		return false
+	}
+	htmlIdx := strings.Index(lower, "text/html")
+	return htmlIdx == -1 || jsonIdx < htmlIdx
 }

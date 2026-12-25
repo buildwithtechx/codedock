@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:* ws://localhost:*"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*"
     }
   },
   "bundle": {
@@ -40,15 +40,11 @@
   },
   "plugins": {
     "updater": {
-      "active": true,
       "endpoints": ["https://github.com/buildwithtechx/codedock/releases/latest/download/latest.json"],
       "pubkey": "",
       "windows": {
         "installMode": "passive"
       }
-    },
-    "store": {
-      "storePath": "connection.json"
     }
   }
 }

@@ -30,6 +30,24 @@ type TraefikManager struct {
 	dockerClient *client.Client
 	tlsEmail     string
 	logDir       string
+	dynamicDir   string
+}
+
+func (m *TraefikManager) SetDynamicDir(dir string) {
+	if dir != "" {
+		if abs, err := filepath.Abs(dir); err == nil {
+			m.dynamicDir = abs
+			return
+		}
+	}
+	m.dynamicDir = dir
+}
+
+func (m *TraefikManager) DynamicDir() string {
+	if m == nil || m.dynamicDir == "" {
+		return DynamicDir
+	}
+	return m.dynamicDir
 }
 
 func (m *TraefikManager) SetLogDir(dir string) {
@@ -112,7 +130,7 @@ func traefikImage() string {
 	if img := config.Get().Traefik.Image; img != "" {
 		return img
 	}
-	return "traefik:v3.6"
+	return "traefik:v3.8"
 }
 
 func dockerSocketPath() string {
@@ -232,7 +250,7 @@ func (m *TraefikManager) buildTraefikMounts() []mount.Mount {
 		},
 		{
 			Type:   mount.TypeBind,
-			Source: DynamicDir,
+			Source: m.DynamicDir(),
 			Target: "/dynamic",
 		},
 	}

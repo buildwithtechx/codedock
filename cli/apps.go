@@ -17,18 +17,23 @@ var appsCmd = &cobra.Command{
 var appsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List applications",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		envID, _ := cmd.Flags().GetString("environment")
 		if envID == "" {
-			fmt.Println("Error: --environment flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--environment flag is required")
 		}
 
-		client := getClient()
-		apps, err := client.ListServices(envID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing applications: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		apps, err := c.ListServices(envID)
+		if err != nil {
+			return fmt.Errorf("error listing applications: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(apps)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -36,14 +41,47 @@ var appsListCmd = &cobra.Command{
 		for _, app := range apps {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", app.ID, app.Name, app.Status, app.Domain)
 		}
-		w.Flush()
+		return w.Flush()
+	},
+}
+
+var appsGetCmd = &cobra.Command{
+	Use:   "get [id]",
+	Short: "Get details for an application",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
+		app, err := c.GetService(args[0])
+		if err != nil {
+			return fmt.Errorf("error getting application: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(app)
+		}
+
+		fmt.Printf("ID:          %s\n", app.ID)
+		fmt.Printf("Name:        %s\n", app.Name)
+		fmt.Printf("Status:      %s\n", app.Status)
+		if app.Domain != "" {
+			fmt.Printf("Domain:      %s\n", app.Domain)
+		}
+		if app.RepositoryURL != "" {
+			fmt.Printf("Repository:  %s (branch: %s)\n", app.RepositoryURL, app.Branch)
+		}
+		fmt.Printf("Project ID:  %s\n", app.ProjectID)
+		fmt.Printf("Environment: %s\n", app.EnvironmentID)
+		return nil
 	},
 }
 
 var appsCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create an application",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		envID, _ := cmd.Flags().GetString("environment")
 		name, _ := cmd.Flags().GetString("name")
@@ -51,11 +89,13 @@ var appsCreateCmd = &cobra.Command{
 		branch, _ := cmd.Flags().GetString("branch")
 
 		if projectID == "" || envID == "" || name == "" {
-			fmt.Println("Error: --project, --environment, and --name flags are required")
-			os.Exit(1)
+			return fmt.Errorf("--project, --environment, and --name flags are required")
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		app := &pkgclient.AppService{
 			ProjectID:     projectID,
 			EnvironmentID: envID,
@@ -64,26 +104,40 @@ var appsCreateCmd = &cobra.Command{
 			Branch:        branch,
 		}
 
-		created, err := client.CreateService(app)
+		created, err := c.CreateService(app)
 		if err != nil {
-			fmt.Printf("Error creating application: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error creating application: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(created)
+		}
+
 		fmt.Printf("Application %s created successfully with ID: %s\n", created.Name, created.ID)
+		return nil
 	},
 }
 
 var appsDestroyCmd = &cobra.Command{
-	Use:   "destroy [id]",
-	Short: "Destroy an application",
-	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		if err := client.DeleteService(args[0]); err != nil {
-			fmt.Printf("Error destroying application: %v\n", err)
-			os.Exit(1)
+	Use:     "destroy [id]",
+	Aliases: []string{"delete"},
+	Short:   "Destroy an application",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.DeleteService(args[0]); err != nil {
+			return fmt.Errorf("error destroying application: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": args[0], "deleted": true})
+		}
+
 		fmt.Printf("Application %s destroyed successfully\n", args[0])
+		return nil
 	},
 }
 
@@ -96,6 +150,6 @@ func init() {
 	appsCreateCmd.Flags().String("repo", "", "Repository URL")
 	appsCreateCmd.Flags().String("branch", "main", "Branch name")
 
-	appsCmd.AddCommand(appsListCmd, appsCreateCmd, appsDestroyCmd)
+	appsCmd.AddCommand(appsListCmd, appsGetCmd, appsCreateCmd, appsDestroyCmd)
 	rootCmd.AddCommand(appsCmd)
 }

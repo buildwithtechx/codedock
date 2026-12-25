@@ -36,10 +36,14 @@ func RegisterRoutes(
 ) {
 	// Deployments CRUD & inspection
 	if authGroup != nil && depHandler != nil {
-		authGroup.GET("/deployments", depHandler.ListOrganizationDeployments)
-		authGroup.GET("/deployments/:id", depHandler.Get)
-		authGroup.GET("/projects/:id/deployments", depHandler.ListProjectDeployments, withMw(mw.ProjectAuth)...)
-		authGroup.GET("/services/:serviceId/deployments", depHandler.ListServiceDeployments, withMw(mw.ServiceAuth)...)
+		var readMw []echo.MiddlewareFunc
+		if mw.RequireScope != nil {
+			readMw = append(readMw, mw.RequireScope("deployments:read"))
+		}
+		authGroup.GET("/deployments", depHandler.ListOrganizationDeployments, readMw...)
+		authGroup.GET("/deployments/:id", depHandler.Get, readMw...)
+		authGroup.GET("/projects/:id/deployments", depHandler.ListProjectDeployments, withMw(append(readMw, mw.ProjectAuth)...)...)
+		authGroup.GET("/services/:serviceId/deployments", depHandler.ListServiceDeployments, withMw(append(readMw, mw.ServiceAuth)...)...)
 		authGroup.GET("/services/:serviceId/previews", depHandler.ListPRPreviews, withMw(mw.ServiceAuth)...)
 		authGroup.GET("/services/:serviceId/metrics", depHandler.GetMetrics, withMw(mw.ServiceAuth)...)
 
@@ -48,7 +52,7 @@ func RegisterRoutes(
 			logsMw = append(logsMw, mw.RequireScope("logs:read"))
 		}
 		authGroup.GET("/deployments/:id/logs", depHandler.GetLogs, logsMw...)
-		authGroup.GET("/deployments/:id/explain", depHandler.ExplainFailure)
+		authGroup.GET("/deployments/:id/explain", depHandler.ExplainFailure, readMw...)
 	}
 
 	// Lifecycle operations

@@ -130,57 +130,13 @@ func (h *Handler) GetComponents(c echo.Context) error {
 		return utils.Error(c, http.StatusNotFound, "server not found")
 	}
 
-	components := []ServerComponentStatus{
-		{
-			Name:        "docker",
-			Label:       "Docker Engine",
-			Description: "Container runtime and orchestration daemon",
-			Installable: true,
-			Installed:   true,
-			Version:     "24.0.7",
-			Healthy:     server.Status == ServerStatusOnline || server.IsLocal,
-			Message:     "Daemon responding on local socket",
-		},
-		{
-			Name:        "traefik",
-			Label:       "Traefik Edge Router",
-			Description: "High-performance reverse proxy and SSL terminator",
-			Installable: true,
-			Installed:   true,
-			Version:     "v3.3",
-			Healthy:     true,
-			Message:     "HTTP/HTTPS listener active with dynamic routing",
-		},
-		{
-			Name:        "git",
-			Label:       "Git Source Control",
-			Description: "Version control tooling for build repo fetching",
-			Installable: true,
-			Installed:   true,
-			Version:     "2.43.0",
-			Healthy:     true,
-			Message:     "Git CLI and credentials provider available",
-		},
-		{
-			Name:        "nixpacks",
-			Label:       "Nixpacks App Builder",
-			Description: "Zero-configuration multi-language runtime generator",
-			Installable: true,
-			Installed:   true,
-			Version:     "1.28.0",
-			Healthy:     true,
-			Message:     "Builder images cached and ready",
-		},
-		{
-			Name:        "ssh-bridge",
-			Label:       "SSH Control Bridge",
-			Description: "Remote command execution and telemetry pipe",
-			Installable: false,
-			Installed:   true,
-			Version:     "OpenSSH 9.2",
-			Healthy:     server.Status == ServerStatusOnline || server.IsLocal,
-			Message:     "Telemetry channel synchronized",
-		},
+	runner := h.hostRunner
+	if runner == nil {
+		runner = NewDefaultHostRunner(nil)
+	}
+	components, err := probeComponents(c.Request().Context(), runner, server)
+	if err != nil {
+		return utils.Error(c, http.StatusBadGateway, fmt.Sprintf("failed to probe server components: %v", err))
 	}
 
 	return utils.Success(c, "Components retrieved", components)
@@ -205,16 +161,19 @@ func (h *Handler) ScanPorts(c echo.Context) error {
 		return utils.Error(c, http.StatusNotFound, "server not found")
 	}
 
+	runner := h.hostRunner
+	if runner == nil {
+		runner = NewDefaultHostRunner(nil)
+	}
+	listeners, err := probeListeningPorts(c.Request().Context(), runner, server)
+	if err != nil {
+		return utils.Error(c, http.StatusBadGateway, fmt.Sprintf("failed to scan server ports: %v", err))
+	}
+
 	res := ServerPortScanResult{
-		Scanned:  true,
-		ServerID: id,
-		Listeners: []ServerListener{
-			{Port: 80, Protocol: "tcp", State: "LISTEN", Exposed: true, Process: "traefik"},
-			{Port: 443, Protocol: "tcp", State: "LISTEN", Exposed: true, Process: "traefik"},
-			{Port: 8080, Protocol: "tcp", State: "LISTEN", Exposed: true, Process: "codedockd"},
-			{Port: 8082, Protocol: "tcp", State: "LISTEN", Exposed: false, Process: "traefik-api"},
-			{Port: 22, Protocol: "tcp", State: "LISTEN", Exposed: !server.IsLocal, Process: "sshd"},
-		},
+		Scanned:   true,
+		ServerID:  id,
+		Listeners: listeners,
 	}
 
 	return utils.Success(c, "Port scan completed", res)

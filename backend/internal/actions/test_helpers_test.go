@@ -145,6 +145,20 @@ func (m *memoryActionsRepo) CreateCommand(_ context.Context, cmd *ActionCommandR
 	return nil
 }
 func (m *memoryActionsRepo) LeasePendingCommands(_ context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error) {
+	for _, cmd := range m.commands {
+		if cmd.RunnerID != runnerID || cmd.Status != "leased" {
+			continue
+		}
+		sess := m.sessions[cmd.SessionID]
+		if cmd.SessionID == "" || sess == nil || sess.RunnerID != runnerID ||
+			sess.Status == "expired" || sess.Status == "closed" || sess.Status == "revoked" ||
+			!sess.ExpiresAt.After(now) {
+			cmd.Status = "pending"
+			cmd.SessionID = ""
+			cmd.LeasedAt = nil
+			cmd.UpdatedAt = now
+		}
+	}
 	out := make([]*ActionCommandRecord, 0)
 	for _, cmd := range m.commands {
 		if cmd.RunnerID == runnerID && cmd.Status == "pending" {

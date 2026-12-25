@@ -57,3 +57,7 @@ go.work.sum
 # Cloudflare CLI / Wrangler build caches
 .cloudflare/
 .wrangler/
+
+# Tauri / Cargo build artifacts
+target/
+apps/desktop/src-tauri/target/

@@ -1,22 +1,33 @@
 package main
 
 import (
-	"fmt"
+	"encoding/json"
 	"os"
+	"strings"
 
 	"codedock/cli/client"
 	"codedock/cli/config"
 )
 
-func getClient() *client.Client {
-	cfg, err := config.Load()
+func getClient() (*client.Client, error) {
+	serverURL, token, err := config.Resolve(flagProfile, flagServer, flagToken)
 	if err != nil {
-		fmt.Printf("Error loading config: %v\n", err)
-		os.Exit(1)
+		return nil, err
 	}
-	if cfg.ServerURL == "" || cfg.Token == "" {
-		fmt.Println("Error: Not authenticated. Please run 'codedock login' first.")
-		os.Exit(1)
+	return client.NewClient(serverURL, token), nil
+}
+
+func outputJSON(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
 	}
-	return client.NewClient(cfg.ServerURL, cfg.Token)
+	return ""
 }

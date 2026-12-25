@@ -82,6 +82,7 @@ export interface ServerSettings {
   currentVersion: string;
   latestVersion: string;
   lastUpdateCheck: string;
+  proxyErrorPage?: string;
   cloudflareApiToken?: string;
   namecheapApiUser?: string;
   namecheapApiKey?: string;
@@ -205,4 +206,21 @@ export interface MemoryStats {
   percent: number;
   totalMb: number;
   usedMb: number;
+}
+
+export interface SetupStatus {
+  setupRequired: boolean;
+  cwd?: string;
+}
+
+export interface PublicSettings {
+  registrationEnabled: boolean;
+  siteName?: string;
+  emailEnabled: boolean;
+  cloudMode: boolean;
+  selfHosted?: boolean;
+  version?: string;
+  hostDomain?: string;
+  defaultWildcardDomain?: string;
+  serverIp?: string;
 }

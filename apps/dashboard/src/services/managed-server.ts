@@ -1,10 +1,15 @@
 import type { BaseResponse } from '#/interfaces/base';
 import type {
+  ManagedActionResult,
+  ManagedLogsResult,
   ManagedRuntimeCredential,
   ManagedRuntimeStatus,
   ManagedServerInfo,
   ManagedSshStatus,
+  ManagedSshUpdateResult,
   ManagedWorkload,
+  ManagedWorkloadControlResult,
+  ManagedWorkloadsResult,
   ServerNetworkSettings,
 } from '#/interfaces/server';
 import { apiClient } from '#/lib/api-client';
@@ -53,12 +58,9 @@ export async function getManagedInfo(serverId: string): Promise<ManagedServerInf
   }
 }
 
-export async function getManagedBootLogs(
-  serverId: string,
-  tail = 200
-): Promise<{ logs: string; truncated: boolean }> {
+export async function getManagedBootLogs(serverId: string, tail = 200): Promise<ManagedLogsResult> {
   try {
-    const res = await apiClient.post<BaseResponse<{ logs: string; truncated: boolean }>>(
+    const res = await apiClient.post<BaseResponse<ManagedLogsResult>>(
       `/servers/${serverId}/managed/boot-logs`,
       { tail }
     );
@@ -82,11 +84,12 @@ export async function getManagedSshStatus(serverId: string): Promise<ManagedSshS
 export async function setManagedSsh(
   serverId: string,
   payload: { enabled: boolean; expectedEnabled: boolean; confirm: true }
-): Promise<{ status: ManagedSshStatus; initialPassword?: string }> {
+): Promise<ManagedSshUpdateResult> {
   try {
-    const res = await apiClient.patch<
-      BaseResponse<{ status: ManagedSshStatus; initialPassword?: string }>
-    >(`/servers/${serverId}/managed/ssh`, payload);
+    const res = await apiClient.patch<BaseResponse<ManagedSshUpdateResult>>(
+      `/servers/${serverId}/managed/ssh`,
+      payload
+    );
     return res.data;
   } catch (err) {
     throw handleApiError(err);
@@ -96,9 +99,9 @@ export async function setManagedSsh(
 export async function setManagedSshKey(
   serverId: string,
   publicKey: string
-): Promise<{ ok: boolean }> {
+): Promise<ManagedActionResult> {
   try {
-    const res = await apiClient.put<BaseResponse<{ ok: boolean }>>(
+    const res = await apiClient.put<BaseResponse<ManagedActionResult>>(
       `/servers/${serverId}/managed/ssh/key`,
       { publicKey, confirm: true }
     );
@@ -111,9 +114,9 @@ export async function setManagedSshKey(
 export async function setManagedSshPassword(
   serverId: string,
   password: string
-): Promise<{ ok: boolean }> {
+): Promise<ManagedActionResult> {
   try {
-    const res = await apiClient.put<BaseResponse<{ ok: boolean }>>(
+    const res = await apiClient.put<BaseResponse<ManagedActionResult>>(
       `/servers/${serverId}/managed/ssh/password`,
       { password, confirm: true }
     );
@@ -174,13 +177,11 @@ export async function rotateManagedRuntimeCredential(
   }
 }
 
-export async function getManagedWorkloads(
-  serverId: string
-): Promise<{ workloads: ManagedWorkload[]; truncated: boolean }> {
+export async function getManagedWorkloads(serverId: string): Promise<ManagedWorkloadsResult> {
   try {
-    const res = await apiClient.get<
-      BaseResponse<{ workloads: ManagedWorkload[]; truncated: boolean }>
-    >(`/servers/${serverId}/managed/workloads`);
+    const res = await apiClient.get<BaseResponse<ManagedWorkloadsResult>>(
+      `/servers/${serverId}/managed/workloads`
+    );
     return res.data;
   } catch (err) {
     throw handleApiError(err);
@@ -219,9 +220,9 @@ export async function controlManagedWorkload(
     action: 'start' | 'stop' | 'restart' | 'delete';
     confirm: true;
   }
-): Promise<{ ok: boolean; workload?: ManagedWorkload }> {
+): Promise<ManagedWorkloadControlResult> {
   try {
-    const res = await apiClient.post<BaseResponse<{ ok: boolean; workload?: ManagedWorkload }>>(
+    const res = await apiClient.post<BaseResponse<ManagedWorkloadControlResult>>(
       `/servers/${serverId}/managed/workloads/control`,
       payload
     );
@@ -235,9 +236,9 @@ export async function getManagedWorkloadLogs(
   serverId: string,
   workloadId: string,
   tail = 100
-): Promise<{ logs: string; truncated: boolean }> {
+): Promise<ManagedLogsResult> {
   try {
-    const res = await apiClient.post<BaseResponse<{ logs: string; truncated: boolean }>>(
+    const res = await apiClient.post<BaseResponse<ManagedLogsResult>>(
       `/servers/${serverId}/managed/workloads/logs`,
       { workloadId, tail }
     );

@@ -11,7 +11,7 @@ func TestIngressClientOperations(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == "GET" && r.URL.Path == "/api/v1/dns/ingress":
+		case r.Method == "GET" && r.URL.Path == "/api/dns/ingress":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": []*IngressConnection{
@@ -23,7 +23,7 @@ func TestIngressClientOperations(t *testing.T) {
 					},
 				},
 			})
-		case r.Method == "POST" && r.URL.Path == "/api/v1/dns/ingress":
+		case r.Method == "POST" && r.URL.Path == "/api/dns/ingress":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": &IngressConnection{
@@ -33,7 +33,7 @@ func TestIngressClientOperations(t *testing.T) {
 					Status:   "provisioning",
 				},
 			})
-		case r.Method == "POST" && r.URL.Path == "/api/v1/dns/ingress/ing-1/retry":
+		case r.Method == "POST" && r.URL.Path == "/api/dns/ingress/ing-1/retry":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": &IngressConnection{
@@ -42,7 +42,7 @@ func TestIngressClientOperations(t *testing.T) {
 					Status: "reconciling",
 				},
 			})
-		case r.Method == "DELETE" && r.URL.Path == "/api/v1/dns/ingress/ing-1":
+		case r.Method == "DELETE" && r.URL.Path == "/api/dns/ingress/ing-1":
 			w.WriteHeader(http.StatusOK)
 			json.NewEncoder(w).Encode(map[string]any{"status": "success"})
 		default:
@@ -90,35 +90,35 @@ func TestActionsClientOperations(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == "GET" && r.URL.Path == "/api/v1/actions/workflows":
+		case r.Method == "GET" && r.URL.Path == "/api/actions/workflows":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": []*ActionWorkflow{
 					{ID: "wf-1", Name: "CI Test", Trigger: "push", Enabled: true},
 				},
 			})
-		case r.Method == "GET" && r.URL.Path == "/api/v1/actions/runs":
+		case r.Method == "GET" && r.URL.Path == "/api/actions/runs":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": []*ActionRun{
 					{ID: "run-1", WorkflowID: "wf-1", Name: "CI Test", Number: 1, Status: "ready"},
 				},
 			})
-		case r.Method == "POST" && r.URL.Path == "/api/v1/actions/runs/run-1/retry":
+		case r.Method == "POST" && r.URL.Path == "/api/actions/runs/run-1/retry":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": &ActionRun{
 					ID: "run-2", WorkflowID: "wf-1", Name: "CI Test", Number: 2, Status: "running",
 				},
 			})
-		case r.Method == "POST" && r.URL.Path == "/api/v1/actions/runs/run-1/cancel":
+		case r.Method == "POST" && r.URL.Path == "/api/actions/runs/run-1/cancel":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": &ActionRun{
 					ID: "run-1", WorkflowID: "wf-1", Name: "CI Test", Number: 1, Status: "cancelled",
 				},
 			})
-		case r.Method == "GET" && r.URL.Path == "/api/v1/actions/runners":
+		case r.Method == "GET" && r.URL.Path == "/api/actions/runners":
 			json.NewEncoder(w).Encode(map[string]any{
 				"status": "success",
 				"data": []*ActionRunner{

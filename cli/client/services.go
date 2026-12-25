@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	nethttp "net/http"
+	"strings"
 )
 
 func (c *Client) ListServices(environmentID string) ([]*AppService, error) {
@@ -30,7 +31,11 @@ func (c *Client) ListServices(environmentID string) ([]*AppService, error) {
 }
 
 func (c *Client) CreateService(service *AppService) (*AppService, error) {
-	resp, err := c.sendRequest("POST", "/services", service)
+	if service == nil || strings.TrimSpace(service.EnvironmentID) == "" {
+		return nil, fmt.Errorf("service and environmentId are required to create a service")
+	}
+
+	resp, err := c.sendRequest("POST", fmt.Sprintf("/environments/%s/services", service.EnvironmentID), service)
 	if err != nil {
 		return nil, err
 	}

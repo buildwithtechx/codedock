@@ -98,6 +98,7 @@ func (g *AuthGuard) validateAPIToken(c echo.Context, tokenStr string, denyAPITok
 
 	_ = g.ProjectTokens.UpdateTokenLastUsed(c.Request().Context(), token.ID)
 	c.Set("project_id", token.ProjectID)
+	c.Set("api_scopes", token.Scopes)
 
 	return &users.UserClaims{
 		UserID:   "api-token:" + token.ID,

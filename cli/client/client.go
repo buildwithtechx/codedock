@@ -39,7 +39,7 @@ func (c *Client) sendRequestWithHeaders(method, endpoint string, payload any, he
 		}
 	}
 
-	req, err := nethttp.NewRequest(method, fmt.Sprintf("%s/api/v1%s", c.BaseURL, endpoint), bytes.NewBuffer(reqBytes))
+	req, err := nethttp.NewRequest(method, fmt.Sprintf("%s/api%s", c.BaseURL, endpoint), bytes.NewBuffer(reqBytes))
 	if err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import type {
   VerifyPairingInput,
 } from '@codedock/contracts';
 import type { BaseResponse } from '#/interfaces/base';
+import type { ChatAppTestResult } from '#/interfaces/chat-apps';
 import { apiClient } from '#/lib/api-client';
 import { handleApiError } from '#/lib/error';
 
@@ -54,13 +55,9 @@ export const chatAppsService = {
     }
   },
 
-  testConnection: async (
-    id: string
-  ): Promise<BaseResponse<{ ok: boolean; status: string; checked_at: string }>> => {
+  testConnection: async (id: string): Promise<BaseResponse<ChatAppTestResult>> => {
     try {
-      return await apiClient.post<
-        BaseResponse<{ ok: boolean; status: string; checked_at: string }>
-      >(`/chat-apps/${id}/test`, {});
+      return await apiClient.post<BaseResponse<ChatAppTestResult>>(`/chat-apps/${id}/test`, {});
     } catch (error) {
       throw handleApiError(error);
     }

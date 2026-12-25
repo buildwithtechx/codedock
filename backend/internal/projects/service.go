@@ -88,6 +88,10 @@ func (s *Service) GetProject(ctx context.Context, id string) (*ProjectConfig, er
 	return s.projectRepo.Get(ctx, id)
 }
 
+func isActiveMemberStatus(status organizations.MemberStatus) bool {
+	return status == organizations.MemberStatusAccepted || status == organizations.MemberStatusActive
+}
+
 func (s *Service) HasPermission(ctx context.Context, projectID, userID string, userRole users.UserRole, minPermission organizations.MemberPermission) bool {
 	if userRole == users.UserRoleOwner || userRole == users.UserRoleAdmin {
 		return true
@@ -100,7 +104,7 @@ func (s *Service) HasPermission(ctx context.Context, projectID, userID string, u
 		return false
 	}
 	member, err := s.orgRepo.GetMember(ctx, project.OrganizationID, userID)
-	if err != nil || member == nil || member.Status != organizations.MemberStatusAccepted {
+	if err != nil || member == nil || !isActiveMemberStatus(member.Status) {
 		return false
 	}
 
@@ -124,15 +128,22 @@ func (s *Service) HasOrgPermission(ctx context.Context, orgID, userID string, us
 		return false
 	}
 	member, err := s.orgRepo.GetMember(ctx, orgID, userID)
-	if err != nil || member == nil || member.Status != organizations.MemberStatusAccepted {
+	if err != nil || member == nil || !isActiveMemberStatus(member.Status) {
 		return false
 	}
-	if minPermission != "" {
+	switch minPermission {
+	case organizations.MemberPermissionOwner:
+		return member.Permission == organizations.MemberPermissionOwner
+	case organizations.MemberPermissionAdmin:
+		return member.Permission == organizations.MemberPermissionOwner || member.Permission == organizations.MemberPermissionAdmin
+	case "":
+		return true
+	default:
 		if member.Permission != minPermission && member.Permission != organizations.MemberPermissionAdmin && member.Permission != organizations.MemberPermissionOwner {
 			return false
 		}
+		return true
 	}
-	return true
 }
 
 func (s *Service) IsMemberOrOwner(ctx context.Context, projectID string, userID string, userRole users.UserRole) bool {

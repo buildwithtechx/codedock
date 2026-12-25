@@ -206,3 +206,27 @@ export interface ServerConnectionVerdict {
   ok: boolean;
   message: string;
 }
+
+export interface ManagedLogsResult {
+  logs: string;
+  truncated: boolean;
+}
+
+export interface ManagedSshUpdateResult {
+  status: ManagedSshStatus;
+  initialPassword?: string;
+}
+
+export interface ManagedActionResult {
+  ok: boolean;
+}
+
+export interface ManagedWorkloadsResult {
+  workloads: ManagedWorkload[];
+  truncated: boolean;
+}
+
+export interface ManagedWorkloadControlResult {
+  ok: boolean;
+  workload?: ManagedWorkload;
+}

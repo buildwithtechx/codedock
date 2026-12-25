@@ -34,5 +34,6 @@ type ServerSettings struct {
 	CurrentVersion              string `json:"currentVersion"`
 	LatestVersion               string `json:"latestVersion"`
 	LastUpdateCheck             string `json:"lastUpdateCheck"`
+	ProxyErrorPage              string `json:"proxyErrorPage,omitempty"`
 	UpdatedAt                   string `json:"updatedAt"`
 }

@@ -1,5 +1,5 @@
-import type { CanvasSummary, EnvironmentCanvas } from '#/interfaces/projects';
 import type { BaseResponse } from '#/interfaces/base';
+import type { CanvasObserveResult, CanvasSummary, EnvironmentCanvas } from '#/interfaces/projects';
 import { apiClient } from '#/lib/api-client';
 import { handleApiError } from '#/lib/error';
 
@@ -34,9 +34,9 @@ export const canvasService = {
   observeResource: async (
     envId: string,
     nodeId: string
-  ): Promise<BaseResponse<{ logs: string; metrics: Record<string, unknown> }>> => {
+  ): Promise<BaseResponse<CanvasObserveResult>> => {
     try {
-      return await apiClient.get<BaseResponse<{ logs: string; metrics: Record<string, unknown> }>>(
+      return await apiClient.get<BaseResponse<CanvasObserveResult>>(
         `/environments/${envId}/canvas/observe?node=${encodeURIComponent(nodeId)}`
       );
     } catch (error) {

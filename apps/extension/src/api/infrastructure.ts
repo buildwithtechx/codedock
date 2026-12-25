@@ -1,13 +1,26 @@
-import type { CodedockMeta, CodedockServer, SystemStats, UserProfile } from '../interfaces';
-import { apiRequest } from './client';
+import type {
+  CodedockMeta,
+  CodedockOrganization,
+  CodedockServer,
+  SystemStats,
+  UserProfile,
+} from '../interfaces';
+import { apiRequest, unwrapArray, unwrapData } from './client';
 
 export const InfrastructureApi = {
   async getMeta(url: string): Promise<CodedockMeta> {
-    return await apiRequest<CodedockMeta>(url, '', '/api/meta');
+    const res = await apiRequest<unknown>(url, '', '/api/meta');
+    return unwrapData<CodedockMeta>(res);
   },
 
   async getMe(url: string, token: string): Promise<UserProfile> {
-    return await apiRequest<UserProfile>(url, token, '/api/auth/me');
+    const res = await apiRequest<unknown>(url, token, '/api/auth/me');
+    return unwrapData<UserProfile>(res);
+  },
+
+  async listOrganizations(url: string, token: string): Promise<CodedockOrganization[]> {
+    const res = await apiRequest<unknown>(url, token, '/api/organizations');
+    return unwrapArray<CodedockOrganization>(res);
   },
 
   async startDeviceAuth(
@@ -21,20 +34,11 @@ export const InfrastructureApi = {
     expiresIn: number;
     interval: number;
   }> {
-    const res = await apiRequest<{
-      data: {
-        deviceCode: string;
-        userCode: string;
-        verificationUri: string;
-        verificationUriComplete: string;
-        expiresIn: number;
-        interval: number;
-      };
-    }>(url, '', '/api/auth/device/code', {
+    const res = await apiRequest<unknown>(url, '', '/api/auth/device/code', {
       method: 'POST',
       body: JSON.stringify({ clientName }),
     });
-    return res.data;
+    return unwrapData(res);
   },
 
   async pollDeviceToken(
@@ -46,23 +50,16 @@ export const InfrastructureApi = {
     email?: string;
     name?: string;
   }> {
-    const res = await apiRequest<{
-      data: {
-        status: 'pending' | 'approved' | 'denied';
-        token?: string;
-        email?: string;
-        name?: string;
-      };
-    }>(url, '', '/api/auth/device/token', {
+    const res = await apiRequest<unknown>(url, '', '/api/auth/device/token', {
       method: 'POST',
       body: JSON.stringify({ deviceCode }),
     });
-    return res.data;
+    return unwrapData(res);
   },
 
   async listServers(url: string, token: string): Promise<CodedockServer[]> {
-    const res = await apiRequest<CodedockServer[]>(url, token, '/api/servers');
-    return Array.isArray(res) ? res : [];
+    const res = await apiRequest<unknown>(url, token, '/api/servers');
+    return unwrapArray<CodedockServer>(res);
   },
 
   async testServerSSH(
@@ -70,14 +67,24 @@ export const InfrastructureApi = {
     token: string,
     serverId: string
   ): Promise<{ success: boolean; message?: string }> {
-    return await apiRequest(url, token, '/api/servers/test-ssh', {
-      method: 'POST',
-      body: JSON.stringify({ serverId }),
-    });
+    const res = await apiRequest<{ success?: boolean; status?: string; message?: string }>(
+      url,
+      token,
+      '/api/servers/test-ssh',
+      {
+        method: 'POST',
+        body: JSON.stringify({ serverId }),
+      }
+    );
+    return {
+      success: res?.success ?? res?.status === 'success',
+      message: res?.message,
+    };
   },
 
   async getSystemStats(url: string, token: string): Promise<SystemStats> {
-    return await apiRequest<SystemStats>(url, token, '/api/system/stats');
+    const res = await apiRequest<unknown>(url, token, '/api/system/stats');
+    return unwrapData<SystemStats>(res);
   },
 
   async askAiAssistant(
@@ -90,15 +97,7 @@ export const InfrastructureApi = {
     model?: string;
     steps?: Array<{ id: string; tool: string; label: string; status: string }>;
   }> {
-    const res = await apiRequest<{
-      data?: {
-        reply: string;
-        provider?: string;
-        model?: string;
-        steps?: Array<{ id: string; tool: string; label: string; status: string }>;
-      };
-      reply?: string;
-    }>(url, token, '/api/ai/assistant/chat', {
+    const res = await apiRequest<unknown>(url, token, '/api/ai/assistant/chat', {
       method: 'POST',
       body: JSON.stringify({
         messages: [{ role: 'user', content: prompt }],
@@ -106,7 +105,15 @@ export const InfrastructureApi = {
         currentPath: '/vscode',
       }),
     });
-    if (res?.data) return res.data;
-    return { reply: res?.reply || 'No response returned from Codedock Copilot.' };
+    const data = unwrapData<{
+      reply?: string;
+      provider?: string;
+      model?: string;
+      steps?: Array<{ id: string; tool: string; label: string; status: string }>;
+    }>(res);
+    return {
+      ...data,
+      reply: data?.reply || 'No response returned from Codedock Copilot.',
+    };
   },
 };

@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,8 +13,8 @@ var aiCmd = &cobra.Command{
 	Use:   "ai [prompt...]",
 	Short: "Ask the instance-aware Codedock AI Copilot to inspect resources or propose actions",
 	Args:  cobra.MinimumNArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		runAIAsk(strings.Join(args, " "))
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runAIAsk(strings.Join(args, " "))
 	},
 }
 
@@ -23,8 +22,8 @@ var aiAskCmd = &cobra.Command{
 	Use:   "ask [prompt...]",
 	Short: "Send a prompt to the Codedock AI Copilot",
 	Args:  cobra.MinimumNArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		runAIAsk(strings.Join(args, " "))
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runAIAsk(strings.Join(args, " "))
 	},
 }
 
@@ -32,26 +31,38 @@ var aiConfirmCmd = &cobra.Command{
 	Use:   "confirm <action-id>",
 	Short: "Approve and execute a pending AI action by ID",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		c := getClient()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		res, err := c.ConfirmAIAction(args[0])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error confirming action: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error confirming action: %w", err)
+		}
+		if flagJSON {
+			return outputJSON(res)
 		}
 		fmt.Printf("Action %s executed successfully.\n", args[0])
 		if tool, ok := res["tool"].(string); ok && tool != "" {
 			fmt.Printf("Tool: %s\n", tool)
 		}
+		return nil
 	},
 }
 
-func runAIAsk(prompt string) {
-	c := getClient()
+func runAIAsk(prompt string) error {
+	c, err := getClient()
+	if err != nil {
+		return err
+	}
 	resp, err := c.AskAI(prompt, aiModeFlag)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error querying Codedock AI: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("error querying Codedock AI: %w", err)
+	}
+
+	if flagJSON {
+		return outputJSON(resp)
 	}
 
 	if len(resp.Steps) > 0 {
@@ -71,6 +82,7 @@ func runAIAsk(prompt string) {
 			fmt.Printf("    Run: codedock ai confirm %s\n", a.ActionID)
 		}
 	}
+	return nil
 }
 
 func init() {

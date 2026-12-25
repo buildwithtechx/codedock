@@ -67,6 +67,17 @@ func startServer() {
 	} else {
 		traefikMgr.SetLogDir(traefikLogDir)
 	}
+	traefikDynamicDir := os.Getenv("CODEDOCK_TRAEFIK_DYNAMIC_DIR")
+	if traefikDynamicDir == "" {
+		traefikDynamicDir = networking.DynamicDir
+	}
+	if abs, err := filepath.Abs(traefikDynamicDir); err == nil {
+		traefikDynamicDir = abs
+	}
+	traefikMgr.SetDynamicDir(traefikDynamicDir)
+	if err := networking.EnsureTraefikErrorPages(traefikMgr.DynamicDir(), config.Get().Server.Port); err != nil {
+		slog.Warn("failed to write Traefik error page config", "err", err)
+	}
 	if err := traefikMgr.EnsureTraefikRunning(context.Background()); err != nil {
 		slog.Warn("failed to start Traefik proxy", "err", err)
 	}

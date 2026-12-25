@@ -274,3 +274,8 @@ export interface DeploymentFailureExplanation {
   relatedLogLines: string[];
 }
 export type ExplainDeploymentResponse = BaseResponse<DeploymentFailureExplanation>;
+
+export interface RuntimeOperationStatus {
+  status: string;
+  error: string;
+}

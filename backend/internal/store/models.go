@@ -1175,6 +1175,7 @@ type ServerSetting struct {
 	NamecheapClientIp           string         `json:"namecheap_client_ip"`
 	SpaceshipApiKey             string         `json:"spaceship_api_key"`
 	SpaceshipApiSecret          string         `json:"spaceship_api_secret"`
+	ProxyErrorPage              string         `json:"proxy_error_page"`
 }
 
 type ServerlessFunctionsCode struct {

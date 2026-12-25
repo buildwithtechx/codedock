@@ -18,18 +18,23 @@ var secretsCmd = &cobra.Command{
 var secretsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List secrets for a project",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		if projectID == "" {
-			fmt.Println("Error: --project flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--project flag is required")
 		}
 
-		client := getClient()
-		secrets, err := client.GetSecrets(projectID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing secrets: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		secrets, err := c.GetSecrets(projectID)
+		if err != nil {
+			return fmt.Errorf("error listing secrets: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(secrets)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -37,7 +42,7 @@ var secretsListCmd = &cobra.Command{
 		for k, v := range secrets {
 			fmt.Fprintf(w, "%s\t%s\n", k, v)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
@@ -45,29 +50,35 @@ var secretsSetCmd = &cobra.Command{
 	Use:   "set [KEY=VALUE...]",
 	Short: "Set secrets for a project",
 	Args:  cobra.MinimumNArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		if projectID == "" {
-			fmt.Println("Error: --project flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--project flag is required")
 		}
 
 		req := make(pkgclient.SetEnvVarsRequest)
 		for _, arg := range args {
 			parts := strings.SplitN(arg, "=", 2)
 			if len(parts) != 2 {
-				fmt.Printf("Error: invalid format for secret: %s. Expected KEY=VALUE\n", arg)
-				os.Exit(1)
+				return fmt.Errorf("invalid format for secret %q: expected KEY=VALUE", arg)
 			}
 			req[parts[0]] = parts[1]
 		}
 
-		client := getClient()
-		if err := client.SetSecrets(projectID, req); err != nil {
-			fmt.Printf("Error setting secrets: %v\n", err)
-			os.Exit(1)
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.SetSecrets(projectID, req); err != nil {
+			return fmt.Errorf("error setting secrets: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"projectId": projectID, "updated": len(req)})
+		}
+
 		fmt.Println("Secrets set successfully")
+		return nil
 	},
 }
 

@@ -10,31 +10,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   go:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.work
-      - run: test -z "$(gofmt -l backend cli types)"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build:dashboard
-      - run: npm run build:daemon
-      - run: npm run build:cli
-      - name: Verify standalone module isolation (GOWORK=off)
-        run: |
-          (cd types && GOWORK=off go test ./...)
-          (cd cli && GOWORK=off go build . && GOWORK=off go test ./...)
-      - run: go vet ./types/... ./cli/... ./backend/...
-      - run: go test -race ./types/... ./cli/... ./backend/...
-
-  go-postgres:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -57,13 +38,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
+      - run: test -z "$(gofmt -l backend cli types)"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build:dashboard
-      - run: go test -race ./backend/...
+      - run: npm run build:daemon
+      - run: npm run build:cli
+      - name: Verify standalone module isolation (GOWORK=off)
+        run: |
+          (cd types && GOWORK=off go test ./...)
+          (cd cli && GOWORK=off go build . && GOWORK=off go test ./...)
+      - run: go vet ./types/... ./cli/... ./backend/...
+      - run: go test -race ./types/... ./cli/... ./backend/...
 
   typescript:
     runs-on: ubuntu-latest
@@ -77,10 +66,14 @@ jobs:
       - run: npm run format
       - run: npm run typecheck
       - run: npm run build:dashboard
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.work
-      - run: npm run test
+      - name: Run TypeScript workspace tests
+        run: |
+          npm run test --workspace=@codedock/contracts
+          npm run test --workspace=@codedock/core
+          npm run test --workspace=@codedock/dashboard
+          npm run test --workspace=@codedock/sdk
+          npm run test --workspace=@codedock/setup
+          npm run test --workspace=@codedock/ui
 
   websites:
     runs-on: ubuntu-latest

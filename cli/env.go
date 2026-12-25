@@ -18,18 +18,23 @@ var envCmd = &cobra.Command{
 var envListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List environments for a project",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		if projectID == "" {
-			fmt.Println("Error: --project flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--project flag is required")
 		}
 
-		client := getClient()
-		envs, err := client.ListEnvironments(projectID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing environments: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		envs, err := c.ListEnvironments(projectID)
+		if err != nil {
+			return fmt.Errorf("error listing environments: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(envs)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -37,49 +42,65 @@ var envListCmd = &cobra.Command{
 		for _, e := range envs {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%v\n", e.ID, e.ProjectID, e.Name, e.IsDefault)
 		}
-		w.Flush()
+		return w.Flush()
 	},
 }
 
 var envCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create an environment",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, _ := cmd.Flags().GetString("project")
 		name, _ := cmd.Flags().GetString("name")
 		isDefault, _ := cmd.Flags().GetBool("default")
 
 		if projectID == "" || name == "" {
-			fmt.Println("Error: --project and --name flags are required")
-			os.Exit(1)
+			return fmt.Errorf("--project and --name flags are required")
 		}
 
-		client := getClient()
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
 		req := &pkgclient.EnvironmentConfig{
 			Name:      name,
 			IsDefault: isDefault,
 		}
 
-		created, err := client.CreateEnvironment(projectID, req)
+		created, err := c.CreateEnvironment(projectID, req)
 		if err != nil {
-			fmt.Printf("Error creating environment: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error creating environment: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(created)
+		}
+
 		fmt.Printf("Environment %s created successfully with ID: %s\n", created.Name, created.ID)
+		return nil
 	},
 }
 
 var envDestroyCmd = &cobra.Command{
-	Use:   "destroy [id]",
-	Short: "Destroy an environment",
-	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		if err := client.DeleteEnvironment(args[0]); err != nil {
-			fmt.Printf("Error destroying environment: %v\n", err)
-			os.Exit(1)
+	Use:     "destroy [id]",
+	Aliases: []string{"delete"},
+	Short:   "Destroy an environment",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.DeleteEnvironment(args[0]); err != nil {
+			return fmt.Errorf("error destroying environment: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": args[0], "deleted": true})
+		}
+
 		fmt.Printf("Environment %s destroyed successfully\n", args[0])
+		return nil
 	},
 }
 

@@ -87,6 +87,20 @@ func (h *DeploymentHandler) authorizeDeployment(c echo.Context, id string) (*Dep
 	if !ok {
 		return nil, utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
+	if role == "token" {
+		boundProjectID, _ := c.Get("project_id").(string)
+		if boundProjectID == "" {
+			return nil, utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		}
+		dep, err := h.service.GetDeployment(c.Request().Context(), id)
+		if err != nil || dep == nil {
+			return nil, utils.Error(c, http.StatusNotFound, "deployment not found")
+		}
+		if dep.ProjectID != boundProjectID {
+			return nil, utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		}
+		return dep, nil
+	}
 	isAdmin := role == "admin" || role == "owner"
 	dep, err := h.service.GetDeploymentForUser(c.Request().Context(), id, userID, isAdmin)
 	if err != nil || dep == nil {
@@ -118,6 +132,9 @@ func (h *DeploymentHandler) ListProjectDeployments(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing project id")
 	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	if limit <= 0 {
+		limit = 50
+	}
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 
 	filter := DeploymentListFilter{
@@ -142,6 +159,9 @@ func (h *DeploymentHandler) ListServiceDeployments(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing serviceId parameter")
 	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	if limit <= 0 {
+		limit = 50
+	}
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 
 	deps, total, err := h.service.ListByService(c.Request().Context(), serviceID, limit, offset)

@@ -19,12 +19,18 @@ var serverCmd = &cobra.Command{
 var serverListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List servers",
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		servers, err := client.ListServers()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error listing servers: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		servers, err := c.ListServers()
+		if err != nil {
+			return fmt.Errorf("error listing servers: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(servers)
 		}
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
@@ -40,14 +46,49 @@ var serverListCmd = &cobra.Command{
 			}
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", s.ID, s.Name, host, serverType, s.Status)
 		}
-		w.Flush()
+		return w.Flush()
+	},
+}
+
+var serverGetCmd = &cobra.Command{
+	Use:   "get [id]",
+	Short: "Get details for a server",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
+		s, err := c.GetServer(args[0])
+		if err != nil {
+			return fmt.Errorf("error getting server: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(s)
+		}
+
+		host := s.IPAddress
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		serverType := "Remote SSH"
+		if s.IsLocal {
+			serverType = "Local Docker"
+		}
+		fmt.Printf("ID:     %s\n", s.ID)
+		fmt.Printf("Name:   %s\n", s.Name)
+		fmt.Printf("Host:   %s\n", host)
+		fmt.Printf("Type:   %s\n", serverType)
+		fmt.Printf("Status: %s\n", s.Status)
+		return nil
 	},
 }
 
 var serverCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a server",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		ip, _ := cmd.Flags().GetString("ip")
 		port, _ := cmd.Flags().GetInt("port")
@@ -56,8 +97,7 @@ var serverCreateCmd = &cobra.Command{
 		isLocal, _ := cmd.Flags().GetBool("is-local")
 
 		if name == "" {
-			fmt.Println("Error: --name flag is required")
-			os.Exit(1)
+			return fmt.Errorf("--name flag is required")
 		}
 		if ip == "" {
 			ip = "127.0.0.1"
@@ -69,8 +109,11 @@ var serverCreateCmd = &cobra.Command{
 			user = "root"
 		}
 
-		client := getClient()
-		server, err := client.CreateServer(&pkgclient.CreateServerRequest{
+		c, err := getClient()
+		if err != nil {
+			return err
+		}
+		server, err := c.CreateServer(&pkgclient.CreateServerRequest{
 			Name:      name,
 			IPAddress: ip,
 			IsLocal:   isLocal,
@@ -80,10 +123,15 @@ var serverCreateCmd = &cobra.Command{
 			SSHKey:    key,
 		})
 		if err != nil {
-			fmt.Printf("Error creating server: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error creating server: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(server)
+		}
+
 		fmt.Printf("Server %s created successfully with ID: %s\n", server.Name, server.ID)
+		return nil
 	},
 }
 
@@ -91,13 +139,21 @@ var serverDeleteCmd = &cobra.Command{
 	Use:   "delete [id]",
 	Short: "Delete a server",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		if err := client.DeleteServer(args[0]); err != nil {
-			fmt.Printf("Error deleting server: %v\n", err)
-			os.Exit(1)
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
+		if err != nil {
+			return err
 		}
+		if err := c.DeleteServer(args[0]); err != nil {
+			return fmt.Errorf("error deleting server: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{"id": args[0], "deleted": true})
+		}
+
 		fmt.Printf("Server %s deleted successfully\n", args[0])
+		return nil
 	},
 }
 
@@ -105,12 +161,20 @@ var serverNetworkCmd = &cobra.Command{
 	Use:   "network [id]",
 	Short: "Show a server's outbound network settings",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		settings, err := getClient().GetServerNetworkSettings(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error loading network settings: %v\n", err)
-			os.Exit(1)
+			return err
 		}
+		settings, err := c.GetServerNetworkSettings(args[0])
+		if err != nil {
+			return fmt.Errorf("error loading network settings: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(settings)
+		}
+
 		internet := "unknown"
 		if settings.InternetAccess != nil {
 			internet = "disabled"
@@ -134,6 +198,7 @@ var serverNetworkCmd = &cobra.Command{
 		if settings.Revision != "" {
 			fmt.Printf("Revision:         %s\n", settings.Revision)
 		}
+		return nil
 	},
 }
 
@@ -141,12 +206,14 @@ var serverNetworkSetCmd = &cobra.Command{
 	Use:   "set [id]",
 	Short: "Update a server's outbound network settings",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		client := getClient()
-		current, err := client.GetServerNetworkSettings(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error loading network settings: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+		current, err := c.GetServerNetworkSettings(args[0])
+		if err != nil {
+			return fmt.Errorf("error loading network settings: %w", err)
 		}
 		internet := current.InternetAccess == nil || *current.InternetAccess
 		if cmd.Flags().Changed("internet") {
@@ -162,10 +229,9 @@ var serverNetworkSetCmd = &cobra.Command{
 			}
 		}
 		if confirm, _ := cmd.Flags().GetBool("confirm"); !confirm {
-			fmt.Println("Refusing to change outbound settings without --confirm")
-			os.Exit(1)
+			return fmt.Errorf("refusing to change outbound settings without --confirm")
 		}
-		updated, err := client.UpdateServerNetworkSettings(args[0], &pkgclient.UpdateServerNetworkSettingsRequest{
+		updated, err := c.UpdateServerNetworkSettings(args[0], &pkgclient.UpdateServerNetworkSettingsRequest{
 			InternetAccess:         internet,
 			ExpectedInternetAccess: current.InternetAccess == nil || *current.InternetAccess,
 			Egress:                 egress,
@@ -173,10 +239,15 @@ var serverNetworkSetCmd = &cobra.Command{
 			Confirm:                true,
 		})
 		if err != nil {
-			fmt.Printf("Error updating network settings: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("error updating network settings: %w", err)
 		}
+
+		if flagJSON {
+			return outputJSON(updated)
+		}
+
 		fmt.Printf("Network settings updated for server %s (%d egress entries)\n", args[0], len(updated.Egress))
+		return nil
 	},
 }
 
@@ -192,6 +263,7 @@ func init() {
 	serverNetworkSetCmd.Flags().Bool("confirm", false, "Confirm the outbound change")
 	serverNetworkCmd.AddCommand(serverNetworkSetCmd)
 	serverCmd.AddCommand(serverListCmd)
+	serverCmd.AddCommand(serverGetCmd)
 	serverCmd.AddCommand(serverCreateCmd)
 	serverCmd.AddCommand(serverDeleteCmd)
 	serverCmd.AddCommand(serverNetworkCmd)

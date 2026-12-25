@@ -3,11 +3,13 @@ import type {
   CreateDatabaseRequest,
   CreateDatabaseResponse,
   DatabaseQueryResponseType,
+  DatabaseTableDataPage,
   DeleteDatabaseResponse,
   GetDatabaseResponse,
   GetDatabasesResponse,
   ImportDatabaseRequest,
   ListTablesResponse,
+  RevealedDatabaseCredentials,
   TableRowPayload,
 } from '#/interfaces/databases';
 import { apiClient } from '#/lib/api-client';
@@ -38,9 +40,9 @@ export const databasesService = {
     }
   },
 
-  revealCredentials: async (id: string): Promise<{ password?: string }> => {
+  revealCredentials: async (id: string): Promise<RevealedDatabaseCredentials> => {
     try {
-      const res = await apiClient.post<BaseResponse<{ password?: string }>>(
+      const res = await apiClient.post<BaseResponse<RevealedDatabaseCredentials>>(
         `/databases/${id}/credentials/reveal`
       );
       return res.data || {};
@@ -265,13 +267,9 @@ export const databasesService = {
         limit: String(limit),
         offset: String(offset),
       });
-      const response = await apiClient.get<
-        BaseResponse<{
-          rows?: Record<string, unknown>[];
-          columns?: string[];
-          rowCount?: number;
-        }>
-      >(`/databases/${id}/data/${encodeURIComponent(table)}?${params.toString()}`);
+      const response = await apiClient.get<BaseResponse<DatabaseTableDataPage>>(
+        `/databases/${id}/data/${encodeURIComponent(table)}?${params.toString()}`
+      );
       const payload = response.data;
       const rows = payload?.rows ?? [];
       const columns = payload?.columns ?? [];

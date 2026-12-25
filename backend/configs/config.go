@@ -50,7 +50,7 @@ func Load() *Config {
 			HTTPPort:       getEnvInt("CODEDOCK_TRAEFIK_HTTP_PORT", 80),
 			HTTPSPort:      getEnvInt("CODEDOCK_TRAEFIK_HTTPS_PORT", 443),
 			APIPort:        getEnvInt("CODEDOCK_TRAEFIK_API_PORT", 8082),
-			Image:          getEnv("CODEDOCK_TRAEFIK_IMAGE", "traefik:v3.6"),
+			Image:          getEnv("CODEDOCK_TRAEFIK_IMAGE", "traefik:v3.8"),
 			DockerHost:     getEnv("CODEDOCK_TRAEFIK_DOCKER_HOST", ""),
 			TrustedProxies: getEnvSlice("CODEDOCK_EDGE_TRUSTED_PROXIES"),
 			RealIPHeader:   getEnv("CODEDOCK_EDGE_REAL_IP_HEADER", ""),

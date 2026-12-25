@@ -1,5 +1,10 @@
 import type { BaseResponse } from '#/interfaces/base';
-import type { ActIssueOutcome, ActIssuePayload, AttentionFeed } from '#/interfaces/issues';
+import type {
+  ActIssueOutcome,
+  ActIssuePayload,
+  AttentionFeed,
+  ClearIssueHistoryResult,
+} from '#/interfaces/issues';
 import { apiClient } from '#/lib/api-client';
 import { handleApiError } from '#/lib/error';
 
@@ -59,9 +64,9 @@ export const issuesService = {
     }
   },
 
-  clearHistory: async (organizationId: string): Promise<BaseResponse<{ deleted: number }>> => {
+  clearHistory: async (organizationId: string): Promise<BaseResponse<ClearIssueHistoryResult>> => {
     try {
-      return await apiClient.delete<BaseResponse<{ deleted: number }>>(
+      return await apiClient.delete<BaseResponse<ClearIssueHistoryResult>>(
         `/organizations/${organizationId}/attention/history`
       );
     } catch (error) {

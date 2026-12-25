@@ -12,14 +12,28 @@ var statusCmd = &cobra.Command{
 	Use:   "status [service-id]",
 	Short: "Check the status of an application service and its recent deployments",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		serviceID := args[0]
-		client := getClient()
-
-		service, err := client.GetService(serviceID)
+		c, err := getClient()
 		if err != nil {
-			fmt.Printf("Error retrieving service status: %v\n", err)
-			os.Exit(1)
+			return err
+		}
+
+		service, err := c.GetService(serviceID)
+		if err != nil {
+			return fmt.Errorf("error retrieving service status: %w", err)
+		}
+
+		deployments, err := c.ListDeployments(serviceID)
+		if err != nil {
+			return fmt.Errorf("error retrieving deployments: %w", err)
+		}
+
+		if flagJSON {
+			return outputJSON(map[string]any{
+				"service":     service,
+				"deployments": deployments,
+			})
 		}
 
 		fmt.Printf("Service:       %s (%s)\n", service.Name, service.ID)
@@ -34,8 +48,7 @@ var statusCmd = &cobra.Command{
 		fmt.Printf("Updated At:    %s\n", service.UpdatedAt.Format("2006-01-02 15:04:05"))
 		fmt.Println()
 
-		deployments, err := client.ListDeployments(serviceID)
-		if err == nil && len(deployments) > 0 {
+		if len(deployments) > 0 {
 			fmt.Println("Recent Deployments:")
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 4, ' ', 0)
 			fmt.Fprintln(w, "ID\tSTATUS\tBRANCH\tCOMMIT\tCREATED")
@@ -45,10 +58,11 @@ var statusCmd = &cobra.Command{
 				createdAt := d.CreatedAt.Format("2006-01-02 15:04:05")
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", d.ID, d.Status, d.Branch, d.CommitHash, createdAt)
 			}
-			w.Flush()
-		} else {
-			fmt.Println("No deployments found for this service.")
+			return w.Flush()
 		}
+
+		fmt.Println("No deployments found for this service.")
+		return nil
 	},
 }
 

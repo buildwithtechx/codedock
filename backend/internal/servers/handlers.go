@@ -15,8 +15,9 @@ type AuditLogger interface {
 }
 
 type Handler struct {
-	service Service
-	audit   AuditLogger
+	service    Service
+	audit      AuditLogger
+	hostRunner HostRunner
 	*managed.ControlsHandler
 }
 
@@ -24,7 +25,14 @@ func NewHandler(service Service, audit AuditLogger) *Handler {
 	return &Handler{
 		service:         service,
 		audit:           audit,
+		hostRunner:      NewDefaultHostRunner(nil),
 		ControlsHandler: managed.NewControlsHandler(),
+	}
+}
+
+func (h *Handler) SetHostRunner(runner HostRunner) {
+	if runner != nil {
+		h.hostRunner = runner
 	}
 }
 
@@ -160,6 +168,38 @@ func (h *Handler) TestSSH(c echo.Context) error {
 	var req TestSSHRequest
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid request payload")
+	}
+
+	if req.SSHHost == "" && req.ServerID != "" {
+		userID, _, ok := utils.ExtractUser(c)
+		if !ok {
+			return utils.Error(c, http.StatusUnauthorized, "unauthorized")
+		}
+		srv, err := h.service.GetServer(c.Request().Context(), req.ServerID, userID)
+		if err != nil {
+			if utils.IsForbidden(err) || err == ErrServerUnauthorized {
+				return utils.Error(c, http.StatusForbidden, "server access denied")
+			}
+			if utils.IsNotFound(err) || err == ErrServerNotFound {
+				return utils.Error(c, http.StatusNotFound, "server not found")
+			}
+			return utils.Error(c, http.StatusInternalServerError, err.Error())
+		}
+		if srv == nil {
+			return utils.Error(c, http.StatusNotFound, "server not found")
+		}
+		if srv.IsLocal {
+			return utils.Error(c, http.StatusBadRequest, "local control plane does not use SSH")
+		}
+		req.SSHHost = srv.SSHHost
+		if req.SSHHost == "" {
+			req.SSHHost = srv.IPAddress
+		}
+		req.SSHPort = srv.SSHPort
+		req.SSHUser = srv.SSHUser
+		req.SSHKey = srv.SSHKey
+		req.SSHPrivateKey = srv.SSHPrivateKey
+		req.SSHPassword = srv.SSHPassword
 	}
 
 	if err := h.service.TestSSH(c.Request().Context(), req); err != nil {

@@ -66,3 +66,18 @@ export interface ScaleDatabaseReviewInput {
 export interface ApplyDatabaseScaleInput {
   confirmation: string;
 }
+
+export interface ClusterDatabaseCredentials {
+  username: string;
+  password: string;
+  host: string;
+  port: number;
+}
+
+export interface ClusterDatabaseBackup {
+  name: string;
+  phase: string;
+  startedAt: string;
+  stoppedAt: string;
+  error: string;
+}

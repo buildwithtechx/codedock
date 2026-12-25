@@ -7,6 +7,7 @@ var (
 	ErrProjectNotFound         = errors.New("project not found")
 	ErrOrganizationIDRequired  = errors.New("organization id is required")
 	ErrTokenInvalid            = errors.New("valid token with projectId and name required")
+	ErrInvalidTokenScope       = errors.New("invalid project token scope")
 	ErrEnvironmentNameRequired = errors.New("project id and environment name required")
 	ErrEnvironmentIDRequired   = errors.New("environment id is required")
 	ErrServiceIDRequired       = errors.New("service id is required")
