@@ -152,6 +152,19 @@ func (d *dockerDeployer) buildContainerConfig(dbConfig *Database) (string, []str
 		resolved := strings.ReplaceAll(ev, "${db.password}", dbConfig.Password)
 		resolved = strings.ReplaceAll(resolved, "${db.username}", dbConfig.Username)
 		resolved = strings.ReplaceAll(resolved, "${db.database_name}", dbConfig.DatabaseName)
+		// Normalize one-click template placeholders when provisioning standalone databases.
+		resolved = strings.ReplaceAll(resolved, "${secret:DB_PASSWORD}", dbConfig.Password)
+		resolved = strings.ReplaceAll(resolved, "${secret:ROOT_PASSWORD}", dbConfig.Password)
+		switch {
+		case resolved == "POSTGRES_USER=codedock" && dbConfig.Username != "":
+			resolved = "POSTGRES_USER=" + dbConfig.Username
+		case resolved == "POSTGRES_DB=app" && dbConfig.DatabaseName != "":
+			resolved = "POSTGRES_DB=" + dbConfig.DatabaseName
+		case resolved == "MARIADB_USER=codedock" && dbConfig.Username != "":
+			resolved = "MARIADB_USER=" + dbConfig.Username
+		case resolved == "MARIADB_DATABASE=app" && dbConfig.DatabaseName != "":
+			resolved = "MARIADB_DATABASE=" + dbConfig.DatabaseName
+		}
 		envVars = append(envVars, resolved)
 	}
 
