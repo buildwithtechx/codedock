@@ -30,6 +30,12 @@ func TestErrorPageRouteReturnsHTMLAndJSON(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("expected Cache-Control no-store, got %q", got)
 	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("expected X-Content-Type-Options nosniff, got %q", got)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "default-src 'none'") {
+		t.Fatalf("expected restrictive Content-Security-Policy header, got %q", got)
+	}
 	if !strings.Contains(rec.Body.String(), "demo.example.com") || !strings.Contains(rec.Body.String(), "Bad Gateway") {
 		t.Fatalf("unexpected HTML body: %s", rec.Body.String())
 	}

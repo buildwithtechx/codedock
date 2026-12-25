@@ -161,6 +161,8 @@ func registerErrorPageRoute(router *echo.Echo, settingsSvc *settingsmodule.Setti
 		}
 
 		c.Response().Header().Set("Cache-Control", "no-store")
+		c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+		c.Response().Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		if prefersJSON(c.Request().Header.Get("Accept")) {
 			info := networking.ResolveErrorPage(kind, rawHost)
 			return c.JSON(info.StatusCode, map[string]any{
