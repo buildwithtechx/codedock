@@ -89,6 +89,10 @@ func hasMatchingScope(scopes []string, required string) bool {
 			if s == "domains:delete" || s == "domain:manage" {
 				return true
 			}
+		case "domains:delete":
+			if s == "domain:manage" {
+				return true
+			}
 		case "deployments:read":
 			if s == "deployments:trigger" || s == "deploy:manage" {
 				return true

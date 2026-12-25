@@ -85,10 +85,35 @@ func (h *LifecycleHandler) TriggerProject(c echo.Context) error {
 	})
 }
 
+func (h *LifecycleHandler) authorizeDeploymentProject(c echo.Context, id string) error {
+	_, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
+	}
+	if role != "token" && role != "api" {
+		return nil
+	}
+	boundProjectID, _ := c.Get("project_id").(string)
+	if boundProjectID == "" {
+		return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+	}
+	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	if err != nil || dep == nil {
+		return utils.Error(c, http.StatusNotFound, "deployment not found")
+	}
+	if dep.ProjectID != boundProjectID {
+		return utils.Error(c, http.StatusForbidden, "api token not authorized for this project")
+	}
+	return nil
+}
+
 func (h *LifecycleHandler) Rollback(c echo.Context) error {
 	id := c.Param("id")
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
+	}
+	if err := h.authorizeDeploymentProject(c, id); err != nil {
+		return err
 	}
 
 	var req RollbackRequest
@@ -117,6 +142,9 @@ func (h *LifecycleHandler) Retry(c echo.Context) error {
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
+	if err := h.authorizeDeploymentProject(c, id); err != nil {
+		return err
+	}
 
 	dep, err := h.service.Retry(c.Request().Context(), id)
 	if err != nil {
@@ -141,6 +169,9 @@ func (h *LifecycleHandler) TogglePin(c echo.Context) error {
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
+	if err := h.authorizeDeploymentProject(c, id); err != nil {
+		return err
+	}
 
 	pinned, err := h.service.TogglePin(c.Request().Context(), id)
 	if err != nil {
@@ -157,6 +188,9 @@ func (h *LifecycleHandler) Cancel(c echo.Context) error {
 	id := c.Param("id")
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
+	}
+	if err := h.authorizeDeploymentProject(c, id); err != nil {
+		return err
 	}
 
 	err := h.service.Cancel(c.Request().Context(), id)
