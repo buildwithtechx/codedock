@@ -1,6 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@codedock/ui/button';
-import { apiClient } from '#/lib/api-client';
+import { useUpdateBackupRecordProtection } from '#/hooks/use-backups';
 
 export function BackupRecordProtection({
   recordId,
@@ -9,26 +8,20 @@ export function BackupRecordProtection({
   recordId: string;
   until?: number;
 }) {
-  const client = useQueryClient();
   const protectedRecord = until * 1000 > Date.now();
-  const update = useMutation({
-    mutationFn: () =>
-      apiClient.put(`/backup-records/${recordId}/protection`, {
-        protectedUntil: protectedRecord ? 0 : Math.floor(Date.now() / 1000) + 30 * 86400,
-      }),
-    onSuccess: () =>
-      client.invalidateQueries({
-        predicate: (query) =>
-          query.queryKey.some((key) => typeof key === 'string' && key.includes('backup')),
-      }),
-  });
+  const update = useUpdateBackupRecordProtection();
   return (
     <div className="space-y-1">
       <Button
         variant="outline"
         size="sm"
         disabled={update.isPending}
-        onClick={() => update.mutate()}
+        onClick={() =>
+          update.mutate({
+            recordId,
+            protectedUntil: protectedRecord ? 0 : Math.floor(Date.now() / 1000) + 30 * 86400,
+          })
+        }
       >
         {protectedRecord ? 'Remove protection' : 'Protect 30 days'}
       </Button>

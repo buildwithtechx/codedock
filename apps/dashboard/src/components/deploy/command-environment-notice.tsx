@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
-import { apiClient } from '#/lib/api-client';
+import { useMigrateCommandEnv } from '#/hooks/use-projects';
 import { inspectCommandEnvironment } from '#/services/command-environment';
 
 type Commands = Partial<Record<'installCommand' | 'buildCommand' | 'startCommand', string | null>>;
@@ -20,6 +20,7 @@ export function CommandEnvironmentNotice({
   onMigrated,
   migrateDraft,
 }: CommandEnvironmentNoticeProps) {
+  const migrateCommandEnv = useMigrateCommandEnv();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,11 +56,12 @@ export function CommandEnvironmentNotice({
           variables
         );
       } else if (projectId) {
-        const response = await apiClient.post<{ data: { commands: Record<string, string> } }>(
-          `/projects/${encodeURIComponent(projectId)}/env/migrate-commands`,
-          { environment: 'production', serviceId, commands: selected }
-        );
-        const updatedCommands = response?.data?.commands || {};
+        const updatedCommands = await migrateCommandEnv.mutateAsync({
+          projectId,
+          environment: 'production',
+          serviceId,
+          commands: selected,
+        });
         await onMigrated?.(updatedCommands);
       }
     } catch (cause) {

@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Node } from '@xyflow/react';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
-import { useExecuteResourceAction, useObserveCanvasResource } from '#/hooks/use-canvas';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import {
+  useExecuteResourceAction,
+  useGetCanvasResourceDetails,
+  useObserveCanvasResource,
+} from '#/hooks/use-canvas';
 import { ClusterDatabaseScaling } from './cluster-database-scaling';
 import { TopologyScalingSetup } from './topology-scaling-setup';
 
@@ -25,11 +26,7 @@ export function CanvasResourcePanel({
   const engine = typeof node.data.engine === 'string' ? node.data.engine : 'postgres';
   const instances = typeof node.data.instances === 'number' ? node.data.instances : 1;
   const path = serviceId ? `/apps/${serviceId}` : databaseId ? `/databases/${databaseId}` : '';
-  const details = useQuery({
-    queryKey: ['canvas-resource', node.id],
-    queryFn: () => apiClient.get<BaseResponse<Record<string, unknown>>>(path),
-    enabled: !!path,
-  });
+  const details = useGetCanvasResourceDetails(node.id, path);
   const metrics = useObserveCanvasResource(environmentId, node.id, {
     enabled: Boolean(path || node.data.stackId),
   });

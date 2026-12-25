@@ -1,10 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, History, Loader2, StopCircle, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@codedock/ui/badge';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import { useBackupOperations, useCancelBackupOperation } from '#/hooks/use-backups';
 
 type Operation = {
   id: string;
@@ -92,17 +90,8 @@ function OperationRow({
 }
 
 export function BackupOperationHistory() {
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: ['backup-operations'],
-    queryFn: () => apiClient.get<BaseResponse<Operation[]>>('/operations'),
-    refetchInterval: 3000,
-  });
-
-  const cancel = useMutation({
-    mutationFn: (id: string) => apiClient.post(`/operations/${id}/cancel`),
-    onSettled: () => client.invalidateQueries({ queryKey: ['backup-operations'] }),
-  });
+  const query = useBackupOperations();
+  const cancel = useCancelBackupOperation();
 
   const operations =
     query.data?.data?.filter(

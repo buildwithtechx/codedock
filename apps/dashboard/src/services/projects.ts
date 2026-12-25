@@ -232,6 +232,35 @@ export const projectSettingsService = {
       throw handleApiError(error);
     }
   },
+
+  migrateCommandEnv: async (
+    projectId: string,
+    payload: { environment: string; serviceId?: string; commands: Record<string, string> }
+  ): Promise<Record<string, string>> => {
+    try {
+      const response = await apiClient.post<{ data: { commands: Record<string, string> } }>(
+        `/projects/${encodeURIComponent(projectId)}/env/migrate-commands`,
+        payload
+      );
+      return response?.data?.commands || {};
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  inspectRepository: async <T>(
+    projectId: string,
+    payload: { repositoryUrl: string; branch?: string; rootDirectory?: string }
+  ): Promise<BaseResponse<T>> => {
+    try {
+      return await apiClient.post<BaseResponse<T>>(
+        `/projects/${encodeURIComponent(projectId)}/repository-inspection`,
+        payload
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
 };
 
 export const projectsApi = {

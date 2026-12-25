@@ -4,10 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@code
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Switch } from '@codedock/ui/switch';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { apiClient } from '#/lib/api-client';
+import { useUpdateRuntimeMode } from '#/hooks/use-apps';
 
 interface RuntimeModeCardProps {
   serviceId: string;
@@ -19,31 +18,27 @@ interface RuntimeModeCardProps {
 }
 
 export function RuntimeModeCard({ serviceId, initialData }: RuntimeModeCardProps) {
-  const queryClient = useQueryClient();
   const [runtimeMode, setRuntimeMode] = useState<'web' | 'worker' | 'static'>(
     initialData?.runtimeMode || 'web'
   );
   const [internalPort, setInternalPort] = useState(initialData?.internalPort || 3000);
   const [spaFallback, setSpaFallback] = useState(initialData?.spaFallback !== false);
 
-  const updateMutation = useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
-      const appRes = await apiClient.get<any>(`/apps/${serviceId}`);
-      const app = appRes.data?.data || appRes.data;
-      return apiClient.put(`/apps/${serviceId}`, { ...app, ...data });
-    },
-    onSuccess: () => {
-      toast.success('Runtime mode updated');
-      queryClient.invalidateQueries({ queryKey: ['service', serviceId] });
-    },
-  });
+  const updateMutation = useUpdateRuntimeMode(serviceId);
 
   const handleSave = () => {
-    updateMutation.mutate({
-      runtimeMode,
-      internalPort: runtimeMode === 'web' ? internalPort : undefined,
-      spaFallback: runtimeMode === 'static' ? spaFallback : undefined,
-    });
+    updateMutation.mutate(
+      {
+        runtimeMode,
+        internalPort: runtimeMode === 'web' ? internalPort : undefined,
+        spaFallback: runtimeMode === 'static' ? spaFallback : undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success('Runtime mode updated');
+        },
+      }
+    );
   };
 
   return (

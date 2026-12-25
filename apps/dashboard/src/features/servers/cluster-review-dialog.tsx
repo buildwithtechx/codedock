@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import {
@@ -10,9 +9,13 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import type { BaseResponse } from '#/interfaces/base';
-import type { Cluster, ClusterOperation, ClusterReview } from '#/interfaces/clusters';
-import { apiClient } from '#/lib/api-client';
+import {
+  useApplyClusterOperation,
+  useCancelClusterOperation,
+  useClusterOperation,
+  useReviewCluster,
+} from '#/hooks/use-clusters';
+import type { Cluster, ClusterReview } from '#/interfaces/clusters';
 import { ClusterNodeFields } from './cluster-node-fields';
 
 export function ClusterReviewDialog({
@@ -26,7 +29,6 @@ export function ClusterReviewDialog({
   action: 'install' | 'join' | 'upgrade' | 'remove' | 'recover';
   onClose: () => void;
 }) {
-  const client = useQueryClient();
   const [spec, setSpec] = useState<Cluster>(
     cluster ?? {
       id: '',
@@ -40,36 +42,11 @@ export function ClusterReviewDialog({
   );
   const [review, setReview] = useState<ClusterReview>();
   const [approved, setApproved] = useState(false);
-  const prepare = useMutation({
-    mutationFn: () =>
-      apiClient.post<BaseResponse<ClusterReview>>(`/projects/${projectId}/clusters/review`, {
-        cluster: spec,
-        action,
-      }),
-    onSuccess: (response) => {
-      setReview(response.data);
-      setApproved(false);
-    },
-  });
-  const operation = useQuery({
-    queryKey: ['cluster-operation', review?.operation.id],
-    queryFn: () =>
-      apiClient.get<BaseResponse<ClusterOperation>>(`/cluster-operations/${review?.operation.id}`),
-    enabled: !!review,
-    refetchInterval: 1500,
-  });
+  const prepare = useReviewCluster(projectId);
+  const operation = useClusterOperation(review?.operation.id);
   const current = operation.data?.data ?? review?.operation;
-  const apply = useMutation({
-    mutationFn: () =>
-      apiClient.post(`/cluster-operations/${review?.operation.id}/apply`, {
-        confirmation: review?.confirmation,
-      }),
-    onSettled: () => client.invalidateQueries({ queryKey: ['cluster-operation'] }),
-  });
-  const cancel = useMutation({
-    mutationFn: () => apiClient.post(`/cluster-operations/${review?.operation.id}/cancel`),
-    onSettled: () => client.invalidateQueries({ queryKey: ['cluster-operation'] }),
-  });
+  const apply = useApplyClusterOperation();
+  const cancel = useCancelClusterOperation();
   const active = current?.status === 'RUNNING' || current?.status === 'CANCELLING';
   const pending = active || prepare.isPending || apply.isPending || cancel.isPending;
   const error = prepare.error ?? apply.error ?? cancel.error ?? operation.error;
@@ -114,7 +91,20 @@ export function ClusterReviewDialog({
             ) : (
               <p>{spec.nodes.length} saved nodes</p>
             )}
-            <Button disabled={pending} onClick={() => prepare.mutate()}>
+            <Button
+              disabled={pending}
+              onClick={() =>
+                prepare.mutate(
+                  { cluster: spec, action },
+                  {
+                    onSuccess: (response) => {
+                      setReview(response.data);
+                      setApproved(false);
+                    },
+                  }
+                )
+              }
+            >
               Check nodes and prepare
             </Button>
           </div>
@@ -150,7 +140,12 @@ export function ClusterReviewDialog({
             <Button
               variant="destructive"
               disabled={!approved || pending || current.expiresAt * 1000 <= Date.now()}
-              onClick={() => apply.mutate()}
+              onClick={() =>
+                apply.mutate({
+                  operationId: review?.operation.id ?? '',
+                  confirmation: review?.confirmation,
+                })
+              }
             >
               Apply cluster {action}
             </Button>
@@ -160,7 +155,7 @@ export function ClusterReviewDialog({
           <Button
             variant="destructive"
             disabled={cancel.isPending || current?.status === 'CANCELLING'}
-            onClick={() => cancel.mutate()}
+            onClick={() => cancel.mutate(review?.operation.id ?? '')}
           >
             Interrupt operation
           </Button>

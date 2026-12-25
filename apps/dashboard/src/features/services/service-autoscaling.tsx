@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -7,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@code
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Switch } from '@codedock/ui/switch';
-import { apiClient } from '#/lib/api-client';
+import { useAutoscalingPolicy, useSaveAutoscalingPolicy } from '#/hooks/use-apps';
 
 type ScalingPolicy = {
   supported: boolean;
@@ -25,22 +24,9 @@ type ScalingPolicy = {
 };
 
 export function ServiceAutoscaling({ serviceId }: { serviceId: string }) {
-  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ScalingPolicy | null>(null);
-  const query = useQuery({
-    queryKey: ['autoscaling', serviceId],
-    queryFn: () => apiClient.get<{ data: ScalingPolicy }>(`/services/${serviceId}/autoscaling`),
-    refetchInterval: 10000,
-  });
-  const save = useMutation({
-    mutationFn: (policy: ScalingPolicy) =>
-      apiClient.put<{ data: ScalingPolicy }>(`/services/${serviceId}/autoscaling`, policy),
-    onSuccess: async () => {
-      setDraft(null);
-      await queryClient.invalidateQueries({ queryKey: ['autoscaling', serviceId] });
-      toast.success('Autoscaling policy saved');
-    },
-  });
+  const query = useAutoscalingPolicy<ScalingPolicy>(serviceId);
+  const save = useSaveAutoscalingPolicy<ScalingPolicy>(serviceId);
   const policy = draft ?? query.data?.data;
   const fields = [
     ['minReplicas', 'Minimum replicas', 1, 10],
@@ -108,7 +94,17 @@ export function ServiceAutoscaling({ serviceId }: { serviceId: string }) {
               </p>
             )}
             <div className="flex gap-2">
-              <Button disabled={save.isPending || !draft} onClick={() => save.mutate(policy)}>
+              <Button
+                disabled={save.isPending || !draft}
+                onClick={() =>
+                  save.mutate(policy, {
+                    onSuccess: () => {
+                      setDraft(null);
+                      toast.success('Autoscaling policy saved');
+                    },
+                  })
+                }
+              >
                 {save.isPending ? 'Saving...' : 'Save policy'}
               </Button>
               <Button

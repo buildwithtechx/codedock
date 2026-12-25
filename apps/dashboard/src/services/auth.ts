@@ -134,4 +134,20 @@ export const authService = {
       throw handleApiError(error);
     }
   },
+
+  resendVerificationEmail: async (email?: string): Promise<void> => {
+    try {
+      await apiClient.post('/auth/email/resend', { email });
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  verifyEmail: async (token: string): Promise<void> => {
+    try {
+      await apiClient.post('/auth/email/verify', { token });
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
 };

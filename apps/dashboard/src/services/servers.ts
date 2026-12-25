@@ -115,6 +115,55 @@ export const serverService = {
   getMonitorStreamUrl: (serverId: string, options?: ServerMonitorOptions): string => {
     return getServerMonitorStreamUrl(serverId, options);
   },
+
+  scanTakeover: async (payload: {
+    host: string;
+    port: number;
+    user: string;
+    key: string;
+    password: string;
+  }): Promise<{
+    runId: string;
+    containers: Array<{
+      id: string;
+      name: string;
+      image: string;
+      detectedPlatform: string;
+      composeProject: string;
+      status: string;
+    }>;
+  }> => {
+    try {
+      const res = await apiClient.post<{
+        data: {
+          runId: string;
+          containers: Array<{
+            id: string;
+            name: string;
+            image: string;
+            detectedPlatform: string;
+            composeProject: string;
+            status: string;
+          }>;
+        };
+      }>('/system/takeover/scan', payload);
+      return res.data;
+    } catch (err) {
+      throw handleApiError(err);
+    }
+  },
+
+  adoptTakeover: async (payload: {
+    runId: string;
+    projectID: string;
+    containerIDs: string[];
+  }): Promise<void> => {
+    try {
+      await apiClient.post('/system/takeover/adopt', payload);
+    } catch (err) {
+      throw handleApiError(err);
+    }
+  },
 };
 
 export interface ServerMonitorOptions {

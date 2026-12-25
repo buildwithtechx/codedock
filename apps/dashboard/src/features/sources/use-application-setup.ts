@@ -1,16 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { CreateAppServiceRequest } from '#/interfaces/services';
 import type { RuntimeReview, RuntimeTarget } from '#/features/services/runtime-types';
+import {
+  useApplyRuntime,
+  useCreateApp,
+  useCreateVariable,
+  useReviewRuntime,
+} from '#/hooks/use-apps';
+import { useListCanvasSummaries } from '#/hooks/use-canvas';
+import { useRuntimeClusters } from '#/hooks/use-clusters';
+import { useTrigger } from '#/hooks/use-deployments';
 import { useListByProject } from '#/hooks/use-environments';
-import type { BaseResponse } from '#/interfaces/base';
-import type { Cluster } from '#/interfaces/clusters';
-import { apiClient } from '#/lib/api-client';
-import { appsService } from '#/services/apps';
-import { canvasService } from '#/services/canvas';
-import { deploymentsService } from '#/services/deployments';
-import { serviceVariablesService } from '#/services/service-variables';
-import { useOrganizationStore } from '#/stores/organization-store';
+import { useGetProject, useInspectRepository } from '#/hooks/use-projects';
+import { useListRegistries } from '#/hooks/use-registries';
 import {
   type ApplicationSetupProps,
   parseSetupVariables,
@@ -25,8 +27,6 @@ import {
 } from './destination-picker';
 
 export function useApplicationSetup(props: ApplicationSetupProps) {
-  const client = useQueryClient();
-  const organizationId = useOrganizationStore((state) => state.activeOrganizationId);
   const [projectId, setProjectId] = useState(props.projectId);
   const [selectedEnvironment, setEnvironment] = useState('');
   const [source, setSource] = useState(props.initialSource ?? 'git');
@@ -54,31 +54,23 @@ export function useApplicationSetup(props: ApplicationSetupProps) {
     environments.data?.data?.find((env) => env.isDefault)?.id ??
     environments.data?.data?.[0]?.id ??
     '';
-  const projects = useQuery({
-    queryKey: ['canvas', 'setup-projects', organizationId],
-    queryFn: () => canvasService.listCanvasSummaries(organizationId),
-    enabled: !!organizationId && props.isOpen,
-  });
-  const project = useQuery({
-    queryKey: ['setup-target', projectId],
-    queryFn: () => apiClient.get<BaseResponse<{ serverId?: string }>>(`/projects/${projectId}`),
-    enabled: !!projectId && props.isOpen,
-  });
+  const projects = useListCanvasSummaries(props.isOpen);
+  const project = useGetProject(projectId, props.isOpen);
   const serverId = project.data?.data.serverId ?? '';
-  const clusters = useQuery({
-    queryKey: ['setup-clusters', projectId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<Cluster[]>>(`/projects/${projectId}/runtime-clusters`),
-    enabled: !!projectId && props.isOpen && destination.kind === 'kubernetes',
-  });
-  const registries = useQuery({
-    queryKey: ['setup-registries', projectId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<{ id: string; registryUrl: string }[]>>(
-        `/projects/${projectId}/registries`
-      ),
-    enabled: !!projectId && props.isOpen && destination.kind === 'kubernetes',
-  });
+  const clusters = useRuntimeClusters(projectId, props.isOpen && destination.kind === 'kubernetes');
+  const registries = useListRegistries(
+    projectId,
+    props.isOpen && destination.kind === 'kubernetes'
+  );
+  const inspectMutation = useInspectRepository<RepositoryInspection>(projectId);
+  const createAppMutation = useCreateApp();
+  const reviewRuntimeMutation = useReviewRuntime<RuntimeReview>();
+  const applyRuntimeMutation = useApplyRuntime();
+  const createVarMutation = useCreateVariable();
+  const triggerMutation = useTrigger();
+  const [applyPending, setApplyPending] = useState(false);
+  const [applyError, setApplyError] = useState<Error | null>(null);
+  const [applySuccess, setApplySuccess] = useState(false);
   const payload = {
     ...draft,
     id: creationId.current,
@@ -96,17 +88,14 @@ export function useApplicationSetup(props: ApplicationSetupProps) {
     setReview(false);
     setError('');
   };
-  const inspect = useMutation({
-    mutationFn: async () => {
-      const sequence = ++requestSequence.current;
-      const result = await apiClient.post<BaseResponse<RepositoryInspection>>(
-        `/projects/${projectId}/repository-inspection`,
-        {
-          repositoryUrl: draft.repositoryUrl,
-          branch: draft.branch,
-          rootDirectory: draft.rootDirectory,
-        }
-      );
+  const inspectAsync = async () => {
+    const sequence = ++requestSequence.current;
+    try {
+      const result = await inspectMutation.mutateAsync({
+        repositoryUrl: draft.repositoryUrl,
+        branch: draft.branch,
+        rootDirectory: draft.rootDirectory,
+      });
       if (sequence !== requestSequence.current) return;
       setDetection(result.data);
       const {
@@ -117,9 +106,18 @@ export function useApplicationSetup(props: ApplicationSetupProps) {
       } = result.data;
       setDraft((previous) => ({ ...previous, ...defaults }));
       setReview(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to inspect repository');
+      throw err;
+    }
+  };
+  const inspect = {
+    ...inspectMutation,
+    mutateAsync: inspectAsync,
+    mutate: () => {
+      void inspectAsync().catch(() => {});
     },
-    onError: (err: Error) => setError(err.message),
-  });
+  };
   const validate = () => {
     if (!environmentId) throw new Error('Select an available environment.');
     if (!draft.name.trim()) throw new Error('Enter an application name.');
@@ -160,41 +158,65 @@ export function useApplicationSetup(props: ApplicationSetupProps) {
     }
     parseSetupVariables(variables);
   };
-  const apply = useMutation({
-    mutationFn: async (deploy: boolean) => {
+  const applyAsync = async (deploy: boolean) => {
+    setApplyPending(true);
+    setApplyError(null);
+    setApplySuccess(false);
+    try {
       validate();
       if (!created.current) {
-        const app = await appsService.createApp(environmentId, payload);
+        const app = await createAppMutation.mutateAsync({ environmentId, payload });
         created.current = app.data.id;
       }
       const target: RuntimeTarget = toRuntimeTarget(destination);
       if (target.kind !== 'docker') {
-        const review = await apiClient.post<BaseResponse<RuntimeReview>>(
-          `/apps/${created.current}/runtime/review`,
-          { target, revision: 0 }
-        );
-        await apiClient.post(`/apps/${created.current}/runtime/apply`, {
-          operationId: review.data.operation.id,
-          confirmation: review.data.confirmation,
+        const runtimeReview = await reviewRuntimeMutation.mutateAsync({
+          serviceId: created.current,
+          target,
+          revision: 0,
+        });
+        await applyRuntimeMutation.mutateAsync({
+          serviceId: created.current,
+          operationId: runtimeReview.data.operation.id,
+          confirmation: runtimeReview.data.confirmation,
         });
       }
       for (const variable of parseSetupVariables(variables)) {
         if (savedVariables.current.has(variable.key)) continue;
-        await serviceVariablesService.create(created.current, variable);
+        await createVarMutation.mutateAsync({
+          appId: created.current,
+          payload: variable,
+        });
         savedVariables.current.add(variable.key);
       }
-      await client.invalidateQueries({ queryKey: ['apps'] });
-      await client.invalidateQueries({ queryKey: ['canvas'] });
       if (deploy) {
-        const result = await deploymentsService.trigger(created.current);
+        const result = await triggerMutation.mutateAsync({ serviceId: created.current });
         setDeploymentId(result.data.id);
-      } else props.onOpenChange(false);
-    },
-    onError: (err: Error) =>
+      } else {
+        props.onOpenChange(false);
+      }
+      setApplySuccess(true);
+    } catch (err) {
+      const errorObj = err instanceof Error ? err : new Error('Failed to apply setup');
+      setApplyError(errorObj);
       setError(
-        `${created.current ? 'Application saved. Retry to finish configuring this same application. ' : ''}${err.message}`
-      ),
-  });
+        `${created.current ? 'Application saved. Retry to finish configuring this same application. ' : ''}${errorObj.message}`
+      );
+      throw errorObj;
+    } finally {
+      setApplyPending(false);
+    }
+  };
+  const apply = {
+    isPending: applyPending,
+    isError: Boolean(applyError),
+    isSuccess: applySuccess,
+    error: applyError,
+    mutateAsync: applyAsync,
+    mutate: (deploy: boolean) => {
+      void applyAsync(deploy).catch(() => {});
+    },
+  };
   return {
     projectId,
     environmentId,

@@ -1,14 +1,25 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandEnvironmentNotice } from './command-environment-notice';
 
 const mockPost = vi.fn();
-vi.mock('#/lib/api-client', () => ({
-  apiClient: {
-    post: (...args: unknown[]) => mockPost(...args),
-  },
-}));
+vi.mock('#/lib/api-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/lib/api-client')>();
+  return {
+    ...actual,
+    apiClient: {
+      ...actual.apiClient,
+      post: (...args: unknown[]) => mockPost(...args),
+    },
+  };
+});
+
+function renderWithQuery(node: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+}
 
 describe('CommandEnvironmentNotice', () => {
   let root: Root;
@@ -32,10 +43,12 @@ describe('CommandEnvironmentNotice', () => {
     const migrate = vi.fn();
     await act(async () => {
       root.render(
-        <CommandEnvironmentNotice
-          commands={{ buildCommand: "TOKEN='secret-value' bun run build" }}
-          migrateDraft={migrate}
-        />
+        renderWithQuery(
+          <CommandEnvironmentNotice
+            commands={{ buildCommand: "TOKEN='secret-value' bun run build" }}
+            migrateDraft={migrate}
+          />
+        )
       );
     });
 
@@ -56,10 +69,12 @@ describe('CommandEnvironmentNotice', () => {
     const migrate = vi.fn();
     await act(async () => {
       root.render(
-        <CommandEnvironmentNotice
-          commands={{ buildCommand: 'TOKEN=$SECRET build' }}
-          migrateDraft={migrate}
-        />
+        renderWithQuery(
+          <CommandEnvironmentNotice
+            commands={{ buildCommand: 'TOKEN=$SECRET build' }}
+            migrateDraft={migrate}
+          />
+        )
       );
     });
     expect(container.querySelector('button')).toBeNull();
@@ -74,12 +89,14 @@ describe('CommandEnvironmentNotice', () => {
 
     await act(async () => {
       root.render(
-        <CommandEnvironmentNotice
-          projectId="proj-123"
-          serviceId="svc-1"
-          commands={{ startCommand: 'PORT=8080 serve' }}
-          onMigrated={onMigrated}
-        />
+        renderWithQuery(
+          <CommandEnvironmentNotice
+            projectId="proj-123"
+            serviceId="svc-1"
+            commands={{ startCommand: 'PORT=8080 serve' }}
+            onMigrated={onMigrated}
+          />
+        )
       );
     });
 

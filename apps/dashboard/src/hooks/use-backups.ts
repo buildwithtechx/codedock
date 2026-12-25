@@ -244,3 +244,32 @@ export const useCancelRestore = () => {
     },
   });
 };
+
+export const useBackupOperations = () => {
+  return useQuery({
+    queryKey: ['backup-operations'],
+    queryFn: () => backupsService.listOperations(),
+    refetchInterval: 3000,
+  });
+};
+
+export const useCancelBackupOperation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => backupsService.cancelRestore(id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['backup-operations'] }),
+  });
+};
+
+export const useUpdateBackupRecordProtection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ recordId, protectedUntil }: { recordId: string; protectedUntil: number }) =>
+      backupsService.updateRecordProtection(recordId, protectedUntil),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey.some((key) => typeof key === 'string' && key.includes('backup')),
+      }),
+  });
+};

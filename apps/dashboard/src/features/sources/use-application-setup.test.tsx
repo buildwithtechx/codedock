@@ -15,9 +15,8 @@ vi.mock('#/services/canvas', () => ({
 vi.mock('#/lib/api-client', () => ({
   apiClient: { get: async () => ({ data: { serverId: '' } }), post: mocks.inspect },
 }));
-vi.mock('#/services/apps', () => ({ appsService: { createApp: mocks.create } }));
-vi.mock('#/services/service-variables', () => ({
-  serviceVariablesService: { create: mocks.variable },
+vi.mock('#/services/apps', () => ({
+  appsService: { createApp: mocks.create, createVariable: mocks.variable },
 }));
 vi.mock('#/services/deployments', () => ({ deploymentsService: { trigger: vi.fn() } }));
 

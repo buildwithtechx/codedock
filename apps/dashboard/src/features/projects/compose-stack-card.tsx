@@ -1,7 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import { useLoadComposeStackConfig, useRunComposeStackAction } from '#/hooks/use-compose';
 import { activeStackStates, type ComposeStack, stackResults } from './compose-stack-types';
 
 export function ComposeStackCard({
@@ -13,18 +11,8 @@ export function ComposeStackCard({
   onRefresh: () => void;
   onEdit: (stack: ComposeStack, content: string) => void;
 }) {
-  const operation = useMutation({
-    mutationFn: (action: 'deploy' | 'cancel') =>
-      apiClient.post(`/projects/${stack.projectId}/stacks/${stack.id}/${action}`),
-    onSuccess: onRefresh,
-  });
-  const load = useMutation({
-    mutationFn: () =>
-      apiClient.get<BaseResponse<{ stack: ComposeStack; content: string }>>(
-        `/projects/${stack.projectId}/stacks/${stack.id}/config`
-      ),
-    onSuccess: (response) => onEdit(response.data.stack, response.data.content),
-  });
+  const operation = useRunComposeStackAction(stack.projectId, stack.id);
+  const load = useLoadComposeStackConfig(stack.projectId, stack.id);
   return (
     <article className="space-y-3 rounded-xl border p-4">
       <div className="flex items-center justify-between">
@@ -54,14 +42,22 @@ export function ComposeStackCard({
             operation.variables === 'cancel' &&
             activeStackStates.has(stack.status))
         }
-        onClick={() => operation.mutate(activeStackStates.has(stack.status) ? 'cancel' : 'deploy')}
+        onClick={() =>
+          operation.mutate(activeStackStates.has(stack.status) ? 'cancel' : 'deploy', {
+            onSuccess: onRefresh,
+          })
+        }
       >
         {activeStackStates.has(stack.status) ? 'Cancel deployment' : 'Deploy saved configuration'}
       </Button>
       <Button
         variant="outline"
         disabled={load.isPending || activeStackStates.has(stack.status)}
-        onClick={() => load.mutate()}
+        onClick={() =>
+          load.mutate(undefined, {
+            onSuccess: (response) => onEdit(response.data.stack, response.data.content),
+          })
+        }
       >
         Edit saved configuration
       </Button>

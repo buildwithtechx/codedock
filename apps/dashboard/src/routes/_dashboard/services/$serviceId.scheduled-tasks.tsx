@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Calendar, Loader2, Play, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -9,7 +8,12 @@ import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
 import { useGetApp } from '#/hooks/use-apps';
-import { apiClient } from '#/lib/api-client';
+import {
+  useCreateScheduledTask,
+  useDeleteScheduledTask,
+  useListScheduledTasks,
+  useTriggerScheduledTask,
+} from '#/hooks/use-scheduled-tasks';
 
 export const Route = createFileRoute('/_dashboard/services/$serviceId/scheduled-tasks')({
   component: ServiceJobsRoute,
@@ -17,7 +21,6 @@ export const Route = createFileRoute('/_dashboard/services/$serviceId/scheduled-
 
 function ServiceJobsRoute() {
   const { serviceId } = Route.useParams();
-  const queryClient = useQueryClient();
   const { data: appData } = useGetApp(serviceId);
   const app = appData?.data;
 
@@ -26,71 +29,42 @@ function ServiceJobsRoute() {
   const [schedule, setSchedule] = useState('0 0 * * *');
   const [command, setCommand] = useState('');
 
-  const { data: jobsResponse, isLoading: isLoadingJobs } = useQuery({
-    queryKey: ['jobs', 'service', serviceId],
-    queryFn: async () => {
-      const res: any = await apiClient.get(`/scheduled-tasks?serviceId=${serviceId}`);
-      return res.data;
-    },
-  });
+  const { data: jobsResponse, isLoading: isLoadingJobs } = useListScheduledTasks(serviceId);
 
-  const jobs = jobsResponse || [];
+  const jobs = jobsResponse?.data || [];
 
-  const createMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return apiClient.post('/scheduled-tasks', data);
-    },
-    onSuccess: () => {
-      toast.success('Job created successfully');
-      queryClient.invalidateQueries({ queryKey: ['jobs', 'service', serviceId] });
-      setIsCreating(false);
-      setName('');
-      setSchedule('0 0 * * *');
-      setCommand('');
-    },
-    onError: () => {
-      toast.error('Failed to create job');
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (jobId: string) => {
-      return apiClient.delete(`/scheduled-tasks/${jobId}`);
-    },
-    onSuccess: () => {
-      toast.success('Job deleted successfully');
-      queryClient.invalidateQueries({ queryKey: ['jobs', 'service', serviceId] });
-    },
-    onError: () => {
-      toast.error('Failed to delete job');
-    },
-  });
-
-  const runMutation = useMutation({
-    mutationFn: async (jobId: string) => {
-      return apiClient.post(`/scheduled-tasks/${jobId}/trigger`);
-    },
-    onSuccess: () => {
-      toast.success('Job triggered successfully');
-      queryClient.invalidateQueries({ queryKey: ['jobs', 'service', serviceId] });
-    },
-    onError: () => {
-      toast.error('Failed to trigger job');
-    },
-  });
+  const createMutation = useCreateScheduledTask();
+  const deleteMutation = useDeleteScheduledTask();
+  const runMutation = useTriggerScheduledTask();
 
   const handleCreate = () => {
     if (!name || !schedule || !command) {
       toast.error('Please fill all fields');
       return;
     }
-    createMutation.mutate({
-      projectId: app?.projectId,
-      serviceId: serviceId,
-      name,
-      schedule,
-      command,
-    });
+    createMutation.mutate(
+      {
+        payload: {
+          projectId: app?.projectId || '',
+          serviceId,
+          name,
+          schedule,
+          command,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success('Job created successfully');
+          setIsCreating(false);
+          setName('');
+          setSchedule('0 0 * * *');
+          setCommand('');
+        },
+        onError: () => {
+          toast.error('Failed to create job');
+        },
+      }
+    );
   };
 
   if (!app) return null;
@@ -194,7 +168,15 @@ function ServiceJobsRoute() {
                           variant="outline"
                           size="icon"
                           title="Run now"
-                          onClick={() => runMutation.mutate(job.id)}
+                          onClick={() =>
+                            runMutation.mutate(
+                              { id: job.id },
+                              {
+                                onSuccess: () => toast.success('Job triggered successfully'),
+                                onError: () => toast.error('Failed to trigger job'),
+                              }
+                            )
+                          }
                           disabled={runMutation.isPending}
                         >
                           <Play className="h-4 w-4" />
@@ -203,7 +185,15 @@ function ServiceJobsRoute() {
                           variant="destructive"
                           size="icon"
                           title="Delete"
-                          onClick={() => deleteMutation.mutate(job.id)}
+                          onClick={() =>
+                            deleteMutation.mutate(
+                              { id: job.id },
+                              {
+                                onSuccess: () => toast.success('Job deleted successfully'),
+                                onError: () => toast.error('Failed to delete job'),
+                              }
+                            )
+                          }
                           disabled={deleteMutation.isPending}
                         >
                           <Trash2 className="h-4 w-4" />

@@ -252,6 +252,194 @@ export const appsService = {
       throw handleApiError(error);
     }
   },
+
+  listVolumes: async (serviceId: string): Promise<any> => {
+    try {
+      const response = await apiClient.get<any>(`/apps/${encodeURIComponent(serviceId)}/volumes`);
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  createVolume: async (
+    serviceId: string,
+    payload: { hostPath: string; containerPath: string }
+  ): Promise<any> => {
+    try {
+      return await apiClient.post(`/apps/${encodeURIComponent(serviceId)}/volumes`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  deleteVolume: async (serviceId: string, volumeId: string): Promise<void> => {
+    try {
+      await apiClient.delete(
+        `/apps/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  emptyVolume: async (serviceId: string, volumeId: string): Promise<void> => {
+    try {
+      await apiClient.post(
+        `/apps/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}/empty`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  updateBuildSettings: async (serviceId: string, data: Record<string, string>): Promise<void> => {
+    try {
+      await apiClient.put(`/apps/${encodeURIComponent(serviceId)}/build`, data);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  updateRuntimeMode: async (serviceId: string, data: Record<string, unknown>): Promise<void> => {
+    try {
+      const appRes = await apiClient.get<any>(`/apps/${encodeURIComponent(serviceId)}`);
+      const app = appRes.data?.data || appRes.data;
+      await apiClient.put(`/apps/${encodeURIComponent(serviceId)}`, { ...app, ...data });
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getRuntime: async <T>(serviceId: string): Promise<BaseResponse<T>> => {
+    try {
+      return await apiClient.get<BaseResponse<T>>(`/apps/${encodeURIComponent(serviceId)}/runtime`);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  observeRuntime: async <T>(serviceId: string): Promise<BaseResponse<T>> => {
+    try {
+      return await apiClient.get<BaseResponse<T>>(
+        `/apps/${encodeURIComponent(serviceId)}/runtime/observe`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getRuntimeLogs: async (serviceId: string): Promise<BaseResponse<string>> => {
+    try {
+      return await apiClient.get<BaseResponse<string>>(
+        `/apps/${encodeURIComponent(serviceId)}/runtime/logs`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  execRuntime: async (serviceId: string, command: string[]): Promise<BaseResponse<string>> => {
+    try {
+      return await apiClient.post<BaseResponse<string>>(
+        `/apps/${encodeURIComponent(serviceId)}/runtime/exec`,
+        { command }
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  reviewRuntime: async <T>(
+    serviceId: string,
+    payload: { target: unknown; revision?: number }
+  ): Promise<BaseResponse<T>> => {
+    try {
+      return await apiClient.post<BaseResponse<T>>(
+        `/apps/${encodeURIComponent(serviceId)}/runtime/review`,
+        payload
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getRuntimeOperation: async (
+    serviceId: string,
+    operationId: string
+  ): Promise<BaseResponse<{ status: string; error: string }>> => {
+    try {
+      return await apiClient.get<BaseResponse<{ status: string; error: string }>>(
+        `/apps/${encodeURIComponent(serviceId)}/runtime/operation?operationId=${encodeURIComponent(operationId)}`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  applyRuntime: async (
+    serviceId: string,
+    payload: { operationId?: string; confirmation?: string }
+  ): Promise<void> => {
+    try {
+      await apiClient.post(`/apps/${encodeURIComponent(serviceId)}/runtime/apply`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  listRouteRules: async <T>(serviceId: string): Promise<T[]> => {
+    try {
+      const res = await apiClient.get<{ data: T[] }>(
+        `/services/${encodeURIComponent(serviceId)}/route-rules`
+      );
+      return res.data || [];
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  createRouteRule: async (
+    serviceId: string,
+    payload: { name: string; ruleType: string; spec: Record<string, unknown>; enabled: boolean }
+  ): Promise<void> => {
+    try {
+      await apiClient.post(`/services/${encodeURIComponent(serviceId)}/route-rules`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  deleteRouteRule: async (serviceId: string, ruleId: string): Promise<void> => {
+    try {
+      await apiClient.delete(
+        `/services/${encodeURIComponent(serviceId)}/route-rules/${encodeURIComponent(ruleId)}`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getAutoscaling: async <T>(serviceId: string): Promise<{ data: T }> => {
+    try {
+      return await apiClient.get<{ data: T }>(
+        `/services/${encodeURIComponent(serviceId)}/autoscaling`
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  saveAutoscaling: async <T>(serviceId: string, policy: T): Promise<{ data: T }> => {
+    try {
+      return await apiClient.put<{ data: T }>(
+        `/services/${encodeURIComponent(serviceId)}/autoscaling`,
+        policy
+      );
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
 };
 
 export const appsApi = appsService;

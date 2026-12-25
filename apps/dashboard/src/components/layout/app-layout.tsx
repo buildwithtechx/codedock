@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { AlertCircle, ArrowUp } from 'lucide-react';
 import type * as React from 'react';
@@ -6,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { OrganizationOnboarding } from '#/features/organizations';
-import { apiClient } from '#/lib/api-client';
+import { useResendVerificationEmail } from '#/hooks/use-auth';
 import { useAiSidebarStore } from '#/stores/ai-sidebar-store';
 import { useAuthStore } from '#/stores/auth-store';
 import { AskAiSidebar } from '../ai/ask-ai-sidebar';
@@ -49,24 +48,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
   const [isResending, setIsResending] = useState(false);
 
-  const resendMutation = useMutation({
-    mutationFn: async () => {
-      return apiClient.post('/auth/email/resend', { email: user?.email });
-    },
-    onSuccess: () => {
-      toast.success('Verification email sent! Please check your inbox.');
-    },
-    onError: () => {
-      toast.error('Failed to send verification email. Please try again later.');
-    },
-    onSettled: () => {
-      setIsResending(false);
-    },
-  });
+  const resendMutation = useResendVerificationEmail();
 
   const handleResend = () => {
     setIsResending(true);
-    resendMutation.mutate();
+    resendMutation.mutate(user?.email, {
+      onSuccess: () => {
+        toast.success('Verification email sent! Please check your inbox.');
+      },
+      onError: () => {
+        toast.error('Failed to send verification email. Please try again later.');
+      },
+      onSettled: () => {
+        setIsResending(false);
+      },
+    });
   };
 
   return (

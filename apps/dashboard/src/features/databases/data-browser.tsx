@@ -1,11 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@codedock/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
-import type { ListTablesResponse } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
+import { useGetSchemas, useGetTableData } from '#/hooks/use-databases';
 
 interface Props {
   databaseId: string;
@@ -14,23 +12,13 @@ interface Props {
 export function DataBrowser({ databaseId }: Props) {
   const [selectedTable, setSelectedTable] = useState<string>('');
 
-  const { data: schemasData, isLoading: schemasLoading } = useQuery({
-    queryKey: ['databases', databaseId, 'schemas'],
-    queryFn: () => apiClient.get<ListTablesResponse>(`/databases/${databaseId}/schemas`),
-  });
-
-  const { data: tableData, isLoading: tableLoading } = useQuery({
-    queryKey: ['databases', databaseId, 'data', selectedTable],
-    queryFn: () =>
-      apiClient.get<{ data: Record<string, unknown>[] }>(
-        `/databases/${databaseId}/data/${selectedTable}`
-      ),
-    enabled: !!selectedTable,
-  });
+  const { data: schemasData, isLoading: schemasLoading } = useGetSchemas(databaseId);
+  const { data: tableData, isLoading: tableLoading } = useGetTableData(databaseId, selectedTable);
 
   const tables = schemasData?.data || [];
   const selectedSchema = tables.find((t) => t.name === selectedTable);
-  const rows = tableData?.data || [];
+  const rawRows = tableData?.data;
+  const rows: Record<string, unknown>[] = Array.isArray(rawRows) ? rawRows : (rawRows?.rows ?? []);
 
   const columns = useMemo(() => {
     if (selectedSchema) {

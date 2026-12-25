@@ -92,6 +92,19 @@ export const useCancelDeployment = () => {
   });
 };
 
+export const useDeploymentProgress = (deploymentId: string) => {
+  const finished = new Set(['READY', 'FAILED', 'CANCELLED']);
+  return useQuery({
+    queryKey: ['deployment-progress', deploymentId],
+    queryFn: () => deploymentsService.getLogs(deploymentId),
+    enabled: Boolean(deploymentId),
+    refetchInterval: (query) =>
+      finished.has((query.state.data?.data as { status?: string } | undefined)?.status ?? '')
+        ? false
+        : 1500,
+  });
+};
+
 export const useGetLogs = (deploymentId: string) => {
   return useQuery({
     queryKey: ['deployments', 'getLogs', deploymentId].filter(Boolean),

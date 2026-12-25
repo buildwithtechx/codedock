@@ -89,7 +89,7 @@ export function ApplicationSetupModal(props: ApplicationSetupProps) {
                 destination={setup.destination}
                 serverId={setup.serverId}
                 clusters={setup.clusters.data?.data ?? []}
-                registries={setup.registries.data?.data ?? []}
+                registries={setup.registries.data ?? []}
                 onChange={setup.setDestination}
               />
               {!setup.review && (

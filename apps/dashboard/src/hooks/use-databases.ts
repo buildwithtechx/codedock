@@ -118,6 +118,7 @@ export const useGetTableData = (
   return useQuery({
     queryKey: ['databases', 'getTableData', id, table, params].filter(Boolean),
     queryFn: () => databasesService.getTableData(id, table, params),
+    enabled: Boolean(id) && Boolean(table),
   });
 };
 
@@ -188,5 +189,65 @@ export const useImportDatabase = () => {
 export const useRevealDatabaseCredentials = () => {
   return useMutation({
     mutationFn: (id: string) => databasesService.revealCredentials(id),
+  });
+};
+
+export const useUpdateDatabase = (id: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) => databasesService.updateDatabase(id, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['databases'] });
+    },
+  });
+};
+
+export const useListRedisKeys = <T = unknown>(databaseId: string, pattern = '*') => {
+  return useQuery({
+    queryKey: ['databases', databaseId, 'redis-keys', pattern],
+    queryFn: () => databasesService.listRedisKeys<T>(databaseId, pattern),
+    enabled: Boolean(databaseId),
+  });
+};
+
+export const useDeleteRedisKey = (databaseId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => databasesService.deleteRedisKey(databaseId, key),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['databases', databaseId, 'redis-keys'] });
+    },
+  });
+};
+
+export const useImportDatabaseFromUrl = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { id: string; sourceUrl: string }) =>
+      databasesService.importFromUrl(payload.id, { sourceUrl: payload.sourceUrl }),
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ['databases', variables.id] });
+    },
+  });
+};
+
+export const useGetSchemaNames = (databaseId: string) => {
+  return useQuery({
+    queryKey: ['database-schemas', databaseId],
+    queryFn: () => databasesService.getSchemaNames(databaseId),
+    enabled: Boolean(databaseId),
+  });
+};
+
+export const useGetTableDataPage = (
+  databaseId: string,
+  tableName: string,
+  page: number,
+  filter: string
+) => {
+  return useQuery({
+    queryKey: ['table-data', databaseId, tableName, page, filter],
+    queryFn: () => databasesService.getTableDataPage(databaseId, tableName, page, filter),
+    enabled: Boolean(databaseId) && Boolean(tableName),
   });
 };

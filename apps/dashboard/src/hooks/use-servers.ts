@@ -78,3 +78,23 @@ export const useScanServerPorts = () =>
   useMutation({
     mutationFn: (id: string) => serverService.scanPorts(id),
   });
+
+export const useScanTakeover = () =>
+  useMutation({
+    mutationFn: (payload: {
+      host: string;
+      port: number;
+      user: string;
+      key: string;
+      password: string;
+    }) => serverService.scanTakeover(payload),
+  });
+
+export const useAdoptTakeover = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { runId: string; projectID: string; containerIDs: string[] }) =>
+      serverService.adoptTakeover(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
+  });
+};

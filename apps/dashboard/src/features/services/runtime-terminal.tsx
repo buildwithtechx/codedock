@@ -1,14 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import { useServiceRuntime } from '#/hooks/use-apps';
 import { RuntimeStatus } from './runtime-status';
 import type { ServiceRuntime } from './runtime-types';
 import { WebTerminal } from './web-terminal';
 export function RuntimeTerminal({ serviceId }: { serviceId: string }) {
-  const runtime = useQuery({
-    queryKey: ['service-runtime', serviceId],
-    queryFn: () => apiClient.get<BaseResponse<ServiceRuntime>>(`/apps/${serviceId}/runtime`),
-  });
+  const runtime = useServiceRuntime<ServiceRuntime>(serviceId);
   if (runtime.error) return <p role="alert">{runtime.error.message}</p>;
   if (!runtime.data) return <p role="status">Loading deployment destination?</p>;
   return runtime.data.data.target.kind !== 'docker' ? (

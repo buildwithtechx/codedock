@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
@@ -11,9 +10,13 @@ import {
 } from '@codedock/ui/dialog';
 import { Label } from '@codedock/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
+import {
+  useApplyRestore,
+  useCancelRestore,
+  usePrepareRestore,
+  useRestoreOperation,
+} from '#/hooks/use-backups';
 import { useGetDatabase, useGetDatabases } from '#/hooks/use-databases';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
 
 type Operation = {
   id: string;
@@ -37,7 +40,6 @@ export function ReviewedRestoreDialog({
   allowDatabaseTarget?: boolean;
   sourceDatabaseId?: string;
 }) {
-  const client = useQueryClient();
   const [target, setTarget] = useState('');
   const [review, setReview] = useState<Review>();
   const [approved, setApproved] = useState(false);
@@ -54,33 +56,35 @@ export function ReviewedRestoreDialog({
       database.id !== sourceDatabaseId
   );
 
-  const prepare = useMutation({
-    mutationFn: () =>
-      apiClient.post<BaseResponse<Review>>(`/backup-records/${recordId}/restore/review`, {
-        targetDatabaseId: target,
+  const prepareMutation = usePrepareRestore();
+  const prepare = {
+    ...prepareMutation,
+    mutate: () =>
+      prepareMutation.mutate(
+        { recordId, targetDatabaseId: target },
+        {
+          onSuccess: (response) => {
+            setReview(response.data as Review);
+            setApproved(false);
+          },
+        }
+      ),
+  };
+  const operation = useRestoreOperation(review?.operation.id ?? null, Boolean(review));
+  const applyMutation = useApplyRestore();
+  const apply = {
+    ...applyMutation,
+    mutate: () =>
+      applyMutation.mutate({
+        operationId: review?.operation.id ?? '',
+        confirmation: review?.confirmation ?? '',
       }),
-    onSuccess: (response) => {
-      setReview(response.data);
-      setApproved(false);
-    },
-  });
-  const operation = useQuery({
-    queryKey: ['operations', review?.operation.id],
-    queryFn: () => apiClient.get<BaseResponse<Operation>>(`/operations/${review?.operation.id}`),
-    enabled: !!review,
-    refetchInterval: 1500,
-  });
-  const apply = useMutation({
-    mutationFn: () =>
-      apiClient.post(`/backup-operations/${review?.operation.id}/apply`, {
-        confirmation: review?.confirmation,
-      }),
-    onSettled: () => client.invalidateQueries({ queryKey: ['operations'] }),
-  });
-  const cancel = useMutation({
-    mutationFn: () => apiClient.post(`/operations/${review?.operation.id}/cancel`),
-    onSettled: () => client.invalidateQueries({ queryKey: ['operations'] }),
-  });
+  };
+  const cancelMutation = useCancelRestore();
+  const cancel = {
+    ...cancelMutation,
+    mutate: () => cancelMutation.mutate(review?.operation.id ?? ''),
+  };
   const current = operation.data?.data ?? review?.operation;
   const active = current?.status === 'RUNNING' || current?.status === 'CANCELLING';
   const pending = active || apply.isPending || cancel.isPending || prepare.isPending;

@@ -227,6 +227,7 @@ export interface UpdateServiceVarRequest {
 }
 
 export interface CreateJobRequest {
+  projectId?: string;
   serviceId: string;
   name: string;
   schedule: string;

@@ -240,6 +240,33 @@ export const backupsService = {
       throw handleApiError(error);
     }
   },
+
+  listOperations: async (): Promise<
+    import('#/interfaces/base').BaseResponse<
+      Array<{
+        id: string;
+        kind: string;
+        status: string;
+        phase: string;
+        logs: string;
+        error: string;
+      }>
+    >
+  > => {
+    try {
+      return await apiClient.get('/operations');
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  updateRecordProtection: async (recordId: string, protectedUntil: number): Promise<void> => {
+    try {
+      await apiClient.put(`/backup-records/${recordId}/protection`, { protectedUntil });
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
 };
 
 export const backupsApi = backupsService;

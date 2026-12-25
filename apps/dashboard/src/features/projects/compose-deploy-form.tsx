@@ -1,16 +1,18 @@
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
+import {
+  useListComposeStacks,
+  useReviewComposeStack,
+  useSaveComposeStack,
+} from '#/hooks/use-compose';
 import { useListByProject } from '#/hooks/use-environments';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
 import { parseSetupVariables } from '../sources/application-setup-types';
 import { ComposeChangeSummary } from './compose-change-summary';
 import { ComposeStackCard } from './compose-stack-card';
-import type { ComposeStack, ComposeStackReview } from './compose-stack-types';
+import type { ComposeStackReview } from './compose-stack-types';
 
 export function ComposeDeployForm({ projectId }: { projectId: string }) {
   const [id, setId] = useState<string>(() => crypto.randomUUID());
@@ -33,11 +35,9 @@ export function ComposeDeployForm({ projectId }: { projectId: string }) {
     environments.data?.data?.find((item) => item.isDefault)?.id ??
     environments.data?.data?.[0]?.id ??
     '';
-  const stacks = useQuery({
-    queryKey: ['compose-stacks', projectId],
-    queryFn: () => apiClient.get<BaseResponse<ComposeStack[]>>(`/projects/${projectId}/stacks`),
-    refetchInterval: 5000,
-  });
+  const stacks = useListComposeStacks(projectId);
+  const reviewStack = useReviewComposeStack(projectId);
+  const saveStack = useSaveComposeStack(projectId);
   const source = JSON.stringify({
     projectId,
     id,
@@ -64,35 +64,44 @@ export function ComposeDeployForm({ projectId }: { projectId: string }) {
     ),
     revision,
   });
-  const inspect = useMutation({
-    mutationFn: async () => {
-      if (!environmentId) throw new Error('Select an environment.');
-      const current = ++sequence.current;
-      const result = await apiClient.post<BaseResponse<ComposeStackReview>>(
-        `/projects/${projectId}/stacks/review`,
-        request()
-      );
-      if (sequence.current === current) setReview({ source, result: result.data });
-    },
-    onError: (err: Error) => setError(err.message),
-  });
-  const save = useMutation({
-    mutationFn: async (deploy: boolean) => {
-      if (!currentReview) throw new Error('Review this exact configuration before saving.');
-      const result = await apiClient.post<BaseResponse<ComposeStack>>(
-        `/projects/${projectId}/stacks`,
-        { ...request(), digest: currentReview.digest }
-      );
-      setReview(undefined);
-      setRevision(result.data.revision);
-      await stacks.refetch();
-      if (deploy) {
-        await apiClient.post(`/projects/${projectId}/stacks/${result.data.id}/deploy`);
-        await stacks.refetch();
+  const inspect = {
+    isPending: reviewStack.isPending,
+    reset: () => reviewStack.reset(),
+    mutate: () => {
+      if (!environmentId) {
+        setError('Select an environment.');
+        return;
       }
+      const current = ++sequence.current;
+      reviewStack.mutate(request(), {
+        onSuccess: (result) => {
+          if (sequence.current === current) setReview({ source, result: result.data });
+        },
+        onError: (err: Error) => setError(err.message),
+      });
     },
-    onError: (err: Error) => setError(err.message),
-  });
+  };
+  const save = {
+    isPending: saveStack.isPending,
+    isSuccess: saveStack.isSuccess,
+    reset: () => saveStack.reset(),
+    mutate: (deploy: boolean) => {
+      if (!currentReview) {
+        setError('Review this exact configuration before saving.');
+        return;
+      }
+      saveStack.mutate(
+        { payload: { ...request(), digest: currentReview.digest }, deploy },
+        {
+          onSuccess: (result) => {
+            setReview(undefined);
+            setRevision(result.data.revision);
+          },
+          onError: (err: Error) => setError(err.message),
+        }
+      );
+    },
+  };
   const change = (setter: (value: string) => void, value: string) => {
     sequence.current++;
     setter(value);

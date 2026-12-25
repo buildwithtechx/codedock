@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { ChevronLeft, ChevronRight, Database, Filter, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -9,20 +8,10 @@ import { Input } from '@codedock/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
 import { RowEditorModal } from '#/features/databases/row-editor-modal';
-import { apiClient } from '#/lib/api-client';
+import { useGetSchemaNames, useGetTableDataPage } from '#/hooks/use-databases';
 
 interface TableDataGridProps {
   databaseId: string;
-}
-
-interface SchemaResponse {
-  tables: string[];
-}
-
-interface DataResponse {
-  rows: Record<string, unknown>[];
-  columns: string[];
-  totalCount: number;
 }
 
 export function TableDataGrid({ databaseId }: TableDataGridProps) {
@@ -33,21 +22,16 @@ export function TableDataGrid({ databaseId }: TableDataGridProps) {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorData, setEditorData] = useState<Record<string, unknown> | null>(null);
 
-  const { data: schema, isLoading: isLoadingSchema } = useQuery({
-    queryKey: ['database-schemas', databaseId],
-    queryFn: () => apiClient.get<SchemaResponse>(`/databases/${databaseId}/schemas`),
-  });
+  const { data: schema, isLoading: isLoadingSchema } = useGetSchemaNames(databaseId);
 
   const activeTable = selectedTable || (schema?.tables?.[0] ?? '');
 
-  const { data: tableData, isLoading: isLoadingData } = useQuery({
-    queryKey: ['table-data', databaseId, activeTable, page, filter],
-    queryFn: () =>
-      apiClient.get<DataResponse>(
-        `/databases/${databaseId}/data/${activeTable}?page=${page}&limit=50&filter=${encodeURIComponent(filter)}`
-      ),
-    enabled: !!activeTable,
-  });
+  const { data: tableData, isLoading: isLoadingData } = useGetTableDataPage(
+    databaseId,
+    activeTable,
+    page,
+    filter
+  );
 
   const columns = tableData?.columns || [];
   const rows = tableData?.rows || [];

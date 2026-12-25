@@ -237,3 +237,170 @@ export function useAddCustomApp() {
     },
   });
 }
+
+export const useListServiceVolumes = (serviceId: string) => {
+  return useQuery({
+    queryKey: ['volumes', 'service', serviceId],
+    queryFn: () => appsService.listVolumes(serviceId),
+    enabled: Boolean(serviceId),
+  });
+};
+
+export const useCreateServiceVolume = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { hostPath: string; containerPath: string }) =>
+      appsService.createVolume(serviceId, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['volumes', 'service', serviceId] });
+    },
+  });
+};
+
+export const useDeleteServiceVolume = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (volumeId: string) => appsService.deleteVolume(serviceId, volumeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['volumes', 'service', serviceId] });
+    },
+  });
+};
+
+export const useEmptyServiceVolume = (serviceId: string) => {
+  return useMutation({
+    mutationFn: (volumeId: string) => appsService.emptyVolume(serviceId, volumeId),
+  });
+};
+
+export const useUpdateBuildSettings = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Record<string, string>) => appsService.updateBuildSettings(serviceId, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['service', serviceId] }),
+  });
+};
+
+export const useUpdateRuntimeMode = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => appsService.updateRuntimeMode(serviceId, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['service', serviceId] }),
+  });
+};
+
+export const useServiceRuntime = <T>(serviceId: string, refetchInterval?: number) => {
+  return useQuery({
+    queryKey: ['service-runtime', serviceId],
+    queryFn: () => appsService.getRuntime<T>(serviceId),
+    enabled: Boolean(serviceId),
+    ...(refetchInterval ? { refetchInterval } : {}),
+  });
+};
+
+export const useObserveRuntime = <T>(serviceId: string) => {
+  return useQuery({
+    queryKey: ['runtime-observation', serviceId],
+    queryFn: () => appsService.observeRuntime<T>(serviceId),
+    enabled: Boolean(serviceId),
+    refetchInterval: 5000,
+  });
+};
+
+export const useRuntimeLogs = (serviceId: string, enabled: boolean) => {
+  return useQuery({
+    queryKey: ['runtime-logs', serviceId],
+    queryFn: () => appsService.getRuntimeLogs(serviceId),
+    enabled: enabled && Boolean(serviceId),
+    refetchInterval: 5000,
+  });
+};
+
+export const useExecRuntime = (serviceId: string) => {
+  return useMutation({
+    mutationFn: (command: string[]) => appsService.execRuntime(serviceId, command),
+  });
+};
+
+export const useReviewRuntime = <T>(serviceId?: string) => {
+  return useMutation({
+    mutationFn: (payload: { serviceId?: string; target: unknown; revision?: number }) =>
+      appsService.reviewRuntime<T>(payload.serviceId ?? serviceId ?? '', {
+        target: payload.target,
+        revision: payload.revision,
+      }),
+  });
+};
+
+export const useRuntimeOperation = (serviceId: string, operationId?: string) => {
+  return useQuery({
+    queryKey: ['runtime-operation', serviceId, operationId],
+    queryFn: () => appsService.getRuntimeOperation(serviceId, operationId ?? ''),
+    enabled: Boolean(serviceId) && Boolean(operationId),
+    refetchInterval: 1500,
+  });
+};
+
+export const useApplyRuntime = (serviceId?: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { serviceId?: string; operationId?: string; confirmation?: string }) =>
+      appsService.applyRuntime(payload.serviceId ?? serviceId ?? '', {
+        operationId: payload.operationId,
+        confirmation: payload.confirmation,
+      }),
+    onSuccess: async (_, variables) => {
+      const id = variables.serviceId ?? serviceId ?? '';
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['service-runtime', id] }),
+        queryClient.invalidateQueries({ queryKey: ['runtime-operation', id] }),
+      ]);
+    },
+  });
+};
+
+export const useListRouteRules = <T>(serviceId: string) => {
+  return useQuery({
+    queryKey: ['route-rules', serviceId],
+    queryFn: () => appsService.listRouteRules<T>(serviceId),
+    enabled: Boolean(serviceId),
+  });
+};
+
+export const useCreateRouteRule = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      name: string;
+      ruleType: string;
+      spec: Record<string, unknown>;
+      enabled: boolean;
+    }) => appsService.createRouteRule(serviceId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['route-rules', serviceId] }),
+  });
+};
+
+export const useDeleteRouteRule = (serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId: string) => appsService.deleteRouteRule(serviceId, ruleId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['route-rules', serviceId] }),
+  });
+};
+
+export const useAutoscalingPolicy = <T>(serviceId: string) => {
+  return useQuery({
+    queryKey: ['autoscaling', serviceId],
+    queryFn: () => appsService.getAutoscaling<T>(serviceId),
+    enabled: Boolean(serviceId),
+    refetchInterval: 10000,
+  });
+};
+
+export const useSaveAutoscalingPolicy = <T>(serviceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (policy: T) => appsService.saveAutoscaling(serviceId, policy),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['autoscaling', serviceId] }),
+  });
+};

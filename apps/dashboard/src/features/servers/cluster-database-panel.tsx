@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
 import type { Cluster } from '#/interfaces/clusters';
 import type { ClusterDatabase, DatabaseAction } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
+import { useClusterDatabases } from '#/hooks/use-clusters';
 import { ClusterDatabaseCard } from './cluster-database-card';
 import { ClusterDatabaseDialog } from './cluster-database-dialog';
 export function ClusterDatabasePanel({
@@ -14,14 +12,7 @@ export function ClusterDatabasePanel({
   projectId: string;
   cluster: Cluster;
 }) {
-  const records = useQuery({
-    queryKey: ['cluster-databases', cluster.id],
-    queryFn: () =>
-      apiClient.get<BaseResponse<ClusterDatabase[]>>(
-        `/projects/${projectId}/clusters/${cluster.id}/databases`
-      ),
-    refetchInterval: 5000,
-  });
+  const records = useClusterDatabases(projectId, cluster.id);
   const [selection, setSelection] = useState<{
     action: DatabaseAction;
     record?: ClusterDatabase;

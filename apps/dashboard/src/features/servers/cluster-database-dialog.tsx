@@ -1,4 +1,3 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import {
@@ -8,16 +7,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@codedock/ui/dialog';
-import type { BaseResponse } from '#/interfaces/base';
+import { useListS3Destinations } from '#/hooks/use-backups';
+import {
+  useApplyClusterDatabaseOperation,
+  useCancelClusterDatabaseOperation,
+  useClusterDatabaseOperation,
+  useReviewClusterDatabase,
+} from '#/hooks/use-clusters';
+import { useListByProject as useProjectEnvironments } from '#/hooks/use-environments';
 import type { Cluster } from '#/interfaces/clusters';
 import type {
   ClusterDatabase,
   ClusterDatabaseSpec,
   DatabaseAction,
-  DatabaseOperation,
   DatabaseReview,
 } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
 import { ClusterDatabaseForm } from './cluster-database-form';
 
 export function ClusterDatabaseDialog({
@@ -56,55 +60,13 @@ export function ClusterDatabaseDialog({
   const [restoreTime, setRestoreTime] = useState(new Date().toISOString());
   const [review, setReview] = useState<DatabaseReview>();
   const [approved, setApproved] = useState(false);
-  const environments = useQuery({
-    queryKey: ['project-environments', projectId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<{ id: string; name: string }[]>>(
-        `/projects/${projectId}/environments`
-      ),
-  });
-  const destinations = useQuery({
-    queryKey: ['s3-destinations'],
-    queryFn: () => apiClient.get<BaseResponse<{ id: string; name: string }[]>>('/s3-destinations'),
-  });
-  const prepare = useMutation({
-    mutationFn: () =>
-      apiClient.post<BaseResponse<DatabaseReview>>(
-        `/projects/${projectId}/clusters/${cluster.id}/databases/review`,
-        {
-          action,
-          spec,
-          ...versions,
-          sourceId: action === 'restore' ? record?.id : undefined,
-          restoreTime,
-        }
-      ),
-    onSuccess: (response) => {
-      setReview(response.data);
-      setApproved(false);
-    },
-  });
-  const operation = useQuery({
-    queryKey: ['cluster-data-operation', review?.operation.id],
-    queryFn: () =>
-      apiClient.get<BaseResponse<DatabaseOperation>>(
-        `/cluster-data-operations/${review?.operation.id}`
-      ),
-    enabled: !!review,
-    refetchInterval: 1500,
-  });
+  const environments = useProjectEnvironments(projectId);
+  const destinations = useListS3Destinations();
+  const prepare = useReviewClusterDatabase(projectId, cluster.id);
+  const operation = useClusterDatabaseOperation(review?.operation.id);
   const current = operation.data?.data ?? review?.operation;
-  const apply = useMutation({
-    mutationFn: () =>
-      apiClient.post(`/cluster-data-operations/${review?.operation.id}/apply`, {
-        confirmation: review?.confirmation,
-      }),
-    onSettled: () => operation.refetch(),
-  });
-  const cancel = useMutation({
-    mutationFn: () => apiClient.post(`/cluster-data-operations/${review?.operation.id}/cancel`),
-    onSettled: () => operation.refetch(),
-  });
+  const apply = useApplyClusterDatabaseOperation(review?.operation.id);
+  const cancel = useCancelClusterDatabaseOperation(review?.operation.id);
   const active = current?.status === 'RUNNING' || current?.status === 'CANCELLING';
   const error =
     prepare.error ??
@@ -145,7 +107,23 @@ export function ClusterDatabaseDialog({
             destinations={destinations.data?.data ?? []}
             restoreTime={restoreTime}
             setRestoreTime={setRestoreTime}
-            onPrepare={() => prepare.mutate()}
+            onPrepare={() =>
+              prepare.mutate(
+                {
+                  action,
+                  spec,
+                  ...versions,
+                  sourceId: action === 'restore' ? record?.id : undefined,
+                  restoreTime,
+                },
+                {
+                  onSuccess: (response) => {
+                    setReview(response.data);
+                    setApproved(false);
+                  },
+                }
+              )
+            }
             isPreparing={prepare.isPending}
           />
         )}
@@ -173,7 +151,10 @@ export function ClusterDatabaseDialog({
               />
               I approve the reviewed effects.
             </label>
-            <Button disabled={!approved || apply.isPending} onClick={() => apply.mutate()}>
+            <Button
+              disabled={!approved || apply.isPending}
+              onClick={() => apply.mutate(review?.confirmation)}
+            >
               Apply reviewed operation
             </Button>
           </>

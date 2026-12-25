@@ -1,11 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Connection } from '@xyflow/react';
 import { useState } from 'react';
-import { apiClient } from '#/lib/api-client';
+import { useUpdateCanvasDependencies } from '#/hooks/use-canvas';
 import { createsCycle, type OperationalCanvas, type TopologyEdge } from './topology-types';
 
 export function useTopologyEdits(canvas: OperationalCanvas) {
-  const client = useQueryClient();
   const [draft, setDraft] = useState<{ revision: string; edges: TopologyEdge[] }>();
   const [review, setReview] = useState(false);
   const [error, setError] = useState('');
@@ -43,20 +41,25 @@ export function useTopologyEdits(canvas: OperationalCanvas) {
     });
     setReview(false);
   };
-  const apply = useMutation({
-    mutationFn: () =>
-      apiClient.put(`/environments/${canvas.environment.id}/canvas`, {
-        revision: draft?.revision,
-        dependencies: draft?.edges,
-      }),
-    onSuccess: async () => {
-      setDraft(undefined);
-      setReview(false);
-      setError('');
-      await client.invalidateQueries({ queryKey: ['canvas'] });
-    },
-    onError: (err: Error) => setError(err.message),
-  });
+  const applyMutation = useUpdateCanvasDependencies(canvas.environment.id);
+  const apply = {
+    ...applyMutation,
+    mutate: () =>
+      applyMutation.mutate(
+        {
+          revision: draft?.revision,
+          dependencies: draft?.edges,
+        },
+        {
+          onSuccess: () => {
+            setDraft(undefined);
+            setReview(false);
+            setError('');
+          },
+          onError: (err: Error) => setError(err.message),
+        }
+      ),
+  };
   return {
     dependencies,
     connect,

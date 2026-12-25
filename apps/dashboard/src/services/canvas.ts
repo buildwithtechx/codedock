@@ -51,4 +51,23 @@ export const canvasService = {
       throw handleApiError(error);
     }
   },
+
+  getResourceDetails: async (path: string): Promise<BaseResponse<Record<string, unknown>>> => {
+    try {
+      return await apiClient.get<BaseResponse<Record<string, unknown>>>(path);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  updateDependencies: async (
+    envId: string,
+    payload: { revision?: string; dependencies?: unknown[] }
+  ): Promise<void> => {
+    try {
+      await apiClient.put(`/environments/${envId}/canvas`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
 };

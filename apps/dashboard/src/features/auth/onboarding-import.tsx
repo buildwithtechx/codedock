@@ -12,14 +12,14 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { useGetSetupStatus } from '#/hooks/use-settings';
-import { apiClient } from '#/lib/api-client';
+import { useGetSetupStatus, useImportSystem } from '#/hooks/use-settings';
 
 export function OnboardingImport({ triggerClassName }: { triggerClassName?: string } = {}) {
   const { data: setupStatus } = useGetSetupStatus();
+  const importSystem = useImportSystem();
   const [open, setOpen] = useState(false);
   const [passphrase, setPassphrase] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
+  const isImporting = importSystem.isPending;
   const [fileName, setFileName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -33,16 +33,13 @@ export function OnboardingImport({ triggerClassName }: { triggerClassName?: stri
     const payload = new FormData();
     payload.set('bundle', bundle);
     payload.set('passphrase', passphrase);
-    setIsImporting(true);
 
     try {
-      await apiClient.post('/system/setup/import', payload);
+      await importSystem.mutateAsync(payload);
       toast.success('Codedock instance imported. Sign in with an imported account.');
       window.location.assign('/signin');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to import Codedock instance.');
-    } finally {
-      setIsImporting(false);
     }
   };
 

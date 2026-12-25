@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Download, RefreshCw, Server } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -15,7 +14,7 @@ import {
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Textarea } from '@codedock/ui/textarea';
-import { apiClient } from '#/lib/api-client';
+import { useAdoptTakeover, useScanTakeover } from '#/hooks/use-servers';
 
 interface DiscoveredContainer {
   id: string;
@@ -27,7 +26,6 @@ interface DiscoveredContainer {
 }
 
 export function ServerTakeoverDialog() {
-  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<'credentials' | 'discovered'>('credentials');
   const [host, setHost] = useState('');
@@ -40,55 +38,49 @@ export function ServerTakeoverDialog() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [targetProject, setTargetProject] = useState('takeover-project');
 
-  const scanMutation = useMutation({
-    mutationFn: async () => {
-      const parsedPort = Number.parseInt(port, 10);
-      if (Number.isNaN(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
-        throw new Error('Invalid SSH port. Must be between 1 and 65535');
-      }
-      const res = await apiClient.post<{
-        data: { runId: string; containers: DiscoveredContainer[] };
-      }>('/system/takeover/scan', {
-        host,
-        port: parsedPort,
-        user,
-        key,
-        password,
-      });
-      return res.data;
-    },
-    onSuccess: (data) => {
-      setRunId(data.runId);
-      setContainers(data.containers || []);
-      setSelectedIds((data.containers || []).map((c) => c.id));
-      setStep('discovered');
-      toast.success(`Discovered ${data.containers?.length || 0} containers`);
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'SSH scan failed');
-    },
-  });
+  const scanMutation = useScanTakeover();
+  const adoptMutation = useAdoptTakeover();
 
-  const adoptMutation = useMutation({
-    mutationFn: async () => {
-      return apiClient.post('/system/takeover/adopt', {
-        runId,
-        projectID: targetProject,
-        containerIDs: selectedIds,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Successfully adopted server stacks!');
-      setOpen(false);
-      setKey('');
-      setPassword('');
-      setStep('credentials');
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Failed to adopt stacks');
-    },
-  });
+  const handleScan = () => {
+    const parsedPort = Number.parseInt(port, 10);
+    if (Number.isNaN(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+      toast.error('Invalid SSH port. Must be between 1 and 65535');
+      return;
+    }
+    scanMutation.mutate(
+      { host, port: parsedPort, user, key, password },
+      {
+        onSuccess: (data) => {
+          setRunId(data.runId);
+          setContainers(data.containers || []);
+          setSelectedIds((data.containers || []).map((c) => c.id));
+          setStep('discovered');
+          toast.success(`Discovered ${data.containers?.length || 0} containers`);
+        },
+        onError: (err: Error) => {
+          toast.error(err.message || 'SSH scan failed');
+        },
+      }
+    );
+  };
+
+  const handleAdopt = () => {
+    adoptMutation.mutate(
+      { runId, projectID: targetProject, containerIDs: selectedIds },
+      {
+        onSuccess: () => {
+          toast.success('Successfully adopted server stacks!');
+          setOpen(false);
+          setKey('');
+          setPassword('');
+          setStep('credentials');
+        },
+        onError: (err: Error) => {
+          toast.error(err.message || 'Failed to adopt stacks');
+        },
+      }
+    );
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -162,7 +154,7 @@ export function ServerTakeoverDialog() {
               />
             </div>
             <Button
-              onClick={() => scanMutation.mutate()}
+              onClick={handleScan}
               disabled={!host || scanMutation.isPending}
               className="gap-2"
             >
@@ -209,7 +201,7 @@ export function ServerTakeoverDialog() {
                 Back
               </Button>
               <Button
-                onClick={() => adoptMutation.mutate()}
+                onClick={handleAdopt}
                 disabled={selectedIds.length === 0 || adoptMutation.isPending}
                 className="flex-1"
               >

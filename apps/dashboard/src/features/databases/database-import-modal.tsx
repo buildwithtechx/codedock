@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -13,8 +12,7 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import type { ImportDatabaseResponse } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
+import { useImportDatabaseFromUrl } from '#/hooks/use-databases';
 
 const schema = z.object({
   sourceUrl: z.string().min(1, 'Source URL is required').url('Must be a valid URL'),
@@ -29,7 +27,7 @@ interface Props {
 }
 
 export function DatabaseImportModal({ isOpen, onOpenChange, databaseId }: Props) {
-  const queryClient = useQueryClient();
+  const importMutation = useImportDatabaseFromUrl();
   const {
     register,
     handleSubmit,
@@ -41,19 +39,16 @@ export function DatabaseImportModal({ isOpen, onOpenChange, databaseId }: Props)
     },
   });
 
-  const importMutation = useMutation({
-    mutationFn: (data: FormData) => {
-      return apiClient.post<ImportDatabaseResponse>(`/databases/${databaseId}/import`, data);
-    },
-    onSuccess: () => {
-      toast.success('Import process started successfully');
-      queryClient.invalidateQueries({ queryKey: ['databases', databaseId] });
-      onOpenChange(false);
-    },
-  });
-
   const onSubmit = (data: FormData) => {
-    importMutation.mutate(data);
+    importMutation.mutate(
+      { id: databaseId, sourceUrl: data.sourceUrl },
+      {
+        onSuccess: () => {
+          toast.success('Import process started successfully');
+          onOpenChange(false);
+        },
+      }
+    );
   };
 
   return (
