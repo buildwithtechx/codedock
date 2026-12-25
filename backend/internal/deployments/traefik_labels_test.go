@@ -28,3 +28,20 @@ func TestBuildTraefikLabelsRoutesEveryHostOnOnePort(t *testing.T) {
 		t.Errorf("alias tls labels missing: %#v", labels)
 	}
 }
+
+func TestBuildTraefikLabelsSkipsTLSForLoopbackHosts(t *testing.T) {
+	manager := &ContainerManager{}
+	labels := manager.buildTraefikLabels("svc", []RouteHost{
+		{Host: "demo.127-0-0-1.sslip.io"},
+	}, 80, "/", nil)
+
+	if labels["traefik.http.routers.svc.entrypoints"] != "web" {
+		t.Errorf("expected web entrypoint for loopback sslip.io host, got %#v", labels)
+	}
+	if _, hasTLS := labels["traefik.http.routers.svc.tls"]; hasTLS {
+		t.Errorf("did not expect tls label on loopback host: %#v", labels)
+	}
+	if _, hasResolver := labels["traefik.http.routers.svc.tls.certresolver"]; hasResolver {
+		t.Errorf("did not expect letsencrypt resolver on loopback host: %#v", labels)
+	}
+}

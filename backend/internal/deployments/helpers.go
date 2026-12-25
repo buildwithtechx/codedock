@@ -98,14 +98,14 @@ func defaultCPURequest() float64 {
 	return config.Get().Defaults.CPU
 }
 
-func (d *Deployer) verifyHealthCheck(ctx context.Context, app *appsmod.AppService, containerName string, logWriter io.Writer) error {
+func (d *Deployer) verifyHealthCheck(ctx context.Context, app *appsmod.AppService, containerName, routeHost string, logWriter io.Writer) error {
 	if app.RuntimeMode == appsmod.RuntimeModeWorker {
 		if logWriter != nil {
 			fmt.Fprintf(logWriter, "✅ [Deployer] Worker mode detected. Skipping HTTP health check.\n")
 		}
 		return nil
 	}
-	healthy := d.waitForHealthyContainer(ctx, containerName, app.HealthCheckPath, app.InternalPort)
+	healthy := d.waitForHealthyContainer(ctx, containerName, app.HealthCheckPath, app.InternalPort, routeHost)
 	if !healthy {
 		verdict := DiagnoseContainerFailure(ctx, d.containerManager, containerName)
 		_ = d.containerManager.StopAndRemove(ctx, containerName)
@@ -126,10 +126,32 @@ func (d *Deployer) verifyHealthCheck(ctx context.Context, app *appsmod.AppServic
 	return nil
 }
 
-func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName string, healthCheckPath string, internalPort int) bool {
-	maxRetries := 30
-	if timeout := config.Get().Limits.DeploymentTimeout; timeout > 0 {
-		maxRetries = timeout / 2
+func probeHTTP(ctx context.Context, targetURL, hostHeader string) bool {
+	client := http.Client{Timeout: 2 * time.Second}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return false
+	}
+	if hostHeader != "" {
+		request.Host = hostHeader
+	}
+	resp, err := client.Do(request)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode >= 200 && resp.StatusCode < 400
+}
+
+func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName string, healthCheckPath string, internalPort int, routeHost string) bool {
+	const maxRetries = 30
+	checkPath := healthCheckPath
+	if checkPath == "" {
+		checkPath = "/"
+	}
+	traefikPort := config.Get().Traefik.HTTPPort
+	if traefikPort <= 0 {
+		traefikPort = 80
 	}
 	for i := 0; i < maxRetries; i++ {
 		select {
@@ -142,10 +164,6 @@ func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName st
 			continue
 		}
 
-		checkPath := healthCheckPath
-		if checkPath == "" {
-			checkPath = "/"
-		}
 		containerIP := ""
 		if inspect.NetworkSettings != nil {
 			for _, net := range inspect.NetworkSettings.Networks {
@@ -159,15 +177,14 @@ func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName st
 			containerIP = containerName
 		}
 		targetURL := fmt.Sprintf("http://%s:%d%s", containerIP, internalPort, checkPath)
-		client := http.Client{Timeout: 2 * time.Second}
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
-		if err != nil {
-			return false
+		if probeHTTP(ctx, targetURL, "") {
+			return true
 		}
-		resp, err := client.Do(request)
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+		// Fallback via local Traefik proxy for environments where bridge IPs are
+		// not directly routable from the daemon host (e.g. WSL2 / Docker Desktop).
+		if routeHost != "" {
+			proxyURL := fmt.Sprintf("http://127.0.0.1:%d%s", traefikPort, checkPath)
+			if probeHTTP(ctx, proxyURL, routeHost) {
 				return true
 			}
 		}

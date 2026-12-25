@@ -206,8 +206,12 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 		}
 		labels[fmt.Sprintf("traefik.http.routers.%s.rule", router)] = rule
 		labels[fmt.Sprintf("traefik.http.routers.%s.service", router)] = serviceID
-		labels[fmt.Sprintf("traefik.http.routers.%s.tls", router)] = "true"
-		labels[fmt.Sprintf("traefik.http.routers.%s.tls.certresolver", router)] = "letsencrypt"
+		if isLocalOnlyHost(host.Host) {
+			labels[fmt.Sprintf("traefik.http.routers.%s.entrypoints", router)] = "web"
+		} else {
+			labels[fmt.Sprintf("traefik.http.routers.%s.tls", router)] = "true"
+			labels[fmt.Sprintf("traefik.http.routers.%s.tls.certresolver", router)] = "letsencrypt"
+		}
 
 		if host.Protected {
 			mwLabels, mwName := networking.BuildRouteProtectionMiddlewareLabels(router, 8080)
@@ -223,6 +227,15 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 		}
 	}
 	return labels
+}
+
+func isLocalOnlyHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "localhost" || h == "127.0.0.1" ||
+		strings.HasSuffix(h, ".localhost") ||
+		strings.HasSuffix(h, ".local") ||
+		strings.Contains(h, ".127-0-0-1.sslip.io") ||
+		strings.Contains(h, ".127-0-0-1.nip.io")
 }
 
 func (c *ContainerManager) getCustomDNSResolvers() []string {

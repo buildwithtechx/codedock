@@ -120,8 +120,8 @@ func (s *DeploymentService) ListByService(ctx context.Context, serviceID string,
 }
 
 func (s *DeploymentService) ListByOrganization(ctx context.Context, filter DeploymentListFilter) ([]DeploymentListItem, int, error) {
-	if filter.OrganizationID == "" {
-		return nil, 0, errors.New("organization id required")
+	if filter.OrganizationID == "" && filter.ProjectID == "" {
+		return nil, 0, errors.New("organization or project id required")
 	}
 	return s.repo.ListByOrganization(ctx, filter)
 }

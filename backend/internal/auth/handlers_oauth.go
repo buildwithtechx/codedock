@@ -115,7 +115,7 @@ func (h *OAuthHandler) OAuthCallback(c echo.Context) error {
 		Value:    refreshToken,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   isSecureRequest(c),
 		SameSite: http.SameSiteLaxMode,
 	})
 	return c.Redirect(http.StatusTemporaryRedirect, "/")

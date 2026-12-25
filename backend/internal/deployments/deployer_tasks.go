@@ -90,7 +90,7 @@ func (d *Deployer) ExecuteRollingUpdate(ctx context.Context, app *appsmod.AppSer
 
 		appCopy := *app
 		appCopy.InternalPort = internalPort
-		if err := d.verifyHealthCheck(ctx, &appCopy, containerName, logWriter); err != nil {
+		if err := d.verifyHealthCheck(ctx, &appCopy, containerName, appCopy.Domain, logWriter); err != nil {
 			return fmt.Errorf("health check failed on replica %d during rolling update: %w", i+1, err)
 		}
 

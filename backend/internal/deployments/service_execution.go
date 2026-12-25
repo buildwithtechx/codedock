@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -148,11 +149,13 @@ func (s *DeploymentService) CancelDeployment(id string) error {
 func (s *DeploymentService) finishDeployment(id, projectID string, status DeploymentStatus, logs, containerID, resourceIssue string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = s.UpdateStatus(ctx, DeployStatusOpts{
+	if err := s.UpdateStatus(ctx, DeployStatusOpts{
 		ID:            id,
 		Status:        status,
 		BuildLogs:     logs,
 		ContainerID:   containerID,
 		ResourceIssue: resourceIssue,
-	})
+	}); err != nil {
+		slog.Error("failed to update deployment status", "deploymentId", id, "status", status, "err", err)
+	}
 }

@@ -16,7 +16,7 @@ import (
 func GetMeta(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{
 		"name":    "codedock",
-		"version": "v1.0.0",
+		"version": version.Version,
 		"capabilities": map[string]bool{
 			"sseLogs": true,
 			"push":    true,

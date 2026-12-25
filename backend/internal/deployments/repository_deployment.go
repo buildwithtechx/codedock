@@ -159,14 +159,22 @@ func (r *deploymentRepo) ListByService(ctx context.Context, serviceID string, li
 }
 
 func (r *deploymentRepo) ListByOrganization(ctx context.Context, filter DeploymentListFilter) ([]DeploymentListItem, int, error) {
-	conditions := []string{"d.organization_id = $1"}
-	args := []any{filter.OrganizationID}
-	argIdx := 2
+	var conditions []string
+	var args []any
+	argIdx := 1
 
+	if filter.OrganizationID != "" {
+		conditions = append(conditions, fmt.Sprintf("d.organization_id = $%d", argIdx))
+		args = append(args, filter.OrganizationID)
+		argIdx++
+	}
 	if filter.ProjectID != "" {
 		conditions = append(conditions, fmt.Sprintf("d.project_id = $%d", argIdx))
 		args = append(args, filter.ProjectID)
 		argIdx++
+	}
+	if len(conditions) == 0 {
+		return nil, 0, errors.New("organization or project id required")
 	}
 	if filter.ServiceID != "" {
 		conditions = append(conditions, fmt.Sprintf("d.service_id = $%d", argIdx))

@@ -69,7 +69,7 @@ func (m *TraefikManager) EnsureTraefikRunning(ctx context.Context) error {
 		}
 	}
 
-	if err == nil && existing.Config != nil && !equalStrings(existing.Config.Cmd, m.buildTraefikCmdArgs()) {
+	if err == nil && existing.Config != nil && ((existing.Config.Image != "" && existing.Config.Image != traefikImage()) || !equalStrings(existing.Config.Cmd, m.buildTraefikCmdArgs())) {
 		if existing.State != nil && existing.State.Running {
 			if err := m.dockerClient.ContainerStop(ctx, TraefikContainerName, container.StopOptions{}); err != nil {
 				return fmt.Errorf("stop proxy to apply configuration: %w", err)

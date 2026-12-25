@@ -8,6 +8,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/backend/internal/version"
 	"codedock/backend/routes"
 )
 
@@ -38,8 +39,8 @@ func TestGetMeta(t *testing.T) {
 	if res.Name != "codedock" {
 		t.Errorf("expected name codedock, got %s", res.Name)
 	}
-	if res.Version != "v1.0.0" {
-		t.Errorf("expected version v1.0.0, got %s", res.Version)
+	if res.Version != version.Version {
+		t.Errorf("expected version %s, got %s", version.Version, res.Version)
 	}
 	if !res.Capabilities["sseLogs"] {
 		t.Errorf("expected sseLogs capability to be true")

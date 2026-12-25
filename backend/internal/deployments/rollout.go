@@ -146,7 +146,7 @@ func (d *Deployer) replaceReplicas(ctx context.Context, app *appsmod.AppService,
 				}
 				return "", fmt.Errorf("worker exited before activation")
 			}
-		} else if err := d.verifyHealthCheck(ctx, app, id, logs); err != nil {
+		} else if err := d.verifyHealthCheck(ctx, app, id, opts.Domain, logs); err != nil {
 			return "", err
 		}
 	}

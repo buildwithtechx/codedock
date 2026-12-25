@@ -77,7 +77,12 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 		return "", errors.New("deployer unavailable")
 	}
 	var appService *appsmod.AppService
-	if app != nil {
+	if app != nil && e.AppService != nil {
+		if full, err := e.AppService.GetAppService(ctx, app.ID); err == nil && full != nil {
+			appService = full
+		}
+	}
+	if appService == nil && app != nil {
 		appService = &appsmod.AppService{
 			ID:            app.ID,
 			ProjectID:     app.ProjectID,
