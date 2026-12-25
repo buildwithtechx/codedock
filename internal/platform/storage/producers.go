@@ -11,9 +11,14 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/pkg/stdcopy"
+
+	"codedock/internal/platform/docker"
 )
 
 func (bm *BackupManager) execInContainer(ctx context.Context, containerName string, command []string) (string, error) {
+	if docker.IsProtectedControlPlaneContainer(containerName) {
+		return "", fmt.Errorf("refusing to execute command inside protected control-plane container %q", containerName)
+	}
 	if bm.dockerClient == nil {
 		return "", fmt.Errorf("quiesce requires a Docker client")
 	}

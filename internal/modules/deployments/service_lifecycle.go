@@ -16,6 +16,10 @@ func (s *DeploymentService) Rollback(ctx context.Context, id, reason string) (*D
 	}
 
 	rollbackImageRef := strings.TrimSpace(targetDep.ImageRef)
+	rollbackCommit := strings.TrimSpace(targetDep.CommitHash)
+	if rollbackImageRef == "" && rollbackCommit == "" {
+		return nil, fmt.Errorf("cannot rollback deployment %s: missing pinned image reference and commit hash", targetDep.ID)
+	}
 	commitMessage := fmt.Sprintf("Rollback to deployment %s", targetDep.ID)
 	if reason != "" {
 		commitMessage += ": " + reason
@@ -27,7 +31,7 @@ func (s *DeploymentService) Rollback(ctx context.Context, id, reason string) (*D
 		EnvironmentID: targetDep.EnvironmentID,
 		ProjectID:     targetDep.ProjectID,
 		Status:        DeploymentStatusBuilding,
-		CommitHash:    targetDep.CommitHash,
+		CommitHash:    rollbackCommit,
 		CommitMessage: commitMessage,
 		Branch:        targetDep.Branch,
 		ImageRef:      rollbackImageRef,

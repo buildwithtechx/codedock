@@ -119,6 +119,9 @@ func (bm *BackupManager) buildDumpCommand(cfg *BackupConfig) (string, []string, 
 }
 
 func (bm *BackupManager) executeDump(ctx context.Context, containerName string, dumpCmd []string, backupName string) ([]byte, string, error) {
+	if compose.IsProtectedControlPlaneContainer(containerName) {
+		return nil, "", fmt.Errorf("refusing to execute backup dump inside protected control-plane container %q", containerName)
+	}
 	if bm.dockerClient == nil {
 		return nil, "", errors.New("database backup requires a Docker client")
 	}

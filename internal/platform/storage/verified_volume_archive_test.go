@@ -19,6 +19,10 @@ func TestVerifiedVolumeArchiveRejectsChangedAndUnsafeInput(t *testing.T) {
 		valid      bool
 	}{
 		{"valid", "./data/file", tar.TypeReg, false, true},
+		{"dotfile", "./.env", tar.TypeReg, false, true},
+		{"subdir", "./empty-dir/", tar.TypeDir, false, true},
+		{"root-dot", ".", tar.TypeDir, false, false},
+		{"root-dot-slash", "./", tar.TypeDir, false, false},
 		{"changed", "data", tar.TypeReg, true, false},
 		{"traversal", "../../escape", tar.TypeReg, false, false},
 		{"absolute", "/escape", tar.TypeReg, false, false},

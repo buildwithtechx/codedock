@@ -1,6 +1,7 @@
 package system
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"os"
 	"os/exec"
@@ -68,7 +69,7 @@ func (h *SystemHandler) CreateLocalCLISession(c echo.Context) error {
 	if reqToken == "" {
 		reqToken = c.Request().Header.Get("X-Codedock-Internal-Token")
 	}
-	if internalToken == "" || reqToken == "" || reqToken != internalToken {
+	if internalToken == "" || reqToken == "" || subtle.ConstantTimeCompare([]byte(reqToken), []byte(internalToken)) != 1 {
 		return echo.NewHTTPError(http.StatusUnauthorized, "The installation's operator credential is required")
 	}
 

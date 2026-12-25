@@ -53,6 +53,7 @@ func verifiedVolumeArchive(ctx context.Context, source io.ReadCloser, checksum s
 	}
 	reader := tar.NewReader(compressed)
 	var total int64
+	hasMember := false
 	for {
 		if err := ctx.Err(); err != nil {
 			compressed.Close()
@@ -75,11 +76,18 @@ func verifiedVolumeArchive(ctx context.Context, source io.ReadCloser, checksum s
 			compressed.Close()
 			return nil, fmt.Errorf("archive contains unsupported links or special files")
 		}
+		if name != "." && name != "" {
+			hasMember = true
+		}
 		total += header.Size
 		if total > 10*1024*1024*1024 {
 			compressed.Close()
 			return nil, fmt.Errorf("expanded archive exceeds 10 GiB")
 		}
+	}
+	if !hasMember {
+		compressed.Close()
+		return nil, fmt.Errorf("archive lists only the directory root; refusing to restore")
 	}
 	if _, err := io.Copy(io.Discard, compressed); err != nil {
 		return nil, errors.Join(err, compressed.Close())

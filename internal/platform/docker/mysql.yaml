@@ -1,4 +1,4 @@
-﻿version: "3.8"
+version: "3.8"
 services:
   mysql:
     image: mysql:8.0
@@ -7,7 +7,7 @@ services:
       connection_string: "mysql://${db.username}:${db.password}@${host}:${port}/${db.database_name}"
       backup:
         command:
-          ["mysqldump", "-u", "root", "-p${db.password}", "${db.database_name}"]
+          ["mysqldump", "--events", "--single-transaction", "--routines", "--triggers", "-u", "root", "-p${db.password}", "${db.database_name}"]
         file_extension: ".sql"
       restore:
         command:
