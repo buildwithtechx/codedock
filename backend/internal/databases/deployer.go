@@ -74,6 +74,22 @@ func (d *dockerDeployer) ResolveEndpoint(ctx context.Context, dbConfig *Database
 	return "localhost", dbConfig.Port
 }
 
+func (d *dockerDeployer) Exec(ctx context.Context, dbConfig *Database, cmd []string, stdin string) (string, string, int, error) {
+	if d == nil || d.dockerClient == nil || dbConfig == nil {
+		return "", "", 1, fmt.Errorf("docker client unavailable")
+	}
+	fallback := utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+	target, err := compose.ResolveRunningContainer(ctx, d.dockerClient, dbConfig.ContainerID, fallback)
+	if err != nil {
+		return "", "", 1, err
+	}
+	res, err := compose.ExecContainer(ctx, d.dockerClient, target, cmd, stdin, compose.DefaultExecMaxBytes)
+	if err != nil {
+		return "", "", 1, err
+	}
+	return res.Stdout, res.Stderr, res.ExitCode, nil
+}
+
 func (d *dockerDeployer) SpinUp(ctx context.Context, dbConfig *Database) (string, error) {
 	if d.dockerClient == nil {
 		return "", fmt.Errorf("docker daemon connection is not available")

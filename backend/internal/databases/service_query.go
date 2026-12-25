@@ -26,6 +26,18 @@ func (s *Service) QueryDatabase(ctx context.Context, id, query, _ string) (*Data
 	if err != nil || db == nil {
 		return nil, ErrDatabaseNotFound
 	}
+	if ex, ok := s.containerExec(); ok {
+		switch strings.ToLower(string(db.Engine)) {
+		case "postgresql", "postgres":
+			return execPostgresQuery(ctx, ex, db, query)
+		case "mysql", "mariadb":
+			return execMySQLQuery(ctx, ex, db, query)
+		case "redis":
+			return execRedisCommand(ctx, ex, db, query)
+		default:
+			return nil, fmt.Errorf("interactive console not supported for engine: %s", db.Engine)
+		}
+	}
 	host, port := s.resolveEndpoint(ctx, db)
 
 	switch strings.ToLower(string(db.Engine)) {

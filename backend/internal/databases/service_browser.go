@@ -12,6 +12,11 @@ func (s *Service) GetSchemas(ctx context.Context, id string) ([]TableSchema, err
 	if err != nil || db == nil {
 		return nil, ErrDatabaseNotFound
 	}
+	if ex, ok := s.containerExec(); ok {
+		if e := strings.ToLower(string(db.Engine)); e == "postgresql" || e == "postgres" {
+			return execPostgresSchemas(ctx, ex, db)
+		}
+	}
 	host, port := s.resolveEndpoint(ctx, db)
 
 	switch strings.ToLower(string(db.Engine)) {
@@ -159,10 +164,10 @@ func (s *Service) GetTableData(ctx context.Context, id, table string, limit, off
 
 	switch strings.ToLower(string(db.Engine)) {
 	case "postgresql", "postgres":
-		query := fmt.Sprintf("SELECT * FROM \"%s\" LIMIT %d OFFSET %d", table, limit, offset)
+		query := fmt.Sprintf("SELECT * FROM %s LIMIT %d OFFSET %d", quotePGIdent(table), limit, offset)
 		return s.QueryDatabase(ctx, id, query, db.ProjectID)
 	case "mysql", "mariadb":
-		query := fmt.Sprintf("SELECT * FROM `%s` LIMIT %d OFFSET %d", table, limit, offset)
+		query := fmt.Sprintf("SELECT * FROM %s LIMIT %d OFFSET %d", quoteMySQLIdent(table), limit, offset)
 		return s.QueryDatabase(ctx, id, query, db.ProjectID)
 	default:
 		return nil, fmt.Errorf("data browsing not supported for engine: %s", db.Engine)

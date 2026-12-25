@@ -1,6 +1,7 @@
 package databases
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -60,7 +61,7 @@ func (h *Handler) InsertTableRow(c echo.Context) error {
 		return err
 	}
 	var data map[string]any
-	if err := c.Bind(&data); err != nil {
+	if err := json.NewDecoder(c.Request().Body).Decode(&data); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid payload")
 	}
 	res, err := h.service.InsertTableRow(c.Request().Context(), id, table, data)
@@ -110,7 +111,7 @@ func (h *Handler) DeleteTableRow(c echo.Context) error {
 		return err
 	}
 	var keys map[string]any
-	if err := c.Bind(&keys); err != nil {
+	if err := json.NewDecoder(c.Request().Body).Decode(&keys); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid payload")
 	}
 	res, err := h.service.DeleteTableRow(c.Request().Context(), id, table, keys)

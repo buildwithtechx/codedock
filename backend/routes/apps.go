@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/labstack/echo/v4"
@@ -14,12 +15,14 @@ import (
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/dns"
 	"codedock/backend/internal/dns/ingress"
+	dockerplatform "codedock/backend/internal/docker"
 	gitmod "codedock/backend/internal/git"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/notifications/chatapps"
 	"codedock/backend/internal/organizations"
 	"codedock/backend/internal/security"
 	"codedock/backend/internal/support"
+	"codedock/backend/internal/utils"
 )
 
 func registerAppRoutes(apiGroup, authGroup *echo.Group, d Deps) {
@@ -27,6 +30,18 @@ func registerAppRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	envLookup := &adapters.EnvLookupAdapter{Repo: d.EnvironmentRepo}
 	appsHandler := appsmod.NewHandler(d.AppService, appAccess, envLookup)
 	appsHandler.SetDeployer(&adapters.AppLifecycleDeployerAdapter{Ds: d.DeploymentService, AppService: d.AppService})
+	appsHandler.SetDockerExec(func(ctx context.Context, svc *appsmod.AppService, command string) (string, string, int, error) {
+		primary := utils.NormalizeContainerName(svc.ID)
+		target, err := dockerplatform.ResolveRunningContainer(ctx, d.DockerClient, primary, primary+"-1", svc.ContainerID)
+		if err != nil {
+			return "", "", 1, err
+		}
+		res, err := dockerplatform.ExecContainer(ctx, d.DockerClient, target, []string{"sh", "-c", command}, "", dockerplatform.DefaultExecMaxBytes)
+		if err != nil {
+			return "", "", 1, err
+		}
+		return res.Stdout, res.Stderr, res.ExitCode, nil
+	})
 	appVarHandler := appsmod.NewVariableHandler(d.AppService, appAccess)
 	appVolumeHandler := appsmod.NewVolumeHandler(d.AppService, appAccess)
 	appWebhookHandler := appsmod.NewWebhookHandler(d.AppService)
