@@ -1,0 +1,351 @@
+@theme {
+  --color-night: #08090a;
+  --color-panel: #111213;
+  --color-raised: #1a1a1b;
+  --color-snow: #f7f8f8;
+  --color-mist: #d0d6e0;
+  --color-fog: #8a8f98;
+  --color-haze: #787d86;
+  --color-iris: #8b7cf6;
+  --color-live: #4ade80;
+  --font-inter: 'Inter', 'SF Pro Display', system-ui, sans-serif;
+  --font-code: 'Geist Mono', ui-monospace, monospace;
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.077 20.8%,
+    1.121 24.3%,
+    1.12 28%,
+    1.027 38.1%,
+    0.992 46.3%,
+    1.004 63.9%,
+    1
+  );
+
+  --animate-rise: rise 1s var(--ease-glide) backwards;
+  --animate-pop: pop 0.9s var(--ease-spring) backwards;
+  --animate-row-in: row-in 0.6s var(--ease-glide);
+  --animate-line-in: line-in 0.45s var(--ease-glide) backwards;
+  --animate-caret: caret 1s steps(1) infinite;
+  --animate-blink: blink 5.5s ease-in-out infinite;
+  --animate-bob: bob 3.4s ease-in-out infinite;
+  --animate-press-a: press-a 0.62s var(--ease-glide) backwards;
+  --animate-press-b: press-b 0.62s var(--ease-glide) backwards;
+  --animate-spark: spark 1.1s var(--ease-glide) forwards;
+  --animate-liftoff: liftoff 1.5s cubic-bezier(0.5, 0, 0.6, 1) forwards;
+
+  --animate-fade: fade 0.6s ease-out backwards;
+  --animate-trace: trace 1.7s 0.25s var(--ease-glide) both;
+  --animate-plot: plot 1.5s var(--ease-glide) backwards;
+  --animate-shuffle: shuffle 0.9s var(--ease-glide);
+  --animate-scroll-line: scroll-line 0.5s var(--ease-glide);
+  --animate-request: request 1.8s linear infinite;
+  --animate-progress: progress 2.2s ease-in-out forwards;
+  --animate-activity: activity 2.4s ease-in-out infinite;
+  --animate-float: float 7s ease-in-out infinite alternate;
+  --animate-extend: extend 0.9s var(--ease-glide) backwards;
+  --animate-countdown: extend 4s linear;
+  --animate-drawer-in: drawer 0.55s var(--ease-glide);
+  --animate-drawer-out: drawer 0.28s ease-in reverse forwards;
+  --animate-fade-out: fade 0.28s ease-in reverse forwards;
+  --animate-menu-item: menu-item 0.6s var(--ease-glide) backwards;
+  --animate-expand: expand 0.42s var(--ease-glide);
+  --animate-collapse: expand 0.28s ease-in-out reverse forwards;
+  --animate-turn-in: turn-in 0.6s var(--ease-glide) backwards;
+  --animate-menu: menu 0.18s ease-out;
+
+  @keyframes menu {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  @keyframes drawer {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes menu-item {
+    from {
+      opacity: 0;
+      transform: translateX(20px);
+    }
+  }
+  @keyframes expand {
+    from {
+      height: 0;
+      opacity: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes turn-in {
+    from {
+      opacity: 0;
+      transform: rotate(-90deg);
+    }
+  }
+  @keyframes extend {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes trace {
+    0% {
+      stroke-dasharray: 0 1;
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    55% {
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    100% {
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: -1;
+      opacity: 0;
+    }
+  }
+  @keyframes plot {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes shuffle {
+    0% {
+      z-index: 40;
+      transform: none;
+    }
+    45% {
+      z-index: 40;
+      transform: translateX(-150px) rotate(-13deg);
+    }
+    46% {
+      z-index: 10;
+    }
+  }
+  @keyframes scroll-line {
+    from {
+      transform: translateY(26px);
+    }
+  }
+  @keyframes request {
+    0% {
+      offset-distance: 0%;
+      opacity: 0;
+    }
+    12%,
+    88% {
+      opacity: 1;
+    }
+    100% {
+      offset-distance: 100%;
+      opacity: 0;
+    }
+  }
+  @keyframes progress {
+    0% {
+      transform: scaleX(0);
+    }
+    85% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+  @keyframes activity {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  @keyframes float {
+    from {
+      transform: translateX(-10px);
+    }
+    to {
+      transform: translateX(14px);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(22px);
+      filter: blur(6px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(26px) scale(0.86);
+    }
+  }
+  @keyframes row-in {
+    from {
+      min-height: 0;
+      height: 0;
+      opacity: 0;
+      background: rgb(139 124 246 / 0.3);
+    }
+    60% {
+      background: rgb(139 124 246 / 0.16);
+    }
+  }
+  @keyframes line-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes blink {
+    0%,
+    44%,
+    48%,
+    92%,
+    94.5%,
+    97%,
+    100% {
+      transform: scaleY(1);
+    }
+    46%,
+    93.2%,
+    95.8% {
+      transform: scaleY(0.12);
+    }
+  }
+  @keyframes bob {
+    50% {
+      transform: translateY(-4px) rotate(-5deg);
+    }
+  }
+  @keyframes press-a {
+    35% {
+      transform: translateY(6px) scale(0.93);
+    }
+  }
+  @keyframes press-b {
+    35% {
+      transform: translateY(6px) scale(0.93);
+    }
+  }
+  @keyframes spark {
+    from {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--spark-x), var(--spark-y)) scale(0.2) rotate(200deg);
+    }
+  }
+  @keyframes liftoff {
+    0% {
+      opacity: 0;
+      transform: translateY(0) rotate(-45deg) scale(0.5);
+    }
+    16% {
+      opacity: 1;
+      transform: translateY(5px) rotate(-45deg) scale(1);
+    }
+    28% {
+      transform: translateY(2px) rotate(-41deg);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-330px) rotate(-45deg) scale(0.9);
+    }
+  }
+}
+
+@utility tap-target {
+  position: relative;
+  &::after {
+    position: absolute;
+    inset: -12px -8px;
+    content: '';
+  }
+}
+
+@layer components {
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 0.9s var(--ease-glide),
+      transform 0.9s var(--ease-glide);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-visible='true'] > .reveal,
+  .reveal[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+  .draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 2.2s var(--ease-glide);
+  }
+  [data-visible='true'] .draw {
+    stroke-dashoffset: 0;
+  }
+  .hop-letter {
+    display: inline-block;
+    transition: transform 0.7s var(--ease-spring);
+  }
+  .hop-letter:hover {
+    transform: translateY(-14px) rotate(-5deg);
+    transition-duration: 0.12s;
+  }
+  @supports (animation-timeline: scroll()) {
+    .panel-parallax {
+      animation: panel-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 600px;
+    }
+  }
+}
+
+@keyframes panel-parallax {
+  from {
+    transform: translateY(44px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-motion *,
+  .site-motion *::before,
+  .site-motion *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .site-motion .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .site-motion .draw {
+    stroke-dashoffset: 0;
+  }
+}

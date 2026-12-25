@@ -10,13 +10,14 @@ const config = defineConfig({
   plugins: [
     devtools(),
     tailwindcss(),
-    tanstackRouter(),
+    tanstackRouter({ autoCodeSplitting: true }),
     viteReact(),
     babel({ presets: [reactCompilerPreset()] }),
   ],
   build: {
     outDir: './dist',
     emptyOutDir: true,
+    manifest: true,
   },
   server: {
     watch: {

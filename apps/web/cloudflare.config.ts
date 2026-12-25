@@ -5,7 +5,7 @@ export default defineConfig({
     name: 'codedock-web',
     compatibilityDate: '2026-12-25',
     assets: {
-      notFoundHandling: 'single-page-application',
+      notFoundHandling: '404-page',
     },
     // Uncomment once codedock.run is added as a zone in this Cloudflare account:
     // domains: ['codedock.run', 'www.codedock.run'],

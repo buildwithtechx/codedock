@@ -7,20 +7,11 @@
       name="description"
       content="The open-source Heroku & Vercel alternative. Deploy apps, databases, backups, and services to your own server with zero vendor lock-in."
     />
-    <meta name="theme-color" content="#0a0a0f" />
+    <meta name="theme-color" content="#08090a" />
+    <link rel="preload" href="/src/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <title>Codedock — Ship fast, own your infrastructure</title>
-    <script>
-      try {
-        var stored = localStorage.getItem('codedock-theme') || 'dark';
-        var theme = stored === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : stored;
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(theme);
-      } catch {
-        document.documentElement.classList.add('dark');
-      }
-    </script>
   </head>
   <body class="min-h-screen overflow-x-hidden bg-background font-sans text-foreground antialiased">
     <div id="root"></div>

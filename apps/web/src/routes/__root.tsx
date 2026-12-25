@@ -1,26 +1,19 @@
 import { TanStackDevtools } from '@tanstack/react-devtools';
-import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, HeadContent, Outlet } from '@tanstack/react-router';
+import { createRootRoute, HeadContent, Outlet } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { Footer } from '../components/main/footer';
 import { Header } from '../components/main/header';
+import { NotFoundPage } from '../components/not-found-page';
 import { PosthogTracking } from '../components/posthog-tracking';
-import { ThemeProvider, Toaster, TooltipProvider } from '@codedock/ui';
+import { SmoothScroll } from '../components/smooth-scroll';
 import { createMeta } from '../lib/seo';
 
-interface MyRouterContext {
-  queryClient: QueryClient;
-}
-
-export const Route = createRootRouteWithContext<MyRouterContext>()({
+export const Route = createRootRoute({
   head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      ...createMeta(),
-    ],
+    meta: createMeta(),
   }),
   component: RootComponent,
+  notFoundComponent: NotFoundPage,
 });
 
 function RootComponent() {
@@ -28,37 +21,35 @@ function RootComponent() {
     <>
       <HeadContent />
       <PosthogTracking />
-      <ThemeProvider defaultTheme="dark">
-        <TooltipProvider>
-          <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(#6d28d9_1.5px,transparent_1.5px)] bg-size-[40px_40px] opacity-30" />
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:bg-primary focus:p-4 focus:text-white"
-          >
-            Skip to content
-          </a>
-          <Header />
-          <main id="main-content" tabIndex={-1}>
-            <Outlet />
-          </main>
-          <Footer />
-          <Toaster richColors closeButton />
-        </TooltipProvider>
+      <SmoothScroll />
 
-        {import.meta.env.DEV && (
-          <TanStackDevtools
-            config={{
-              position: 'bottom-right',
-            }}
-            plugins={[
-              {
-                name: 'Tanstack Router',
-                render: <TanStackRouterDevtoolsPanel />,
-              },
-            ]}
-          />
-        )}
-      </ThemeProvider>
+      <div className="site-motion dark bg-night font-inter text-snow overflow-x-clip">
+        <a
+          href="#main-content"
+          className="focus:bg-snow focus:text-night sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:p-4"
+        >
+          Skip to content
+        </a>
+        <Header />
+        <main id="main-content" tabIndex={-1}>
+          <Outlet />
+        </main>
+        <Footer />
+      </div>
+
+      {import.meta.env.DEV && (
+        <TanStackDevtools
+          config={{
+            position: 'bottom-right',
+          }}
+          plugins={[
+            {
+              name: 'Tanstack Router',
+              render: <TanStackRouterDevtoolsPanel />,
+            },
+          ]}
+        />
+      )}
     </>
   );
 }

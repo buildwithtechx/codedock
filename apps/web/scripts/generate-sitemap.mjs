@@ -12,7 +12,7 @@ const paths = new Set();
 for (const match of routeTree.matchAll(/'(\/[^']*)'/g)) {
   const path = match[1];
   if (path.includes('$') || path.includes('*') || path.includes('(')) continue;
-  paths.add(path);
+  paths.add(path.replace(/(.)\/$/, '$1'));
 }
 for (const file of readdirSync(composeDir).sort()) {
   if (!file.endsWith('.yaml')) continue;
