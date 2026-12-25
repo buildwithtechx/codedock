@@ -24,6 +24,12 @@ func TestBuildTraefikLabelsRoutesEveryHostOnOnePort(t *testing.T) {
 	if got := labels["traefik.http.routers.svc-1.service"]; got != "svc" {
 		t.Errorf("alias service = %q", got)
 	}
+	if got := labels["traefik.http.routers.svc.middlewares"]; got != "codedock-error-pages@file" {
+		t.Errorf("expected error-pages middleware on primary router, got %q", got)
+	}
+	if got := labels["traefik.http.routers.svc-1.middlewares"]; got != "codedock-error-pages@file" {
+		t.Errorf("expected error-pages middleware on alias router, got %q", got)
+	}
 	if labels["traefik.http.routers.svc-1.tls"] != "true" || labels["traefik.http.routers.svc-1.tls.certresolver"] != "letsencrypt" {
 		t.Errorf("alias tls labels missing: %#v", labels)
 	}

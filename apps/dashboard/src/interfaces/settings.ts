@@ -82,6 +82,7 @@ export interface ServerSettings {
   currentVersion: string;
   latestVersion: string;
   lastUpdateCheck: string;
+  proxyErrorPage?: string;
   cloudflareApiToken?: string;
   namecheapApiUser?: string;
   namecheapApiKey?: string;

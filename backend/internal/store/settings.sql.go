@@ -21,13 +21,13 @@ INSERT INTO server_settings (
     spaceship_api_secret, update_check_cron, auto_update_enabled, telemetry_enabled,
     concurrent_builds, deployment_timeout, server_timezone, docker_cleanup_cron,
     disk_usage_threshold, disk_usage_cron, current_version, latest_version,
-    last_update_check, updated_at
+    last_update_check, proxy_error_page, updated_at
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
-    $31, $32, $33, $34
+    $31, $32, $33, $34, $35
 )
 `
 
@@ -65,6 +65,7 @@ type CreateServerSettingsParams struct {
 	CurrentVersion              string         `json:"current_version"`
 	LatestVersion               string         `json:"latest_version"`
 	LastUpdateCheck             string         `json:"last_update_check"`
+	ProxyErrorPage              string         `json:"proxy_error_page"`
 	UpdatedAt                   sql.NullString `json:"updated_at"`
 }
 
@@ -103,6 +104,7 @@ func (q *Queries) CreateServerSettings(ctx context.Context, arg CreateServerSett
 		arg.CurrentVersion,
 		arg.LatestVersion,
 		arg.LastUpdateCheck,
+		arg.ProxyErrorPage,
 		arg.UpdatedAt,
 	)
 	return err
@@ -167,7 +169,7 @@ SELECT id, traefik_wildcard_ip, registration_enabled, registration_domain_allowl
        spaceship_api_secret, update_check_cron, auto_update_enabled, telemetry_enabled,
        concurrent_builds, deployment_timeout, server_timezone, docker_cleanup_cron,
        disk_usage_threshold, disk_usage_cron, current_version, latest_version,
-       last_update_check, updated_at
+       last_update_check, proxy_error_page, updated_at
 FROM server_settings
 WHERE id = 'global'
 LIMIT 1
@@ -207,6 +209,7 @@ type GetServerSettingsRow struct {
 	CurrentVersion              string         `json:"current_version"`
 	LatestVersion               string         `json:"latest_version"`
 	LastUpdateCheck             string         `json:"last_update_check"`
+	ProxyErrorPage              string         `json:"proxy_error_page"`
 	UpdatedAt                   sql.NullString `json:"updated_at"`
 }
 
@@ -248,6 +251,7 @@ func (q *Queries) GetServerSettings(ctx context.Context) (GetServerSettingsRow, 
 		&i.CurrentVersion,
 		&i.LatestVersion,
 		&i.LastUpdateCheck,
+		&i.ProxyErrorPage,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -342,13 +346,13 @@ INSERT INTO server_settings (
     spaceship_api_secret, update_check_cron, auto_update_enabled, telemetry_enabled,
     concurrent_builds, deployment_timeout, server_timezone, docker_cleanup_cron,
     disk_usage_threshold, disk_usage_cron, current_version, latest_version,
-    last_update_check, updated_at
+    last_update_check, proxy_error_page, updated_at
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
-    $31, $32, $33, $34
+    $31, $32, $33, $34, $35
 )
 ON CONFLICT (id) DO UPDATE SET
     traefik_wildcard_ip = EXCLUDED.traefik_wildcard_ip,
@@ -383,6 +387,7 @@ ON CONFLICT (id) DO UPDATE SET
     current_version = EXCLUDED.current_version,
     latest_version = EXCLUDED.latest_version,
     last_update_check = EXCLUDED.last_update_check,
+    proxy_error_page = EXCLUDED.proxy_error_page,
     updated_at = EXCLUDED.updated_at
 `
 
@@ -420,6 +425,7 @@ type UpsertServerSettingsParams struct {
 	CurrentVersion              string         `json:"current_version"`
 	LatestVersion               string         `json:"latest_version"`
 	LastUpdateCheck             string         `json:"last_update_check"`
+	ProxyErrorPage              string         `json:"proxy_error_page"`
 	UpdatedAt                   sql.NullString `json:"updated_at"`
 }
 
@@ -458,6 +464,7 @@ func (q *Queries) UpsertServerSettings(ctx context.Context, arg UpsertServerSett
 		arg.CurrentVersion,
 		arg.LatestVersion,
 		arg.LastUpdateCheck,
+		arg.ProxyErrorPage,
 		arg.UpdatedAt,
 	)
 	return err

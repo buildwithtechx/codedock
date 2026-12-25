@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"time"
@@ -66,8 +67,15 @@ func (c *ContainerManager) createAndStart(ctx context.Context, opts ContainerRun
 	}
 
 	if opts.MaintenanceMode {
+		customHTML := c.getCustomProxyErrorPage()
+		host := opts.Domain
+		if host == "" && len(opts.Hosts) > 0 {
+			host = opts.Hosts[0].Host
+		}
+		_, pageHTML := networking.RenderErrorPage("maintenance", host, customHTML)
+		encoded := base64.StdEncoding.EncodeToString([]byte(pageHTML))
 		opts.ImageTag = "nginx:alpine"
-		opts.Cmd = []string{"/bin/sh", "-c", "echo '<html><head><title>Under Maintenance</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#000;color:#fff;text-align:center;} h1{font-size:2rem;margin-bottom:0.5rem;} p{color:#888;}</style></head><body><div><h1>Under Maintenance</h1><p>This service is temporarily down for maintenance.</p><p>Please check back shortly.</p></div></body></html>' > /usr/share/nginx/html/index.html && nginx -g 'daemon off;'"}
+		opts.Cmd = []string{"/bin/sh", "-c", fmt.Sprintf("printf '%%s' '%s' | base64 -d > /usr/share/nginx/html/index.html && exec nginx -g 'daemon off;'", encoded)}
 		opts.InternalPort = 80
 		opts.HealthCheckPath = "/"
 		var err error
@@ -229,17 +237,17 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 			labels[fmt.Sprintf("traefik.http.routers.%s.tls.certresolver", router)] = "letsencrypt"
 		}
 
+		routerKey := fmt.Sprintf("traefik.http.routers.%s.middlewares", router)
+		if networking.ErrorPagesMiddlewareEnabled() {
+			appendRouterMiddleware(labels, routerKey, networking.ErrorPagesMiddlewareRef)
+		}
+
 		if host.Protected {
 			mwLabels, mwName := networking.BuildRouteProtectionMiddlewareLabels(router, 8080)
 			for k, v := range mwLabels {
 				labels[k] = v
 			}
-			routerKey := fmt.Sprintf("traefik.http.routers.%s.middlewares", router)
-			if existingMW, ok := labels[routerKey]; ok && existingMW != "" {
-				labels[routerKey] = existingMW + "," + mwName
-			} else {
-				labels[routerKey] = mwName
-			}
+			appendRouterMiddleware(labels, routerKey, mwName)
 		}
 	}
 	return labels
@@ -272,4 +280,29 @@ func (c *ContainerManager) getCustomDNSResolvers() []string {
 		}
 	}
 	return dnsList
+}
+
+func (c *ContainerManager) getCustomProxyErrorPage() string {
+	if c.store == nil {
+		return ""
+	}
+	settings, _ := c.store.GetServerSettings()
+	if settings == nil {
+		return ""
+	}
+	return settings.ProxyErrorPage
+}
+
+func appendRouterMiddleware(labels map[string]string, key, mwName string) {
+	existing := strings.TrimSpace(labels[key])
+	if existing == "" {
+		labels[key] = mwName
+		return
+	}
+	for _, part := range strings.Split(existing, ",") {
+		if strings.TrimSpace(part) == mwName {
+			return
+		}
+	}
+	labels[key] = existing + "," + mwName
 }

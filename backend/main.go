@@ -67,6 +67,9 @@ func startServer() {
 	} else {
 		traefikMgr.SetLogDir(traefikLogDir)
 	}
+	if err := networking.EnsureTraefikErrorPages(networking.DynamicDir, config.Get().Server.Port); err != nil {
+		slog.Warn("failed to write Traefik error page config", "err", err)
+	}
 	if err := traefikMgr.EnsureTraefikRunning(context.Background()); err != nil {
 		slog.Warn("failed to start Traefik proxy", "err", err)
 	}

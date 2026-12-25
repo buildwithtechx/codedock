@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"codedock/backend/internal/networking"
 )
 
 type SettingsService struct {
@@ -23,6 +25,9 @@ func (s *SettingsService) GetSettings(ctx context.Context) (*ServerSettings, err
 func (s *SettingsService) UpdateSettings(ctx context.Context, cfg *ServerSettings) error {
 	if cfg == nil {
 		return errors.New("server settings cannot be nil")
+	}
+	if err := networking.ValidateCustomErrorPage(cfg.ProxyErrorPage); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidProxyErrorPage, err)
 	}
 	return s.settingsRepo.UpdateServerSettings(ctx, cfg)
 }

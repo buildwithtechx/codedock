@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 
@@ -123,6 +124,9 @@ func (h *SettingsHandler) UpdateSettings(c echo.Context) error {
 	}
 
 	if err := h.settingsService.UpdateSettings(c.Request().Context(), existing); err != nil {
+		if errors.Is(err, ErrInvalidProxyErrorPage) {
+			return utils.Error(c, http.StatusBadRequest, err.Error())
+		}
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 
