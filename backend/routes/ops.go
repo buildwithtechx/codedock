@@ -144,7 +144,9 @@ func registerAnalyticsRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	logHandler := modmonitoring.NewLogHandler(&adapters.LogServiceAdapter{Svc: d.LogService})
 	exampleHandler := modmonitoring.NewExampleHandler(&adapters.ExampleServiceAdapter{Svc: d.ExampleService})
 
-	serviceAuth := d.RequireServiceRole("")
+	serviceAuth := func(next echo.HandlerFunc) echo.HandlerFunc {
+		return d.AuthGuard.RequireScope("logs:read")(d.RequireServiceRole("")(next))
+	}
 	modmonitoring.RegisterRoutes(authGroup, apiGroup, modmonitoring.RoutesConfig{
 		Analytics:     analyticsHandler,
 		Attention:     attentionHandler,

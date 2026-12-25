@@ -1,6 +1,9 @@
 package domains
 
-import "github.com/labstack/echo/v4"
+import (
+	"codedock/backend/internal/utils"
+	"github.com/labstack/echo/v4"
+)
 
 type RouteMiddleware struct {
 	RequireProjectRole func(role string) echo.MiddlewareFunc
@@ -33,11 +36,38 @@ func combineMw(mws ...[]echo.MiddlewareFunc) []echo.MiddlewareFunc {
 	return out
 }
 
+func roleOrTokenMember(fn func(string) echo.MiddlewareFunc, adminRole, tokenRole string) []echo.MiddlewareFunc {
+	if fn == nil {
+		return nil
+	}
+	adminMw := fn(adminRole)
+	memberMw := fn(tokenRole)
+	if adminMw == nil && memberMw == nil {
+		return nil
+	}
+	return []echo.MiddlewareFunc{func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			if _, role, ok := utils.ExtractUser(c); ok && (role == "token" || role == "api") {
+				if memberMw != nil {
+					return memberMw(next)(c)
+				}
+				return next(c)
+			}
+			if adminMw != nil {
+				return adminMw(next)(c)
+			}
+			return next(c)
+		}
+	}}
+}
+
 func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
 	readScope := withRoleMw(cfg.Middleware.RequireScope, "domains:read")
 	writeScope := withRoleMw(cfg.Middleware.RequireScope, "domains:write")
 	deleteScope := withRoleMw(cfg.Middleware.RequireScope, "domains:delete")
 	projectMember := withRoleMw(cfg.Middleware.RequireProjectRole, "member")
+	projectMutate := roleOrTokenMember(cfg.Middleware.RequireProjectRole, "admin", "member")
+	serviceMutate := roleOrTokenMember(cfg.Middleware.RequireServiceRole, "admin", "")
 
 	if cfg.Handler != nil {
 		g.GET("/domains", cfg.Handler.ListAll, readScope...)
@@ -51,14 +81,14 @@ func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
 
 	if cfg.ProtectionHandler != nil {
 		g.GET("/projects/:id/route-protection", cfg.ProtectionHandler.List, combineMw(readScope, projectMember)...)
-		g.POST("/projects/:id/route-protection", cfg.ProtectionHandler.Change, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireProjectRole, "admin"))...)
+		g.POST("/projects/:id/route-protection", cfg.ProtectionHandler.Change, combineMw(writeScope, projectMutate)...)
 	}
 
 	if cfg.RouteRuleHandler != nil {
 		g.GET("/services/:serviceId/route-rules", cfg.RouteRuleHandler.List, combineMw(readScope, withRoleMw(cfg.Middleware.RequireServiceRole, ""))...)
-		g.POST("/services/:serviceId/route-rules", cfg.RouteRuleHandler.Create, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
-		g.PATCH("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Update, combineMw(writeScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
-		g.DELETE("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Delete, combineMw(deleteScope, withRoleMw(cfg.Middleware.RequireServiceRole, "admin"))...)
+		g.POST("/services/:serviceId/route-rules", cfg.RouteRuleHandler.Create, combineMw(writeScope, serviceMutate)...)
+		g.PATCH("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Update, combineMw(writeScope, serviceMutate)...)
+		g.DELETE("/services/:serviceId/route-rules/:ruleId", cfg.RouteRuleHandler.Delete, combineMw(deleteScope, serviceMutate)...)
 	}
 }
 
