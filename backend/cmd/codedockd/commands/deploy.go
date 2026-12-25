@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"codedock/backend/internal/apps"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/environments"
 	"codedock/backend/internal/projects"
 	"codedock/backend/internal/settings"

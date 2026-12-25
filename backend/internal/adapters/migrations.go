@@ -3,7 +3,7 @@ package adapters
 import (
 	"context"
 
-	modmigrations "codedock/backend/internal/migrations"
+	modmigrations "codedock/backend/internal/imports"
 	"codedock/backend/internal/users"
 )
 

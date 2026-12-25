@@ -60,9 +60,5 @@ func RegisterRoutes(group *echo.Group, cfg RoutesConfig) {
 		group.POST("/cluster-operations/:operationId/apply", cfg.Handler.Apply, mw.Admin)
 		group.GET("/cluster-operations/:operationId", cfg.Handler.GetOperation, mw.Admin)
 		group.POST("/cluster-operations/:operationId/cancel", cfg.Handler.Cancel, mw.Admin)
-		group.GET("/system/compute-clusters/:clusterId/scaling", cfg.Handler.GetScaling, mw.Admin)
-		group.POST("/system/compute-clusters/:clusterId/scaling/setup", cfg.Handler.SetupScaling, mw.Admin)
-		group.POST("/system/compute-clusters/:clusterId/scaling/retry", cfg.Handler.RetryScaling, mw.Admin)
-		group.POST("/system/compute-clusters/:clusterId/scaling/remove", cfg.Handler.RemoveScaling, mw.Admin)
 	}
 }

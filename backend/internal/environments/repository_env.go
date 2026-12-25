@@ -74,36 +74,3 @@ func (r *EnvironmentRepo) Delete(ctx context.Context, id string) error {
 	_, err := r.db.ExecContext(ctx, `DELETE FROM environments WHERE id = $1`, id)
 	return err
 }
-
-type EnvVarRepo struct {
-	mu   sync.RWMutex
-	vars map[string]map[string]string
-}
-
-func NewEnvVarRepo() *EnvVarRepo {
-	return &EnvVarRepo{vars: make(map[string]map[string]string)}
-}
-
-func (r *EnvVarRepo) GetVars(_ context.Context, projectID string) (map[string]string, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	vars, ok := r.vars[projectID]
-	if !ok {
-		return make(map[string]string), nil
-	}
-	result := make(map[string]string, len(vars))
-	for k, v := range vars {
-		result[k] = v
-	}
-	return result, nil
-}
-
-func (r *EnvVarRepo) SetVar(_ context.Context, projectID, key, value string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, ok := r.vars[projectID]; !ok {
-		r.vars[projectID] = make(map[string]string)
-	}
-	r.vars[projectID][key] = value
-	return nil
-}

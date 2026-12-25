@@ -80,7 +80,7 @@ export const MobileApi = {
     const client = createClient(url, token);
     const endpoint = projectId
       ? `/api/projects/${encodeURIComponent(projectId)}/services`
-      : '/api/apps';
+      : '/api/services';
     const { data } = await client.get<any>(endpoint);
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.services)) return data.services;
@@ -90,17 +90,17 @@ export const MobileApi = {
 
   async redeployApp(url: string, token: string, appId: string): Promise<void> {
     const client = createClient(url, token);
-    await client.post(`/api/apps/${encodeURIComponent(appId)}/redeploy`);
+    await client.post(`/api/services/${encodeURIComponent(appId)}/redeploy`);
   },
 
   async restartApp(url: string, token: string, appId: string): Promise<void> {
     const client = createClient(url, token);
-    await client.post(`/api/apps/${encodeURIComponent(appId)}/restart`);
+    await client.post(`/api/services/${encodeURIComponent(appId)}/restart`);
   },
 
   async stopApp(url: string, token: string, appId: string): Promise<void> {
     const client = createClient(url, token);
-    await client.post(`/api/apps/${encodeURIComponent(appId)}/stop`);
+    await client.post(`/api/services/${encodeURIComponent(appId)}/stop`);
   },
 
   async listDatabases(url: string, token: string): Promise<CodedockDatabase[]> {

@@ -19,39 +19,38 @@ type RoutesConfig struct {
 
 func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
 	if cfg.Handler != nil {
-		g.GET("/apps", cfg.Handler.ListAll)
-		g.GET("/projects/:id/apps", cfg.Handler.ListByProject)
+		g.GET("/services", cfg.Handler.ListAll)
 		g.GET("/projects/:id/services", cfg.Handler.ListByProject)
-		g.GET("/environments/:id/apps", cfg.Handler.ListByEnvironment)
-		g.POST("/environments/:id/apps", cfg.Handler.Create)
-		g.GET("/apps/:id", cfg.Handler.Get)
-		g.PUT("/apps/:id", cfg.Handler.Update)
-		g.DELETE("/apps/:id", cfg.Handler.Delete)
+		g.GET("/environments/:id/services", cfg.Handler.ListByEnvironment)
+		g.POST("/environments/:id/services", cfg.Handler.Create)
+		g.GET("/services/:id", cfg.Handler.Get)
+		g.PUT("/services/:id", cfg.Handler.Update)
+		g.DELETE("/services/:id", cfg.Handler.Delete)
 
 		// Lifecycle & Build
-		g.POST("/apps/:id/stop", cfg.Handler.StopService)
-		g.POST("/apps/:id/restart", cfg.Handler.RestartService)
-		g.POST("/apps/:id/redeploy", cfg.Handler.RedeployService)
-		g.PUT("/apps/:id/build", cfg.Handler.UpdateBuildSettings)
+		g.POST("/services/:id/stop", cfg.Handler.StopService)
+		g.POST("/services/:id/restart", cfg.Handler.RestartService)
+		g.POST("/services/:id/redeploy", cfg.Handler.RedeployService)
+		g.PUT("/services/:id/build", cfg.Handler.UpdateBuildSettings)
 
 		// Runtime updates
 		g.GET("/projects/:id/runtime-updates", cfg.Handler.CheckProjectRuntimeUpdates)
 		g.POST("/projects/:id/runtime-updates", cfg.Handler.ApplyProjectRuntimeUpdates)
-		g.GET("/apps/:id/runtime-updates", cfg.Handler.CheckAppRuntimeUpdates)
-		g.POST("/apps/:id/runtime-updates", cfg.Handler.ApplyAppRuntimeUpdates)
+		g.GET("/services/:id/runtime-updates", cfg.Handler.CheckAppRuntimeUpdates)
+		g.POST("/services/:id/runtime-updates", cfg.Handler.ApplyAppRuntimeUpdates)
 
 		// Runtime operations & observation
-		g.GET("/apps/:id/runtime", cfg.Handler.GetRuntime)
-		g.GET("/apps/:id/runtime/operation", cfg.Handler.RuntimeOperation)
-		g.POST("/apps/:id/runtime/review", cfg.Handler.ReviewRuntime)
-		g.POST("/apps/:id/runtime/apply", cfg.Handler.ApplyRuntime)
-		g.GET("/apps/:id/runtime/observe", cfg.Handler.ObserveRuntime)
-		g.GET("/apps/:id/runtime/logs", cfg.Handler.RuntimeLogs)
-		g.GET("/apps/:id/runtime/logs/stream", cfg.Handler.RuntimeLogStream)
-		g.GET("/apps/:id/runtime/graph", cfg.Handler.InstanceGraph)
-		g.GET("/apps/:id/runtime/resources", cfg.Handler.ResourceSummary)
-		g.GET("/apps/:id/runtime/exec-terminal", cfg.Handler.RuntimeExecTerminal)
-		g.POST("/apps/:id/runtime/exec", cfg.Handler.RuntimeExec)
+		g.GET("/services/:id/runtime", cfg.Handler.GetRuntime)
+		g.GET("/services/:id/runtime/operation", cfg.Handler.RuntimeOperation)
+		g.POST("/services/:id/runtime/review", cfg.Handler.ReviewRuntime)
+		g.POST("/services/:id/runtime/apply", cfg.Handler.ApplyRuntime)
+		g.GET("/services/:id/runtime/observe", cfg.Handler.ObserveRuntime)
+		g.GET("/services/:id/runtime/logs", cfg.Handler.RuntimeLogs)
+		g.GET("/services/:id/runtime/logs/stream", cfg.Handler.RuntimeLogStream)
+		g.GET("/services/:id/runtime/graph", cfg.Handler.InstanceGraph)
+		g.GET("/services/:id/runtime/resources", cfg.Handler.ResourceSummary)
+		g.GET("/services/:id/runtime/exec-terminal", cfg.Handler.RuntimeExecTerminal)
+		g.POST("/services/:id/runtime/exec", cfg.Handler.RuntimeExec)
 	}
 
 	if cfg.VariableHandler != nil {

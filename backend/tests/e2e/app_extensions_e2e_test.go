@@ -52,7 +52,7 @@ func TestE2EAppWebhooksVolumesAndLogDrains(t *testing.T) {
 		t.Fatalf("expected valid app service id, got empty")
 	}
 
-	res, body, err = h.post("/api/apps/"+appID+"/webhooks", map[string]string{
+	res, body, err = h.post("/api/services/"+appID+"/webhooks", map[string]string{
 		"name":   "Deploy Alert Webhook",
 		"url":    "https://example.com/hooks/deploy",
 		"events": "deploy_success,deploy_failed",
@@ -64,19 +64,19 @@ func TestE2EAppWebhooksVolumesAndLogDrains(t *testing.T) {
 	whData, _ := body["data"].(map[string]any)
 	whID, _ := whData["id"].(string)
 
-	res, body, err = h.get("/api/apps/"+appID+"/webhooks", nil)
+	res, body, err = h.get("/api/services/"+appID+"/webhooks", nil)
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("expected GET webhooks to succeed, got status %d", res.StatusCode)
 	}
 
 	if whID != "" {
-		res, body, err = h.delete("/api/apps/"+appID+"/webhooks/"+whID, nil)
+		res, body, err = h.delete("/api/services/"+appID+"/webhooks/"+whID, nil)
 		if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent) {
 			t.Fatalf("expected delete webhook to succeed, got status %d", res.StatusCode)
 		}
 	}
 
-	res, body, err = h.post("/api/apps/"+appID+"/volumes", map[string]string{
+	res, body, err = h.post("/api/services/"+appID+"/volumes", map[string]string{
 		"name":          "app-uploads-data",
 		"hostPath":      "/var/data/uploads",
 		"containerPath": "/app/uploads",
@@ -88,19 +88,19 @@ func TestE2EAppWebhooksVolumesAndLogDrains(t *testing.T) {
 	volData, _ := body["data"].(map[string]any)
 	volID, _ := volData["id"].(string)
 
-	res, body, err = h.get("/api/apps/"+appID+"/volumes", nil)
+	res, body, err = h.get("/api/services/"+appID+"/volumes", nil)
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("expected GET volumes to succeed, got status %d", res.StatusCode)
 	}
 
 	if volID != "" {
-		res, body, err = h.delete("/api/apps/"+appID+"/volumes/"+volID, nil)
+		res, body, err = h.delete("/api/services/"+appID+"/volumes/"+volID, nil)
 		if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent) {
 			t.Fatalf("expected delete volume to succeed, got status %d", res.StatusCode)
 		}
 	}
 
-	res, body, err = h.post("/api/apps/"+appID+"/log-drains", map[string]string{
+	res, body, err = h.post("/api/services/"+appID+"/log-drains", map[string]string{
 		"drainType":   "syslog",
 		"endpointUrl": "https://logs.example.com/syslog",
 	}, nil)
@@ -111,13 +111,13 @@ func TestE2EAppWebhooksVolumesAndLogDrains(t *testing.T) {
 	drainData, _ := body["data"].(map[string]any)
 	drainID, _ := drainData["id"].(string)
 
-	res, body, err = h.get("/api/apps/"+appID+"/log-drains", nil)
+	res, body, err = h.get("/api/services/"+appID+"/log-drains", nil)
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("expected GET log drains to succeed, got status %d", res.StatusCode)
 	}
 
 	if drainID != "" {
-		res, body, err = h.delete("/api/apps/"+appID+"/log-drains/"+drainID, nil)
+		res, body, err = h.delete("/api/services/"+appID+"/log-drains/"+drainID, nil)
 		if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent) {
 			t.Fatalf("expected delete log drain to succeed, got status %d", res.StatusCode)
 		}

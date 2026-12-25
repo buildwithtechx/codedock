@@ -27,16 +27,6 @@ type EnvRepository interface {
 	SetVar(ctx context.Context, projectID, key, value string) error
 }
 
-// ProjectAppRepository defines persistence for application services bundled within projects.
-type ProjectAppRepository interface {
-	ListByOrganization(ctx context.Context, organizationID string) ([]*ProjectApp, error)
-	GetByID(ctx context.Context, id string) (*ProjectApp, error)
-	GetBySlug(ctx context.Context, organizationID, slug string) (*ProjectApp, error)
-	Create(ctx context.Context, app *ProjectApp) error
-	Update(ctx context.Context, app *ProjectApp) error
-	Delete(ctx context.Context, id string) error
-}
-
 // ProjectSettingsRepository defines token creation and membership permissions for projects.
 type ProjectSettingsRepository interface {
 	CreateToken(ctx context.Context, t *ProjectToken, fullToken string) error

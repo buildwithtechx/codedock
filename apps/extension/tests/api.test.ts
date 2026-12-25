@@ -70,7 +70,7 @@ describe('Codedock API Client Suite', () => {
   test('redeployApp triggers deployment', async () => {
     let called = false;
     globalThis.fetch = (async (url: string | URL | Request) => {
-      if (url.toString().includes('/api/apps/app-1/redeploy')) {
+      if (url.toString().includes('/api/services/app-1/redeploy')) {
         called = true;
         return new Response(JSON.stringify({ success: true }), {
           status: 200,

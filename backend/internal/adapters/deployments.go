@@ -8,7 +8,6 @@ import (
 
 	appsmod "codedock/backend/internal/apps"
 	"codedock/backend/internal/audit"
-	"codedock/backend/internal/deploy"
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/environments"
 	gitmod "codedock/backend/internal/git"
@@ -62,7 +61,7 @@ func (p *ProjectLookupAdapter) Get(ctx context.Context, id string) (any, error) 
 }
 
 type DeployEngineAdapter struct {
-	Deployer   *deploy.Deployer
+	Deployer   *deploymentsmod.Deployer
 	AppService *appsmod.Service
 }
 

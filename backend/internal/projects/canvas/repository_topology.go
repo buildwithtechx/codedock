@@ -24,7 +24,7 @@ func topologyRevision(ctx context.Context, reader topologyReader, environment st
  SELECT 'app:'||id||':'||updated_at||':'||COALESCE(domain,'') AS value FROM app_services WHERE environment_id=$1
  UNION ALL SELECT 'db:'||id||':'||updated_at FROM databases WHERE environment_id=$2
  UNION ALL SELECT 'clusterdb:'||id||':'||updated_at||':'||status FROM cluster_databases WHERE id IN (SELECT id FROM cluster_databases WHERE project_id=(SELECT project_id FROM environments WHERE id=$3))
- UNION ALL SELECT 'var:'||v.id||':'||v.key||':'||v.value FROM service_vars v JOIN app_services a ON a.id=v.service_id WHERE a.environment_id=$4
+ UNION ALL SELECT 'var:'||v.id||':'||v.key||':'||v.updated_at FROM env_vars v WHERE v.service_id IS NOT NULL AND v.environment_id=$4
  UNION ALL SELECT 'domain:'||d.id||':'||d.hostname||':'||COALESCE(d.service_id,'') FROM domains d JOIN app_services a ON a.id=d.service_id WHERE a.environment_id=$5
  UNION ALL SELECT 'dep:'||source||':'||target FROM topology_dependencies WHERE environment_id=$6
  ) ORDER BY value`, environment, environment, environment, environment, environment, environment)
@@ -75,16 +75,22 @@ func (r *CanvasRepo) projectTopology(ctx context.Context, canvas *EnvironmentCan
 		canvas.Edges = append(canvas.Edges, CanvasEdge{ID: "dependency:" + dependency.Source + ":" + dependency.Target, Source: dependency.Source, Target: dependency.Target, Kind: "dependency", Label: "depends on"})
 	}
 	var variables []struct {
-		ID        string `db:"id"`
-		ServiceID string `db:"service_id"`
-		Key       string `db:"key"`
-		Value     string `db:"value"`
+		ID             string `db:"id"`
+		ServiceID      string `db:"service_id"`
+		Key            string `db:"key"`
+		EncryptedValue string `db:"encrypted_value"`
 	}
-	if err := r.db.SelectContext(ctx, &variables, `SELECT v.id,v.service_id,v.key,v.value FROM service_vars v JOIN app_services a ON a.id=v.service_id WHERE a.environment_id=$1`, canvas.Environment.ID); err != nil {
+	if err := r.db.SelectContext(ctx, &variables, `SELECT v.id,v.service_id,v.key,v.encrypted_value FROM env_vars v JOIN app_services a ON a.id=v.service_id WHERE a.environment_id=$1`, canvas.Environment.ID); err != nil {
 		return err
 	}
 	for _, variable := range variables {
-		for index, match := range canvasBindingPattern.FindAllStringSubmatch(variable.Value, -1) {
+		value := ""
+		if r.vault != nil {
+			if dec, err := r.vault.Decrypt(variable.EncryptedValue); err == nil {
+				value = dec
+			}
+		}
+		for index, match := range canvasBindingPattern.FindAllStringSubmatch(value, -1) {
 			if source := names[match[1]]; source != "" {
 				canvas.Edges = append(canvas.Edges, CanvasEdge{ID: fmt.Sprintf("binding:%s:%d", variable.ID, index), Source: source, Target: "app-" + variable.ServiceID, Kind: "binding", Label: variable.Key + " ← " + match[2]})
 			}

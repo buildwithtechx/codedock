@@ -98,8 +98,6 @@ func resolveResourceNames(ctx context.Context, db *sql.DB, logs []AuditLog) {
 		SELECT id, name, type FROM (
 			SELECT id, name, 'project' AS type FROM projects
 			UNION ALL
-			SELECT id, name, 'app' AS type FROM project_apps
-			UNION ALL
 			SELECT id, name, 'service' AS type FROM app_services
 			UNION ALL
 			SELECT id, name, 'server' AS type FROM servers

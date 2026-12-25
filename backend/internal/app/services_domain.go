@@ -17,7 +17,6 @@ import (
 	modclusters "codedock/backend/internal/clusters"
 	"codedock/backend/internal/clusters/kubernetes"
 	"codedock/backend/internal/databases"
-	"codedock/backend/internal/deploy"
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/dns"
 	gitmod "codedock/backend/internal/git"
@@ -38,7 +37,7 @@ import (
 
 func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 	// Managers & Volume Gate
-	volumeOperations := deploy.NewVolumeGate()
+	volumeOperations := deploymentsmod.NewVolumeGate()
 	if cfg.Deployer != nil {
 		cfg.Deployer.SetVolumeOperations(volumeOperations)
 	}
@@ -51,7 +50,6 @@ func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 
 	// Core Services
 	s.projectService = projectsmod.NewService(s.projectRepo, s.orgRepo)
-	s.projectAppService = projectsmod.NewProjectAppService(s.projectAppRepo)
 	volumeRepo := appsmod.NewServiceVolumeRepo(cfg.DB)
 	s.appService = appsmod.NewService(s.appRepo, s.serviceVarRepo, volumeRepo)
 	s.databaseService = databases.NewService(s.dbRepo, databases.NewDockerDeployer(cfg.DockerClient, s.dbRepo, volumeOperations))
@@ -112,7 +110,7 @@ func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 	serverlessRepo := appsmod.NewServerlessRepository(cfg.DB)
 	autoscalingRepo := appsmod.NewWorkerAutoscalingRepo(cfg.DB)
 	s.autoscalingService = appsmod.NewAutoscalingService(appsmod.NewAutoscalingRepository(cfg.DB), serverlessRepo, s.appRepo)
-	s.autoscaler = deploy.NewAutoscalerWorker(s.appRepo, statsMonitor, &adapters.AutoscalerDeploymentAdapter{Ds: s.deploymentService}, autoscalingRepo)
+	s.autoscaler = deploymentsmod.NewAutoscalerWorker(s.appRepo, statsMonitor, &adapters.AutoscalerDeploymentAdapter{Ds: s.deploymentService}, autoscalingRepo)
 
 	s.operationService = operations.NewOperationService(operations.NewOperationRepo(cfg.DB, cfg.Vault))
 

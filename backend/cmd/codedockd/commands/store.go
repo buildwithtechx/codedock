@@ -41,7 +41,7 @@ func (a *DBDeployerStore) GetEnvVars(projectID string) (map[string]string, error
 }
 
 func (a *DBDeployerStore) ListServiceVariables(serviceID string) ([]*apps.Variable, error) {
-	return apps.NewServiceVarRepo(a.DB).ListByService(context.Background(), serviceID)
+	return apps.NewServiceVarRepo(a.DB, a.Vault).ListByService(context.Background(), serviceID)
 }
 
 func (a *DBDeployerStore) ListLogDrainsByService(serviceID string) ([]*apps.LogDrain, error) {

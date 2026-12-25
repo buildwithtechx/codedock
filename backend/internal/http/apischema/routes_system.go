@@ -9,8 +9,6 @@ func systemOperations() []Operation {
 	tasks := "tasks"
 	mcp := "mcp"
 	networks := "networks"
-	actions := "actions"
-	support := "support"
 	return []Operation{
 		{Method: "GET", Path: "/api/github-stars", Summary: "Get repository stars count", Tags: []string{system}, Response: Obj("GitHub stars", RF("stars", Int("Stars count")))},
 		{Method: "GET", Path: "/api/meta", Summary: "Get instance metadata and capabilities", Tags: []string{system}, Response: Obj("Metadata", RF("name", Str("Name")), RF("version", Str("Version")), RF("capabilities", Obj("Capabilities", RF("sseLogs", Bool("SSE logs")), RF("push", Bool("Push")), RF("actions", Bool("Actions")), RF("apps", Bool("Apps")))))},
@@ -89,25 +87,6 @@ func systemOperations() []Operation {
 		{Method: "DELETE", Path: "/api/scheduled-tasks/:id", Summary: "Delete a scheduled task", Tags: []string{tasks}, Auth: AuthUser, Raw: true, Code: 204, Response: EmptySchema()},
 		{Method: "POST", Path: "/api/scheduled-tasks/:id/trigger", Summary: "Trigger a scheduled task", Tags: []string{tasks}, Auth: AuthUser, Response: StatusSchema("executed")},
 		{Method: "GET", Path: "/api/mcp/sse", Summary: "Open the MCP event stream", Tags: []string{mcp}, Auth: AuthUser, Raw: true, Content: ContentSSE, Response: Str("MCP events")},
-		{Method: "GET", Path: "/api/actions/workflows", Summary: "List action workflows", Tags: []string{actions}, Auth: AuthUser, Response: Arr("Workflows", actionWorkflowSchema())},
-		{Method: "POST", Path: "/api/actions/workflows", Summary: "Create action workflow", Tags: []string{actions}, Auth: AuthAdmin, Code: 200, Request: JSON(Obj("Create workflow", F("projectId", Str("Project ID")), RF("name", Str("Workflow name")), F("description", Str("Description")), F("trigger", Str("Trigger")), F("yaml", Str("YAML")))), Response: actionWorkflowSchema()},
-		{Method: "DELETE", Path: "/api/actions/workflows/:id", Summary: "Delete action workflow", Tags: []string{actions}, Auth: AuthAdmin, Raw: true, Code: 204, Response: EmptySchema()},
-		{Method: "POST", Path: "/api/actions/workflows/:id/dispatch", Summary: "Dispatch action workflow", Tags: []string{actions}, Auth: AuthUser, Code: 200, Request: JSON(Obj("Dispatch workflow", F("inputs", Any("Inputs")))), Response: actionRunSchema()},
-		{Method: "GET", Path: "/api/actions/runs", Summary: "List action runs", Tags: []string{actions}, Auth: AuthUser, Response: Arr("Runs", actionRunSchema())},
-		{Method: "GET", Path: "/api/actions/runs/:id", Summary: "Get action run", Tags: []string{actions}, Auth: AuthUser, Response: actionRunSchema()},
-		{Method: "DELETE", Path: "/api/actions/runs/:id", Summary: "Delete action run", Tags: []string{actions}, Auth: AuthAdmin, Raw: true, Code: 204, Response: EmptySchema()},
-		{Method: "POST", Path: "/api/actions/runs/:id/retry", Summary: "Retry action run", Tags: []string{actions}, Auth: AuthUser, Response: actionRunSchema()},
-		{Method: "POST", Path: "/api/actions/runs/:id/cancel", Summary: "Cancel action run", Tags: []string{actions}, Auth: AuthUser, Response: actionRunSchema()},
-		{Method: "GET", Path: "/api/actions/runners", Summary: "List action runners", Tags: []string{actions}, Auth: AuthUser, Response: Arr("Runners", actionRunnerSchema())},
-		{Method: "POST", Path: "/api/actions/runners", Summary: "Register action runner", Tags: []string{actions}, Auth: AuthAdmin, Code: 200, Request: JSON(Obj("Create runner", F("serverId", Str("Server ID")), RF("name", Str("Runner name")), F("mode", Str("Mode")), F("image", Str("Image")), F("labels", Arr("Labels", Str("Label"))), RF("enabled", Bool("Enabled")))), Response: actionRunnerSchema()},
-		{Method: "POST", Path: "/api/actions/runners/inspect", Summary: "Inspect destination capabilities", Tags: []string{actions}, Auth: AuthAdmin, Code: 200, Request: JSON(Obj("Inspect destination", RF("serverId", Str("Server ID")))), Response: Obj("Capabilities", RF("os", Str("OS")), RF("architecture", Str("Architecture")), RF("docker", Bool("Docker")), RF("git", Bool("Git")), RF("node", Bool("Node")))},
-		{Method: "DELETE", Path: "/api/actions/runners/:id", Summary: "Delete action runner", Tags: []string{actions}, Auth: AuthAdmin, Raw: true, Code: 204, Response: EmptySchema()},
-		{Method: "GET", Path: "/api/cloud/support/session", Summary: "Get support session", Tags: []string{support}, Auth: AuthUser, Response: supportSessionSchema()},
-		{Method: "GET", Path: "/api/cloud/support/mine", Summary: "List support tickets", Tags: []string{support}, Auth: AuthUser, Response: Obj("Support list", RF("tickets", Arr("Tickets", supportTicketSchema())), F("nextCursor", Str("Next cursor")))},
-		{Method: "POST", Path: "/api/cloud/support/mine", Summary: "Create support ticket", Tags: []string{support}, Auth: AuthUser, Code: 201, Request: JSON(Obj("Create ticket", RF("requestId", Str("Request ID")), RF("subject", Str("Subject")), RF("message", Str("Message")), RF("category", Str("Category")))), Response: supportReceiptSchema()},
-		{Method: "GET", Path: "/api/cloud/support/mine/:id", Summary: "Get support ticket", Tags: []string{support}, Auth: AuthUser, Response: supportDetailSchema()},
-		{Method: "POST", Path: "/api/cloud/support/mine/:id/replies", Summary: "Reply to support ticket", Tags: []string{support}, Auth: AuthUser, Code: 201, Request: JSON(Obj("Reply ticket", RF("requestId", Str("Request ID")), RF("message", Str("Message")))), Response: supportDetailSchema()},
-		{Method: "PATCH", Path: "/api/cloud/support/mine/:id", Summary: "Update support ticket status", Tags: []string{support}, Auth: AuthUser, Request: JSON(Obj("Update status", RF("status", Str("Status")))), Response: supportDetailSchema()},
 		{Method: "POST", Path: "/api/mcp/messages", Summary: "Send an MCP message", Tags: []string{mcp}, Auth: AuthUser, Raw: true, Request: JSON(Obj("MCP message", RF("jsonrpc", Str("JSON-RPC version")), F("id", Any("Message ID")), F("method", Str("Method")), F("params", Any("Params")))), Response: Obj("MCP response", RF("jsonrpc", Str("JSON-RPC version")), F("id", Any("Message ID")), F("result", Any("Result")), F("error", Obj("Error", RF("code", Int("Code")), RF("message", Str("Message")))))},
 		{Method: "GET", Path: "/api/docs/openapi.json", Summary: "Download the OpenAPI document", Tags: []string{system}, Auth: AuthUser, Raw: true, Response: Any("OpenAPI 3.1 document")},
 	}

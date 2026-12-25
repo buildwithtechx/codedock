@@ -8,7 +8,7 @@ import (
 
 	"codedock/backend/internal/adapters"
 	"codedock/backend/internal/config"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/monitoring/observability"
 	"codedock/backend/internal/notifications/dispatch"
 	"codedock/backend/internal/ssh"

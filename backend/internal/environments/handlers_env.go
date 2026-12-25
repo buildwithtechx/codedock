@@ -28,7 +28,7 @@ func NewEnvironmentHandler(s *EnvironmentService, pc ProjectPermissionChecker, s
 	}
 }
 
-func (h *EnvironmentHandler) hasAccess(ctx echo.Context, projectID string) bool {
+func (h *EnvironmentHandler) hasAccess(ctx echo.Context, projectID string, permission ...string) bool {
 	userID, role, ok := utils.ExtractUser(ctx)
 	if !ok {
 		return false
@@ -39,13 +39,20 @@ func (h *EnvironmentHandler) hasAccess(ctx echo.Context, projectID string) bool 
 	if projectID == "" || h.permChecker == nil {
 		return false
 	}
-	return h.permChecker.HasPermission(ctx.Request().Context(), projectID, userID, role, "admin")
+	perm := "admin"
+	if len(permission) > 0 {
+		perm = permission[0]
+	}
+	return h.permChecker.HasPermission(ctx.Request().Context(), projectID, userID, role, perm)
 }
 
 func (h *EnvironmentHandler) ListByProject(c echo.Context) error {
 	projectID := c.Param("id")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing project id parameter")
+	}
+	if !h.hasAccess(c, projectID, "") {
+		return utils.Error(c, http.StatusForbidden, "insufficient permissions")
 	}
 	envs, err := h.envService.ListByProject(c.Request().Context(), projectID)
 	if err != nil {
@@ -58,6 +65,9 @@ func (h *EnvironmentHandler) Create(c echo.Context) error {
 	projectID := c.Param("id")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing project id parameter")
+	}
+	if !h.hasAccess(c, projectID, "admin") {
+		return utils.Error(c, http.StatusForbidden, "insufficient permissions")
 	}
 	var env EnvironmentConfig
 	if err := c.Bind(&env); err != nil {
@@ -99,6 +109,9 @@ func (h *EnvironmentHandler) GetVars(c echo.Context) error {
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing project id parameter")
 	}
+	if !h.hasAccess(c, projectID, "") {
+		return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+	}
 	vars, err := h.envService.GetVars(c.Request().Context(), projectID)
 	if err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
@@ -113,6 +126,9 @@ func (h *EnvironmentHandler) SetVars(c echo.Context) error {
 	projectID := c.Param("id")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing project id parameter")
+	}
+	if !h.hasAccess(c, projectID, "admin") {
+		return utils.Error(c, http.StatusForbidden, "insufficient permissions")
 	}
 	var raw map[string]any
 	if err := c.Bind(&raw); err != nil {
@@ -151,8 +167,4 @@ func (h *EnvironmentHandler) SuggestVars(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, err.Error())
 	}
 	return utils.Success(c, "Operation successful", suggestions)
-}
-
-func (h *EnvironmentHandler) MigrateCommands(c echo.Context) error {
-	return utils.Success(c, "Migrated commands", map[string]any{"commands": map[string]string{}})
 }

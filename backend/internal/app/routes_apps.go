@@ -5,7 +5,6 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"codedock/backend/internal/actions"
 	"codedock/backend/internal/adapters"
 	appsmod "codedock/backend/internal/apps"
 	"codedock/backend/internal/apps/tasks"
@@ -18,7 +17,6 @@ import (
 	"codedock/backend/internal/notifications/chatapps"
 	"codedock/backend/internal/organizations"
 	"codedock/backend/internal/security"
-	"codedock/backend/internal/support"
 )
 
 func (a *App) registerAppRoutes(apiGroup, authGroup *echo.Group, s *appServices) {
@@ -126,9 +124,6 @@ func (a *App) registerMiscRoutes(apiGroup, authGroup *echo.Group, s *appServices
 		CfSvc: ingress.NewCloudflareIngressService(nil),
 	}
 	ingress.RegisterRoutes(authGroup, ingress.NewIngressHandler(ingressAdapter), a.authGuard.RequireRole("admin"))
-
-	actions.RegisterRoutes(authGroup, a.authGuard.RequireRole("admin"), actions.NewActionsHandler())
-	support.RegisterRoutes(authGroup, support.NewSupportHandler())
 
 	scheduledTaskHandler := tasks.NewScheduledTaskHandler(
 		&adapters.ScheduledTaskServiceAdapter{Svc: s.scheduledTaskService},

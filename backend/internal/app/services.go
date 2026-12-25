@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"codedock/backend/internal/adapters"
 	aimod "codedock/backend/internal/ai"
 	appsmod "codedock/backend/internal/apps"
@@ -13,7 +15,6 @@ import (
 	modclusters "codedock/backend/internal/clusters"
 	"codedock/backend/internal/clusters/kubernetes"
 	"codedock/backend/internal/databases"
-	"codedock/backend/internal/deploy"
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/dns"
 	domainsmod "codedock/backend/internal/domains"
@@ -40,7 +41,6 @@ type appServices struct {
 	// Repositories
 	environmentRepo     *environments.EnvironmentRepo
 	projectRepo         *projectsmod.ProjectRepo
-	projectAppRepo      *projectsmod.ProjectAppRepo
 	appRepo             *appsmod.AppServiceRepo
 	serviceVarRepo      *appsmod.ServiceVarRepo
 	dbRepo              databases.Repository
@@ -62,8 +62,8 @@ type appServices struct {
 	serverRepo          servers.Repository
 	managedRepo         managed.ManagedRepository
 	runtimeRepo         *appsmod.RuntimeRepo
-	routeRuleRepo       environments.RouteRuleRepository
-	routeProtectionRepo environments.RouteProtectionRepository
+	routeRuleRepo       domainsmod.RouteRuleRepository
+	routeProtectionRepo domainsmod.RouteProtectionRepository
 	deviceTokenRepo     notifsmod.DeviceTokenRepository
 	notifDeliveryRepo   notifsmod.NotificationDeliveryRepository
 	clusterRepo         *modclusters.ClusterRepo
@@ -76,7 +76,6 @@ type appServices struct {
 	backupManager          *backup.BackupManager
 	sshManager             *ssh.SSHManager
 	projectService         *projectsmod.Service
-	projectAppService      *projectsmod.ProjectAppService
 	appService             *appsmod.Service
 	databaseService        *databases.Service
 	notifSettingsService   *notifsmod.NotificationSettingsService
@@ -95,7 +94,7 @@ type appServices struct {
 	gitService             *gitmod.ProviderService
 	deploymentService      *deploymentsmod.DeploymentService
 	autoscalingService     *appsmod.AutoscalingService
-	autoscaler             *deploy.AutoscalerWorker
+	autoscaler             *deploymentsmod.AutoscalerWorker
 	operationService       *operations.OperationService
 	backupService          *backupmodule.Service
 	mailerService          *notifications.MailerService
@@ -105,7 +104,7 @@ type appServices struct {
 	webhookDeliveryService *gitmod.WebhookDeliveryService
 	webhookDispatcher      *gitmod.WebhookDispatcher
 	serviceLinker          *appsmod.ServiceLinker
-	volumeOperations       *deploy.VolumeGate
+	volumeOperations       *deploymentsmod.VolumeGate
 	statsMonitor           *observability.StatsMonitor
 	clusterRunner          *kubernetes.ClusterRunner
 	clusterService         *modclusters.ClusterService
@@ -130,14 +129,18 @@ func initServices(cfg Config) (*appServices, error) {
 	// Core Repositories
 	s.environmentRepo = environments.NewEnvironmentRepo(cfg.DB)
 	s.projectRepo = projectsmod.NewProjectRepo(cfg.DB)
-	s.projectAppRepo = projectsmod.NewProjectAppRepo(cfg.DB)
 	s.appRepo = appsmod.NewAppServiceRepo(cfg.DB)
-	s.serviceVarRepo = appsmod.NewServiceVarRepo(cfg.DB)
+	s.serviceVarRepo = appsmod.NewServiceVarRepo(cfg.DB, cfg.Vault)
 	s.dbRepo = databases.NewRepository(cfg.DB, cfg.Vault)
 	s.settingsRepo = settingsmodule.NewSettingsRepo(cfg.DB, cfg.Vault)
 	s.notifRepo = notifsmod.NewNotificationSettingsRepo(cfg.DB)
 	s.aiRepo = aimod.NewRepository(cfg.DB)
 	s.envVarRepo = projectsmod.NewEnvRepo(cfg.DB, cfg.Vault)
+	if cfg.DB != nil && cfg.Vault != nil {
+		if err := s.envVarRepo.MigrateLegacyPlaintext(context.Background()); err != nil {
+			return nil, err
+		}
+	}
 	s.scheduledTaskRepo = tasks.NewScheduledTaskRepo(cfg.DB)
 	s.backupRepo = backupmodule.NewRepository(cfg.DB, cfg.Vault)
 	s.backupRepo.SetSnapshotDumper(backupmodule.NewSystemSnapshotDumper(cfg.DataDir))
@@ -152,8 +155,8 @@ func initServices(cfg Config) (*appServices, error) {
 	s.serverRepo = servers.NewRepository(cfg.DB, cfg.Vault)
 	s.managedRepo = managed.NewManagedRepository(cfg.DB, cfg.Vault)
 	s.runtimeRepo = appsmod.NewRuntimeRepo(cfg.DB, cfg.Vault)
-	s.routeRuleRepo = environments.NewRouteRuleRepository(cfg.DB)
-	s.routeProtectionRepo = environments.NewRouteProtectionRepository(cfg.DB)
+	s.routeRuleRepo = domainsmod.NewRouteRuleRepository(cfg.DB)
+	s.routeProtectionRepo = domainsmod.NewRouteProtectionRepository(cfg.DB)
 	s.deviceTokenRepo = notifsmod.NewDeviceTokenRepo(cfg.DB)
 	s.notifDeliveryRepo = notifsmod.NewNotificationDeliveryRepo(cfg.DB)
 	s.clusterRepo = modclusters.NewClusterRepo(cfg.DB, cfg.Vault)

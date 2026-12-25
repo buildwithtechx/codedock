@@ -9,7 +9,7 @@ export function streamRuntimeLogs(
 ): AbortController {
   const controller = new AbortController();
   const base = cleanBaseUrl(url);
-  const streamUrl = `${base}/api/apps/${encodeURIComponent(appId)}/runtime/logs/stream`;
+  const streamUrl = `${base}/api/services/${encodeURIComponent(appId)}/runtime/logs/stream`;
 
   (async () => {
     try {

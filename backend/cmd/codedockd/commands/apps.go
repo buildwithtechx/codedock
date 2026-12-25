@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"codedock/backend/internal/apps"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/environments"
 	"codedock/backend/internal/projects"
 )
@@ -30,7 +30,7 @@ func runApps(args []string) {
 	defer db.Close()
 
 	appRepo := apps.NewAppServiceRepo(db)
-	svcVarRepo := apps.NewServiceVarRepo(db)
+	svcVarRepo := apps.NewServiceVarRepo(db, vlt)
 	envRepo := environments.NewEnvironmentRepo(db)
 	projectRepo := projects.NewProjectRepo(db, envRepo)
 

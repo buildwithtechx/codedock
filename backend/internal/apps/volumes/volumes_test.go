@@ -59,7 +59,7 @@ func TestVolumeRoutes(t *testing.T) {
 
 	// Create
 	body := `{"hostPath":"/data","containerPath":"/app/data"}`
-	req := httptest.NewRequest(http.MethodPost, "/apps/srv-1/volumes", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/services/srv-1/volumes", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -68,7 +68,7 @@ func TestVolumeRoutes(t *testing.T) {
 	}
 
 	// List
-	req = httptest.NewRequest(http.MethodGet, "/apps/srv-1/volumes", nil)
+	req = httptest.NewRequest(http.MethodGet, "/services/srv-1/volumes", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -86,7 +86,7 @@ func TestVolumeRoutes(t *testing.T) {
 	}
 
 	// Empty
-	req = httptest.NewRequest(http.MethodPost, "/apps/srv-1/volumes/vol-1/empty", nil)
+	req = httptest.NewRequest(http.MethodPost, "/services/srv-1/volumes/vol-1/empty", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -94,7 +94,7 @@ func TestVolumeRoutes(t *testing.T) {
 	}
 
 	// Delete
-	req = httptest.NewRequest(http.MethodDelete, "/apps/srv-1/volumes/vol-1", nil)
+	req = httptest.NewRequest(http.MethodDelete, "/services/srv-1/volumes/vol-1", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {

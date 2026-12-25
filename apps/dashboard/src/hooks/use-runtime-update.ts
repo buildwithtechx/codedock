@@ -13,7 +13,7 @@ export function useRuntimeUpdate(projectId: string, serviceId?: string) {
     setChecking(true);
     try {
       const endpoint = serviceId
-        ? `/apps/${serviceId}/runtime-updates`
+        ? `/services/${serviceId}/runtime-updates`
         : `/projects/${projectId}/runtime-updates`;
       const res: any = await apiClient.get(endpoint);
       const data: RuntimeImageCheckResult = res.data?.data || res.data;
@@ -45,7 +45,7 @@ export function useRuntimeUpdate(projectId: string, serviceId?: string) {
     setUpdating(true);
     try {
       const endpoint = serviceId
-        ? `/apps/${serviceId}/runtime-updates`
+        ? `/services/${serviceId}/runtime-updates`
         : `/projects/${projectId}/runtime-updates`;
       await apiClient.post(endpoint, {});
       toast.success('Redeploying with latest upstream container images...');

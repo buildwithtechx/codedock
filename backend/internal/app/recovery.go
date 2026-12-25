@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 )
 
 func recoverRollouts(deployer *deploy.Deployer, dataDir string) error {

@@ -128,7 +128,7 @@ func (r *PersonalTokenResources) ProjectForResource(ctx context.Context, kind, i
 		"log-drains":        `SELECT a.project_id FROM log_drains l JOIN app_services a ON a.id=l.service_id WHERE l.id=$1`,
 		"webhooks":          `SELECT a.project_id FROM service_webhooks w JOIN app_services a ON a.id=w.service_id WHERE w.id=$1`,
 		"registries":        `SELECT project_id FROM registries WHERE id=$1 AND project_id IS NOT NULL`,
-		"variables":         `SELECT a.project_id FROM service_vars v JOIN app_services a ON a.id = v.service_id WHERE v.id = $1`,
+		"variables":         `SELECT project_id FROM env_vars WHERE id = $1`,
 		"backups":           `SELECT COALESCE(a.project_id,d.project_id) FROM backup_configs b LEFT JOIN app_services a ON a.id=b.service_id LEFT JOIN databases d ON d.id=b.database_id WHERE b.id = $1`,
 		"backup-records":    `SELECT COALESCE(a.project_id,d.project_id) FROM backup_records r JOIN backup_configs b ON b.id=r.backup_config_id LEFT JOIN app_services a ON a.id=b.service_id LEFT JOIN databases d ON d.id=b.database_id WHERE r.id = $1`,
 	}

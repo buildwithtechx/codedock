@@ -12,10 +12,9 @@ import (
 )
 
 const projectSelectFields = `
-	id, COALESCE(app_id, '') AS app_id, COALESCE(organization_id, '') AS organization_id,
+	id, COALESCE(organization_id, '') AS organization_id,
 	COALESCE(server_id, '') AS server_id, name, COALESCE(slug, '') AS slug,
-	COALESCE(description,'') AS description, COALESCE(environment_name, 'Production') AS environment_name,
-	COALESCE(environment_slug, 'production') AS environment_slug, COALESCE(environment_type, 'production') AS environment_type,
+	COALESCE(description,'') AS description,
 	COALESCE(is_app, FALSE) AS is_app, COALESCE(app_template_id, '') AS app_template_id,
 	COALESCE(local_path, '') AS local_path, COALESCE(git_provider, 'github') AS git_provider,
 	COALESCE(git_owner, '') AS git_owner, COALESCE(git_repo, '') AS git_repo,
@@ -145,20 +144,8 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 	if p.ID == "" {
 		p.ID = uuid.NewString()
 	}
-	if p.AppID == "" {
-		p.AppID = p.ID
-	}
 	if p.Slug == "" {
 		p.Slug = strings.ToLower(strings.ReplaceAll(p.Name, " ", "-"))
-	}
-	if p.EnvironmentName == "" {
-		p.EnvironmentName = DefaultEnvironmentName
-	}
-	if p.EnvironmentSlug == "" {
-		p.EnvironmentSlug = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(p.EnvironmentName), " ", "-"))
-	}
-	if p.EnvironmentType == "" {
-		p.EnvironmentType = DefaultEnvironmentType
 	}
 	if p.Status == "" {
 		p.Status = DefaultProjectStatus
@@ -189,21 +176,15 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 		}
 	}
 
-	_, _ = r.db.Exec(
-		`INSERT INTO project_apps (id, organization_id, name, slug, git_provider, git_owner, git_repo, git_url, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
-		p.AppID, orgID, p.Name, p.Slug, p.GitProvider, p.GitOwner, p.GitRepo, p.GitURL, p.CreatedAt, p.UpdatedAt,
-	)
-
-	_, err := r.db.Exec(
+	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO projects (
-			id, app_id, organization_id, server_id, name, slug, description,
-			environment_name, environment_slug, environment_type, is_app, app_template_id,
+			id, organization_id, server_id, name, slug, description,
+			is_app, app_template_id,
 			local_path, git_provider, git_owner, git_repo, git_branch, git_url,
 			status, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
-		p.ID, p.AppID, orgID, serverID, p.Name, p.Slug, p.Description,
-		p.EnvironmentName, p.EnvironmentSlug, p.EnvironmentType, p.IsApp, p.AppTemplateID,
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+		p.ID, orgID, serverID, p.Name, p.Slug, p.Description,
+		p.IsApp, p.AppTemplateID,
 		p.LocalPath, p.GitProvider, p.GitOwner, p.GitRepo, p.GitBranch, p.GitURL,
 		p.Status, p.CreatedAt, p.UpdatedAt,
 	)

@@ -44,9 +44,5 @@ func clusterOperations() []Operation {
 		{Method: "GET", Path: "/api/projects/:id/clusters/:clusterId/storage/health", Summary: "Get storage health", Tags: []string{clusters}, Auth: admin, Response: EmptySchema()},
 		{Method: "POST", Path: "/api/projects/:id/clusters/:clusterId/storage/review", Summary: "Review storage setup", Tags: []string{clusters}, Auth: admin, Request: JSON(Obj("Review storage", RF("version", Str("Longhorn version")))), Response: operationSchema()},
 		{Method: "POST", Path: "/api/cluster-storage-operations/:operationId/apply", Summary: "Apply a storage operation", Tags: []string{clusters}, Auth: admin, Request: JSON(operationApplySchema()), Response: operationSchema()},
-		{Method: "GET", Path: "/api/system/compute-clusters/:clusterId/scaling", Summary: "Get cluster scaling status", Tags: []string{clusters}, Auth: admin, Response: clusterScalingSchema()},
-		{Method: "POST", Path: "/api/system/compute-clusters/:clusterId/scaling/setup", Summary: "Setup cluster scaling", Tags: []string{clusters}, Auth: admin, Response: clusterScalingSchema()},
-		{Method: "POST", Path: "/api/system/compute-clusters/:clusterId/scaling/retry", Summary: "Retry cluster scaling", Tags: []string{clusters}, Auth: admin, Response: clusterScalingSchema()},
-		{Method: "POST", Path: "/api/system/compute-clusters/:clusterId/scaling/remove", Summary: "Remove cluster scaling", Tags: []string{clusters}, Auth: admin, Response: clusterScalingSchema()},
 	}
 }

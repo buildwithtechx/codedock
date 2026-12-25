@@ -25,7 +25,6 @@ func NewAppServiceRepo(db *sql.DB) *AppServiceRepo {
 }
 
 const appServiceSelectColumns = `
-	COALESCE((SELECT app_id FROM projects WHERE projects.id = app_services.project_id), '') AS app_id,
 	id, project_id, environment_id, name, repository_url, git_user_id, COALESCE(image_ref,'') AS image_ref,
 	branch, root_directory, COALESCE(icon,'git') AS icon, runtime_mode,
 	COALESCE(install_command,'') AS install_command, build_command, start_command, dockerfile_path,
@@ -53,6 +52,12 @@ func (r *AppServiceRepo) Create(_ context.Context, svc *AppService) error {
 	}
 	if svc.InternalPort == 0 {
 		svc.InternalPort = 3000
+	}
+	if svc.EnvironmentID == "" && svc.ProjectID != "" {
+		var envID string
+		if err := r.db.QueryRow(`SELECT id FROM environments WHERE project_id = $1 ORDER BY is_default DESC, created_at ASC LIMIT 1`, svc.ProjectID).Scan(&envID); err == nil {
+			svc.EnvironmentID = envID
+		}
 	}
 	spaFallback := true
 	if svc.SPAFallback != nil {

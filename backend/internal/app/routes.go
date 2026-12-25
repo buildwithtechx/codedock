@@ -4,7 +4,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"codedock/backend/internal/adapters"
-	"codedock/backend/internal/environments"
+	"codedock/backend/internal/domains"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/settings"
 )
@@ -41,9 +41,9 @@ func (a *App) wireRoutes(s *appServices) {
 	apiGroup.GET("/health/env", settingsHandler.GetHealthEnv)
 
 	// Edge Authentication for routes
-	protectionService := environments.NewRouteProtectionService(s.routeProtectionRepo, &adapters.ProjectLookupAdapter{ProjectService: a.projectService})
-	edgeAuthHandler := environments.NewEdgeAuthHandler(protectionService)
-	environments.RegisterEdgeAuthRoutes(a.router, edgeAuthHandler)
+	protectionService := domains.NewRouteProtectionService(s.routeProtectionRepo, &adapters.ProjectLookupAdapter{ProjectService: a.projectService})
+	edgeAuthHandler := domains.NewEdgeAuthHandler(protectionService)
+	domains.RegisterEdgeAuthRoutes(a.router, edgeAuthHandler)
 
 	// Dashboard Single Page Application fallback
 	cdkhttp.SetupSPAFallback(a.router)

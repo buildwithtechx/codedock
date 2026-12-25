@@ -12,33 +12,34 @@ import type { HttpClient } from '../http';
 export function createServicesOperations(http: HttpClient) {
   return {
     listByOrganization: (organizationId: string): Promise<AppService[]> =>
-      http.get<AppService[]>(`/apps?organizationId=${encodeURIComponent(organizationId)}`),
+      http.get<AppService[]>(`/services?organizationId=${encodeURIComponent(organizationId)}`),
 
     listByProject: (projectId: string, environmentId?: string): Promise<AppService[]> => {
       const url = environmentId
-        ? `/projects/${encodeURIComponent(projectId)}/apps?environmentId=${encodeURIComponent(environmentId)}`
-        : `/projects/${encodeURIComponent(projectId)}/apps`;
+        ? `/projects/${encodeURIComponent(projectId)}/services?environmentId=${encodeURIComponent(environmentId)}`
+        : `/projects/${encodeURIComponent(projectId)}/services`;
       return http.get<AppService[]>(url);
     },
 
     get: (id: string): Promise<AppService> =>
-      http.get<AppService>(`/apps/${encodeURIComponent(id)}`),
+      http.get<AppService>(`/services/${encodeURIComponent(id)}`),
 
     create: (payload: CreateAppServiceRequest): Promise<AppService> =>
-      http.post<AppService>('/apps', payload),
+      http.post<AppService>('/services', payload),
 
     update: (id: string, payload: UpdateAppServiceRequest): Promise<AppService> =>
-      http.put<AppService>(`/apps/${encodeURIComponent(id)}`, payload),
+      http.put<AppService>(`/services/${encodeURIComponent(id)}`, payload),
 
-    delete: (id: string): Promise<void> => http.delete<void>(`/apps/${encodeURIComponent(id)}`),
+    delete: (id: string): Promise<void> => http.delete<void>(`/services/${encodeURIComponent(id)}`),
 
     restart: (id: string): Promise<void> =>
-      http.post<void>(`/apps/${encodeURIComponent(id)}/restart`),
+      http.post<void>(`/services/${encodeURIComponent(id)}/restart`),
 
-    stop: (id: string): Promise<void> => http.post<void>(`/apps/${encodeURIComponent(id)}/stop`),
+    stop: (id: string): Promise<void> =>
+      http.post<void>(`/services/${encodeURIComponent(id)}/stop`),
 
     rebuild: (id: string): Promise<void> =>
-      http.post<void>(`/apps/${encodeURIComponent(id)}/rebuild`),
+      http.post<void>(`/services/${encodeURIComponent(id)}/rebuild`),
 
     listVariables: (serviceId: string): Promise<Variable[]> =>
       http.get<Variable[]>(`/services/${encodeURIComponent(serviceId)}/variables`),

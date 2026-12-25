@@ -1,7 +1,7 @@
 package clusters
 
 import (
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	"testing"
 )
 

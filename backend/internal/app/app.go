@@ -11,7 +11,7 @@ import (
 
 	appsmod "codedock/backend/internal/apps"
 	backup "codedock/backend/internal/backups/storage"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	cdkhttp "codedock/backend/internal/http"
 	"codedock/backend/internal/http/middleware"
 	"codedock/backend/internal/mcp"

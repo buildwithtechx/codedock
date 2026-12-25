@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"codedock/backend/internal/databases"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 )
 
 func runDatabases(args []string) {

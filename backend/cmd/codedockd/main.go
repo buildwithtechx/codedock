@@ -18,7 +18,7 @@ import (
 	"codedock/backend/cmd/codedockd/commands"
 	"codedock/backend/internal/app"
 	"codedock/backend/internal/config"
-	"codedock/backend/internal/deploy"
+	deploy "codedock/backend/internal/deployments"
 	"codedock/backend/internal/monitoring/observability"
 	"codedock/backend/internal/networking"
 

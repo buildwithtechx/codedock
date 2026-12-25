@@ -47,15 +47,11 @@ func (a *App) registerUserRoutes(apiGroup, authGroup *echo.Group, s *appServices
 
 func (a *App) registerProjectRoutes(apiGroup, authGroup *echo.Group, s *appServices) {
 	projectHandler := projects.NewHandler(s.projectService, s.projectSettingsService, s.orgService)
-	projectAppHandler := projects.NewProjectAppHandler(s.projectAppService, s.projectService)
 	projectSettingsHandler := projects.NewProjectSettingsHandler(s.projectSettingsService)
-	checksHandler := projects.NewChecksHandler()
 
 	projects.RegisterRoutes(authGroup, projects.RoutesConfig{
 		Handler:         projectHandler,
-		AppHandler:      projectAppHandler,
 		SettingsHandler: projectSettingsHandler,
-		ChecksHandler:   checksHandler,
 	})
 
 	stackService := composemod.NewComposeStackService(composemod.NewComposeStackRepo(a.db, a.vault), &adapters.ComposeStackRuntimeAdapter{Rt: compose.NewStackRuntime(a.dockerClient)})
@@ -72,21 +68,21 @@ func (a *App) registerProjectRoutes(apiGroup, authGroup *echo.Group, s *appServi
 
 	canvas.RegisterRoutes(authGroup, canvas.NewCanvasHandler(&adapters.CanvasServiceAdapter{Cs: s.canvasService}))
 
-	envService := environments.NewEnvironmentService(s.environmentRepo, environments.NewEnvVarRepo())
+	envService := environments.NewEnvironmentService(s.environmentRepo, s.envVarRepo)
 	envHandler := environments.NewEnvironmentHandler(envService, &adapters.ProjectLookupAdapter{ProjectService: s.projectService}, environments.NewEnvSuggestionService(&adapters.EnvGitProviderAdapter{Ps: s.gitService}))
-	protectionService := environments.NewRouteProtectionService(s.routeProtectionRepo, &adapters.ProjectLookupAdapter{ProjectService: s.projectService})
-	routeRuleHandler := environments.NewRouteRuleHandler(environments.NewRouteRuleService(s.routeRuleRepo), &adapters.ServiceCheckerAdapter{AppService: s.appService})
 	environments.RegisterRoutes(authGroup, environments.RoutesConfig{
-		EnvHandler:        envHandler,
-		ProtectionHandler: environments.NewRouteProtectionHandler(protectionService),
-		RouteRuleHandler:  routeRuleHandler,
+		EnvHandler: envHandler,
 	})
 
 	appAccess := &adapters.AppAccessChecker{Ps: s.projectService}
 	dnsProviderService := dns.NewProviderService(&adapters.DNSSettingsAdapter{Repo: s.settingsRepo})
+	protectionService := domains.NewRouteProtectionService(s.routeProtectionRepo, &adapters.ProjectLookupAdapter{ProjectService: s.projectService})
+	routeRuleHandler := domains.NewRouteRuleHandler(domains.NewRouteRuleService(s.routeRuleRepo), &adapters.ServiceCheckerAdapter{AppService: s.appService})
 	domainHandler := domains.NewDomainHandler(domains.NewDomainService(s.domainRepo, dnsProviderService), appAccess, &adapters.DomainServiceLookupAdapter{AppRepo: s.appRepo}, &adapters.ServerSettingsAdapter{Repo: s.settingsRepo}, &adapters.AuditDomainAdapter{Audit: s.auditService})
 	domains.RegisterRoutes(authGroup, domains.RoutesConfig{
-		Handler: domainHandler,
+		Handler:           domainHandler,
+		ProtectionHandler: domains.NewRouteProtectionHandler(protectionService),
+		RouteRuleHandler:  routeRuleHandler,
 	})
 }
 
