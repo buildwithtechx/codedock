@@ -1,4 +1,5 @@
 ---
+
 title: Data Browser
 description: Inspect relational tables and make small, explicit data changes.
 ---
@@ -20,7 +21,7 @@ curl "$CODEDOCK_URL/api/databases/$DATABASE_ID/data/accounts?limit=25&offset=0" 
 Inserts accept a JSON object of column values. Updates accept `keys` to identify the existing row and `data` for changed values. Deletes accept a key-value object. Use stable unique keys and verify the affected record before making another change. Do not assume schema discovery reliably identifies primary keys.
 
 ```json
-{"keys":{"id":42},"data":{"display_name":"Updated name"}}
+{ "keys": { "id": 42 }, "data": { "display_name": "Updated name" } }
 ```
 
 Writes use the configured database credentials and can affect live application data. Make a recovery copy before migration or bulk changes. Use your migration tooling for repeatable schema changes.

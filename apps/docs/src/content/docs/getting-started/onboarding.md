@@ -1,8 +1,9 @@
 ---
+
 title: Browser Onboarding
 description: Finish the first-run setup after Codedock is installed on your server.
 sidebar:
-  order: 2
+order: 2
 ---
 
 Onboarding connects the running control plane to the domains and source control it needs for daily use.

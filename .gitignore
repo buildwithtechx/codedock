@@ -50,3 +50,6 @@ apps/cli/bin/*
 # Generated at build time
 apps/web/public/sitemap.xml
 *.vsix
+
+# Go workspace sum (authoritative sums live in each module's go.sum)
+go.work.sum

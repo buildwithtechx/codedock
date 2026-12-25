@@ -1,10 +1,7 @@
 export type DNSProvisionStatus = 'provisioned' | 'failed' | 'pending';
 
 export type DNSVerificationStatus =
-  | 'resolves_to_server'
-  | 'resolves_to_different_ip'
-  | 'server_ip_not_configured'
-  | 'unresolved';
+  'resolves_to_server' | 'resolves_to_different_ip' | 'server_ip_not_configured' | 'unresolved';
 
 export interface DomainBase {
   id: string;

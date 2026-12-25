@@ -1,4 +1,5 @@
 ---
+
 title: Database Provisioning
 description: Create supported database resources and verify runtime and operational capabilities.
 ---
@@ -9,14 +10,14 @@ Database resources belong to a project and can be associated with an environment
 
 The current database model defines these engine IDs:
 
-| Engine | Identifier | Conventional port |
-| --- | --- | --- |
-| PostgreSQL | `postgres` | 5432 |
-| MySQL | `mysql` | 3306 |
-| MariaDB | `mariadb` | 3306 |
-| Redis | `redis` | 6379 |
-| MongoDB | `mongodb` | 27017 |
-| ClickHouse | `clickhouse` | 9000 |
+| Engine     | Identifier   | Conventional port |
+| ---------- | ------------ | ----------------- |
+| PostgreSQL | `postgres`   | 5432              |
+| MySQL      | `mysql`      | 3306              |
+| MariaDB    | `mariadb`    | 3306              |
+| Redis      | `redis`      | 6379              |
+| MongoDB    | `mongodb`    | 27017             |
+| ClickHouse | `clickhouse` | 9000              |
 
 The provisioning UI also offers these template identifiers: `timescaledb`, `dragonfly`, `keydb`, `kafka`, `rabbitmq` and `nats`. These selectable template IDs are separate from the model constants listed above. Their query, browser and backup capabilities differ from those of the core engines.
 

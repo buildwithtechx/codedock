@@ -9,7 +9,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@codedock/ui';
-import { cn } from 'cn';
+import { cn } from '#/lib/utils';
 import { CodedockLogo } from './codedock-logo';
 import { NavItem } from './nav-item';
 import { getSidebarSections } from './sidebar-items';

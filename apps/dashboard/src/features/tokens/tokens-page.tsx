@@ -11,11 +11,7 @@ import { IntegrationTokensTab } from './integration-tokens-tab';
 import { PrivateKeysTab } from './private-keys-tab';
 
 export type TokensTabId =
-  | 'private-keys'
-  | 'cloud-tokens'
-  | 'integration-tokens'
-  | 'cloud-init'
-  | 'api-tokens';
+  'private-keys' | 'cloud-tokens' | 'integration-tokens' | 'cloud-init' | 'api-tokens';
 
 interface TokensTabItem {
   id: TokensTabId;

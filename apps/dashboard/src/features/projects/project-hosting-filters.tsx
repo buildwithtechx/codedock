@@ -3,9 +3,7 @@ import { HardDrive, LayoutGrid, Server } from 'lucide-react';
 import type { CanvasSummary } from '#/interfaces/projects';
 
 export type ProjectHostingFilter =
-  | { kind: 'all' }
-  | { kind: 'local' }
-  | { kind: 'server'; name: string };
+  { kind: 'all' } | { kind: 'local' } | { kind: 'server'; name: string };
 
 export function projectFilterKey(filter: ProjectHostingFilter): string {
   return filter.kind === 'server' ? `server:${filter.name}` : filter.kind;

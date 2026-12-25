@@ -1,17 +1,18 @@
 ---
+
 title: Build Strategies
 description: Choose Dockerfile, automatic Nixpacks builds or Cloud Native Buildpacks.
 ---
 
 Choose a build engine in application settings. A prebuilt image avoids a source build; pin its image digest for reproducibility. Version tags are useful labels but can be moved.
 
-| Selection | Current execution path |
-| --- | --- |
-| Dockerfile | Docker builds the configured Dockerfile and context |
-| Nixpacks | Runs the Nixpacks CLI in a builder container |
-| Railpack | Currently uses the same Nixpacks path; not a separate Railpack CLI |
-| Buildpacks | Runs `pack build` in a builder container |
-| Auto | Chooses a source build strategy from service settings and detected files |
+| Selection  | Current execution path                                                   |
+| ---------- | ------------------------------------------------------------------------ |
+| Dockerfile | Docker builds the configured Dockerfile and context                      |
+| Nixpacks   | Runs the Nixpacks CLI in a builder container                             |
+| Railpack   | Currently uses the same Nixpacks path; not a separate Railpack CLI       |
+| Buildpacks | Runs `pack build` in a builder container                                 |
+| Auto       | Chooses a source build strategy from service settings and detected files |
 
 ## Dockerfile
 

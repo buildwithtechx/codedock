@@ -2,12 +2,7 @@ import type { BaseResponse, PaginatedData } from '#/interfaces/base';
 
 export type RuntimeMode = 'web' | 'worker' | 'static';
 export type BuildEngine =
-  | 'nixpacks'
-  | 'dockerfile'
-  | 'buildpacks'
-  | 'static'
-  | 'railpack'
-  | 'serverless';
+  'nixpacks' | 'dockerfile' | 'buildpacks' | 'static' | 'railpack' | 'serverless';
 export type ServiceStatus = 'created' | 'building' | 'running' | 'stopped' | 'error';
 export type DeploymentStatus =
   | 'pending'

@@ -35,13 +35,7 @@ export interface ProviderConfig {
 }
 
 export type SetupStep =
-  | 'target'
-  | 'credential'
-  | 'plan'
-  | 'ssh'
-  | 'review'
-  | 'progress'
-  | 'complete';
+  'target' | 'credential' | 'plan' | 'ssh' | 'review' | 'progress' | 'complete';
 
 export interface SetupState {
   step: SetupStep;

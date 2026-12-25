@@ -1,4 +1,5 @@
 ---
+
 title: Deployments API
 description: Trigger deployments and inspect their history, logs and metrics.
 ---
@@ -15,18 +16,18 @@ curl -X POST "$CODEDOCK_URL/api/services/$SERVICE_ID/deploy"   -H "Authorization
 
 ## Inspect operations
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/services/:serviceId/deployments` | Service deployment history |
-| GET | `/api/services/:serviceId/previews` | Pull-request previews |
-| GET | `/api/projects/:id/deployments` | Project history |
-| GET | `/api/deployments?organizationId=ORG_ID` | Organization history; organization ID required |
-| GET | `/api/deployments/:id/logs` | Deployment logs; logs-read scope |
-| GET | `/api/deployments/:id/explain` | Failure explanation |
-| POST | `/api/deployments/:id/rollback` | Rollback workflow |
-| GET | `/api/services/:serviceId/metrics` | Current service metrics |
-| GET | `/api/services/:serviceId/metrics/historical` | Historical metrics |
-| GET | `/api/services/:serviceId/logs/historical` | Historical runtime logs |
+| Method | Path                                          | Purpose                                        |
+| ------ | --------------------------------------------- | ---------------------------------------------- |
+| GET    | `/api/services/:serviceId/deployments`        | Service deployment history                     |
+| GET    | `/api/services/:serviceId/previews`           | Pull-request previews                          |
+| GET    | `/api/projects/:id/deployments`               | Project history                                |
+| GET    | `/api/deployments?organizationId=ORG_ID`      | Organization history; organization ID required |
+| GET    | `/api/deployments/:id/logs`                   | Deployment logs; logs-read scope               |
+| GET    | `/api/deployments/:id/explain`                | Failure explanation                            |
+| POST   | `/api/deployments/:id/rollback`               | Rollback workflow                              |
+| GET    | `/api/services/:serviceId/metrics`            | Current service metrics                        |
+| GET    | `/api/services/:serviceId/metrics/historical` | Historical metrics                             |
+| GET    | `/api/services/:serviceId/logs/historical`    | Historical runtime logs                        |
 
 Live service logs use the WebSocket handler at `GET /api/services/:serviceId/logs`. They are not an SSE JSON list. WebSocket authentication and access checks occur in the handler.
 

@@ -64,15 +64,18 @@ describe('theme-export-import', () => {
       set download(_val: string) {},
       click: clickSpy,
     } as unknown as HTMLAnchorElement);
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-theme-url');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     downloadThemeFile(validTheme);
 
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
     expect(createElementSpy).toHaveBeenCalledWith('a');
     expect(clickSpy).toHaveBeenCalled();
-    expect(revokeSpy).toHaveBeenCalled();
+    expect(revokeSpy).toHaveBeenCalledWith('blob:mock-theme-url');
 
     createElementSpy.mockRestore();
+    createUrlSpy.mockRestore();
     revokeSpy.mockRestore();
   });
 

@@ -1,4 +1,5 @@
 ---
+
 title: SQL Studio
 description: Execute queries against compatible database engines.
 ---

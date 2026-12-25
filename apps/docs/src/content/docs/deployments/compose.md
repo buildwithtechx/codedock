@@ -1,4 +1,5 @@
 ---
+
 title: Docker Compose Import
 description: Analyze Compose definitions and configure the resulting Codedock resources.
 ---
@@ -10,7 +11,7 @@ Compose import translates a definition into database and application resources. 
 Use `POST /api/compose/analyze` with JSON fields `composeContent` and `projectId`. The response contains `appServices` and `databases`; it does not deploy them.
 
 ```json
-{"projectId":"PROJECT_ID","composeContent":"services:\n  cache:\n    image: redis:7\n"}
+{ "projectId": "PROJECT_ID", "composeContent": "services:\n  cache:\n    image: redis:7\n" }
 ```
 
 The parser identifies database engines from image names and otherwise creates an application request. Image tags provide database versions. A `build` field selects the Dockerfile build strategy, but does not carry a complete build context into the created service.

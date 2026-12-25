@@ -1,4 +1,5 @@
 ---
+
 title: No Lock-In
 description: Codedock apps are standard Docker containers — they survive removal of the Codedock daemon.
 ---
@@ -18,6 +19,7 @@ codedockd uninstall
 ```
 
 This command:
+
 1. Stops the Codedock daemon container.
 2. Removes the systemd service.
 3. Removes `codedockd` from PATH.

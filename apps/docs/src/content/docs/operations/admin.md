@@ -1,4 +1,5 @@
 ---
+
 title: Administration
 description: Instance management, system updates, license management, and global settings.
 ---

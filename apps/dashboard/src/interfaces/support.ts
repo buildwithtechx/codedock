@@ -1,10 +1,5 @@
 export type SupportCategory =
-  | 'deployment'
-  | 'billing'
-  | 'account'
-  | 'general'
-  | 'technical'
-  | 'urgent';
+  'deployment' | 'billing' | 'account' | 'general' | 'technical' | 'urgent';
 
 export type SupportStatus = 'open' | 'closed' | 'resolved' | 'pending_user';
 
