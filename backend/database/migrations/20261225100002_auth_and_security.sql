@@ -42,8 +42,6 @@ CREATE TABLE IF NOT EXISTS passkey_credentials (
 
 CREATE INDEX IF NOT EXISTS idx_passkey_credentials_user_id ON passkey_credentials(user_id);
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_passkey_credentials_credential_id ON passkey_credentials(credential_id);
-
 CREATE TABLE IF NOT EXISTS passkey_challenges (
     challenge TEXT PRIMARY KEY,
     user_id TEXT NOT NULL DEFAULT '',

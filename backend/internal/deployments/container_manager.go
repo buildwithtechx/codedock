@@ -250,8 +250,8 @@ func isLocalOnlyHost(host string) bool {
 	return h == "localhost" || h == "127.0.0.1" ||
 		strings.HasSuffix(h, ".localhost") ||
 		strings.HasSuffix(h, ".local") ||
-		strings.Contains(h, ".127-0-0-1.sslip.io") ||
-		strings.Contains(h, ".127-0-0-1.nip.io")
+		strings.HasSuffix(h, ".127-0-0-1.sslip.io") ||
+		strings.HasSuffix(h, ".127-0-0-1.nip.io")
 }
 
 func (c *ContainerManager) getCustomDNSResolvers() []string {

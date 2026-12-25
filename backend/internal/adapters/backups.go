@@ -95,7 +95,7 @@ func (a *BackupManagerAdapter) PrepareRestore(ctx context.Context, id, databaseI
 	}, nil
 }
 
-func (a *BackupManagerAdapter) ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string) error {
+func (a *BackupManagerAdapter) ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string, progress func(phase, log string) error) error {
 	if a.Manager == nil {
 		return fmt.Errorf("backup engine unavailable")
 	}
@@ -103,7 +103,7 @@ func (a *BackupManagerAdapter) ApplyDatabaseRestore(ctx context.Context, recordI
 	if err != nil {
 		return err
 	}
-	return a.Manager.ApplyRestore(ctx, target, func(string, string) error { return nil })
+	return a.Manager.ApplyRestore(ctx, target, progress)
 }
 
 func (a *BackupManagerAdapter) RestoreVolume(ctx context.Context, recordID, serverID, volumeName string) error {
@@ -145,12 +145,12 @@ func (a *BackupOperationsAdapter) Review(ctx context.Context, user, project, kin
 	return a.Service.Review(ctx, user, project, kind, target, payload, snapshot, effects)
 }
 
-func (a *BackupOperationsAdapter) Apply(ctx context.Context, id, user, confirmation, snapshot string, runner func(ctx context.Context) error) error {
+func (a *BackupOperationsAdapter) Apply(ctx context.Context, id, user, confirmation, snapshot string, runner func(ctx context.Context, progress func(phase, log string) error) error) error {
 	if a.Service == nil {
 		return fmt.Errorf("operations service unavailable")
 	}
-	return a.Service.Apply(ctx, id, user, confirmation, snapshot, func(runCtx context.Context, _ *operations.Operation, _ func(string, string) error) error {
-		return runner(runCtx)
+	return a.Service.Apply(ctx, id, user, confirmation, snapshot, func(runCtx context.Context, _ *operations.Operation, progress func(string, string) error) error {
+		return runner(runCtx, progress)
 	})
 }
 

@@ -211,3 +211,30 @@ func TestWorkloadsConcurrentIdempotencyConflictCleansUpUnit(t *testing.T) {
 		t.Fatalf("expected losing unit to be deleted, got actions: %v", exec.actions)
 	}
 }
+
+func TestWorkloadsListTruncatedFlagBoundary(t *testing.T) {
+	repo := newFakeWorkloadRepo()
+	exec := &fakeExecutor{}
+	svc := NewWorkloadsService(repo, fakeServerLookup{srv: &ssh.Server{ID: "srv-1", OrganizationID: "org-1"}}, exec, nil)
+
+	for i := 0; i < 100; i++ {
+		id := "wl-" + strings.Repeat("a", 0) + string(rune('a'+(i%26))) + "-" + string(rune('0'+(i/26)))
+		repo.items[id] = &WorkloadRecord{ID: id, ServerID: "srv-1", Kind: "manual", Status: "stopped"}
+	}
+	list, truncated, err := svc.List(context.Background(), "srv-1", "u-1")
+	if err != nil {
+		t.Fatalf("list 100: %v", err)
+	}
+	if truncated || len(list) != 100 {
+		t.Fatalf("expected 100 workloads with truncated=false, got len=%d truncated=%v", len(list), truncated)
+	}
+
+	repo.items["wl-extra"] = &WorkloadRecord{ID: "wl-extra", ServerID: "srv-1", Kind: "manual", Status: "stopped"}
+	list, truncated, err = svc.List(context.Background(), "srv-1", "u-1")
+	if err != nil {
+		t.Fatalf("list 101: %v", err)
+	}
+	if !truncated || len(list) != 100 {
+		t.Fatalf("expected 100 workloads with truncated=true, got len=%d truncated=%v", len(list), truncated)
+	}
+}

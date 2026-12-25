@@ -71,14 +71,14 @@ func curatedTools(bridge *mcp.Bridge, persona string) []map[string]any {
 	var names []string
 	if IsReadOnlyPersona(persona) {
 		names = []string{
-			"get_projects", "get_projects_by_id", "get_apps", "get_apps_by_id",
+			"get_projects", "get_projects_by_id", "get_services", "get_services_by_id",
 			"get_databases", "get_databases_by_id", "get_deployments", "get_system_stats",
 			"get_attention", "get_issues", "get_one_click", "get_backups", "get_jobs",
 		}
 	} else {
 		names = []string{
-			"get_projects", "get_projects_by_id", "get_apps", "get_apps_by_id",
-			"post_apps_by_id_redeploy", "post_apps_by_id_restart", "post_apps_by_id_stop",
+			"get_projects", "get_projects_by_id", "get_services", "get_services_by_id",
+			"post_services_by_id_redeploy", "post_services_by_id_restart", "post_services_by_id_stop",
 			"get_databases", "get_databases_by_id", "get_deployments", "get_system_stats",
 			"get_attention", "get_issues", "get_one_click", "get_backups", "get_jobs",
 		}

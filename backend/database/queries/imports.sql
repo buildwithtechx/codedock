@@ -30,9 +30,15 @@ FROM migration_runs
 WHERE source_id = $1
   AND status NOT IN ('completed', 'failed', 'cancelled');
 
--- name: DeleteMigrationSource :exec
-DELETE FROM migration_sources
-WHERE id = $1;
+-- name: DeleteMigrationSource :execrows
+DELETE FROM migration_sources ms
+WHERE ms.id = $1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM migration_runs mr
+      WHERE mr.source_id = ms.id
+        AND mr.status NOT IN ('completed', 'failed', 'cancelled')
+  );
 
 -- name: CreateMigrationRun :exec
 INSERT INTO migration_runs (

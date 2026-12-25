@@ -235,14 +235,16 @@ export const projectSettingsService = {
 
   migrateCommandEnv: async (
     projectId: string,
-    payload: { environment: string; serviceId?: string; commands: Record<string, string> }
+    payload: {
+      variables: Record<string, string>;
+      commands: Record<string, string>;
+    }
   ): Promise<Record<string, string>> => {
     try {
-      const response = await apiClient.post<{ data: { commands: Record<string, string> } }>(
-        `/projects/${encodeURIComponent(projectId)}/env/migrate-commands`,
-        payload
-      );
-      return response?.data?.commands || {};
+      await apiClient.post(`/projects/${encodeURIComponent(projectId)}/env`, {
+        variables: payload.variables,
+      });
+      return payload.commands;
     } catch (error) {
       throw handleApiError(error);
     }

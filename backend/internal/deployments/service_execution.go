@@ -44,8 +44,19 @@ func isEndedDeploymentStatus(status DeploymentStatus) bool {
 	}
 }
 
+func removeBuildDir(id string) {
+	if id == "" || filepath.Base(id) != id || id == "." || id == ".." {
+		return
+	}
+	_ = os.RemoveAll(filepath.Join(utils.GetDataDir(), "builds", id))
+}
+
 func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
-	if d == nil || isEndedDeploymentStatus(d.Status) {
+	if d == nil {
+		return
+	}
+	if isEndedDeploymentStatus(d.Status) {
+		removeBuildDir(d.ID)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -56,6 +67,7 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 	if _, busy := s.operations["service:"+d.ServiceID]; busy {
 		s.operationMu.Unlock()
 		cancel()
+		removeBuildDir(d.ID)
 		s.finishDeployment(d.ID, d.ProjectID, DeploymentStatusFailed, "Another deployment is already running for this service.\n", "", "")
 		return
 	}
@@ -63,6 +75,7 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 		if err := s.admissionGuard.Acquire(d.ServiceID, ""); err != nil {
 			s.operationMu.Unlock()
 			cancel()
+			removeBuildDir(d.ID)
 			s.finishDeployment(d.ID, d.ProjectID, DeploymentStatusFailed, fmt.Sprintf("Build admission limit exceeded: %v\n", err), "", "")
 			return
 		}
@@ -113,7 +126,10 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 	buildDir := filepath.Join(utils.GetDataDir(), "builds", d.ID)
 	_ = os.MkdirAll(buildDir, 0o755)
 	defer os.RemoveAll(buildDir)
-	sourceDir := FindSourceDir(buildDir)
+	sourceDir := buildDir
+	if rootDir := strings.TrimSpace(app.RootDirectory); rootDir == "" || rootDir == "/" || rootDir == "." {
+		sourceDir = FindSourceDir(buildDir)
+	}
 
 	isArchiveDeploy := strings.EqualFold(strings.TrimSpace(d.Trigger), "Archive Deploy")
 	if isArchiveDeploy {

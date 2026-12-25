@@ -75,7 +75,10 @@ func (s *WorkloadsService) List(ctx context.Context, serverID, userID string) ([
 	if err != nil {
 		return nil, false, err
 	}
-	truncated := len(rows) >= maxManagedWorkloads
+	truncated := len(rows) > maxManagedWorkloads
+	if truncated {
+		rows = rows[:maxManagedWorkloads]
+	}
 	out := make([]ManagedWorkload, 0, len(rows))
 	for _, r := range rows {
 		state := r.Status

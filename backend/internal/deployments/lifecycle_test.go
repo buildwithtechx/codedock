@@ -48,9 +48,13 @@ func (m *mockRegistryRepo) Get(ctx context.Context, id string) (*Registry, error
 	return r, nil
 }
 
-func (m *mockRegistryRepo) Delete(ctx context.Context, id string) error {
+func (m *mockRegistryRepo) Delete(ctx context.Context, projectID, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	r, ok := m.regs[id]
+	if !ok || r.ProjectID != projectID {
+		return ErrRegistryNotFound
+	}
 	delete(m.regs, id)
 	return nil
 }
@@ -129,7 +133,10 @@ func TestRegistryService_CRUD(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 
-	err = svc.DeleteRegistry(context.Background(), reg.ID)
+	err = svc.DeleteRegistry(context.Background(), "other-proj", reg.ID)
+	assert.ErrorIs(t, err, ErrRegistryNotFound)
+
+	err = svc.DeleteRegistry(context.Background(), "proj-1", reg.ID)
 	require.NoError(t, err)
 
 	listAfter, _ := svc.ListRegistries(context.Background(), "proj-1")

@@ -37,6 +37,10 @@ func (m *mockDeploymentRepo) GetByID(ctx context.Context, id string) (*Deploymen
 	return d, nil
 }
 
+func (m *mockDeploymentRepo) GetByIDForUser(ctx context.Context, id, userID string, isAdmin bool) (*Deployment, error) {
+	return m.GetByID(ctx, id)
+}
+
 func (m *mockDeploymentRepo) ListByService(ctx context.Context, serviceID string, limit, offset int) ([]*Deployment, int, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

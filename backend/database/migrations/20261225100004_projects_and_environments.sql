@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS project_tokens (
     environment_id TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL,
     token_prefix TEXT NOT NULL DEFAULT '',
-    token_hash TEXT NOT NULL,
+    token_hash TEXT UNIQUE NOT NULL,
     scopes TEXT NOT NULL DEFAULT '',
     ip_allowlist TEXT NOT NULL DEFAULT '',
     expires_at TEXT,

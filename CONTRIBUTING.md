@@ -199,7 +199,7 @@ Open a PR on GitHub with `base: next` and `compare: feat/my-thing`.
 - Maintainers review promptly. Complex PRs take longer.
 - Address all feedback. Unresolved comments block merge.
 - Merge requires:
-  - `go build ./...` passes
+  - `(cd backend && go build ./...)` and `(cd cli && go build ./...)` pass
   - `npm run format:fix` + `tsc --noEmit` pass
   - Code review approval
 - PRs closed for inactivity (>7d), guideline violations, or being superseded.

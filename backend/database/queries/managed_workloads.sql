@@ -2,8 +2,8 @@
 SELECT id, server_id, organization_id, name, unit_name, kind, encrypted_command, working_dir, encrypted_env, restart_policy, status, idempotency_key, last_error, created_by, created_at, updated_at
 FROM managed_workloads
 WHERE server_id = $1 AND status <> 'deleted'
-ORDER BY created_at DESC
-LIMIT 100;
+ORDER BY created_at DESC, id DESC
+LIMIT 101;
 
 -- name: GetManagedWorkload :one
 SELECT id, server_id, organization_id, name, unit_name, kind, encrypted_command, working_dir, encrypted_env, restart_policy, status, idempotency_key, last_error, created_by, created_at, updated_at

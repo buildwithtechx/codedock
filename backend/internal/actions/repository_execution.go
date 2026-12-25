@@ -208,6 +208,7 @@ func (r *PostgresRepository) HeartbeatRunnerSession(ctx context.Context, session
 		LastHeartbeatAt:  now,
 		ExpiresAt:        expiresAt,
 		UpdatedAt:        now,
+		RunnerID:         runnerID,
 	})
 	if err != nil || n == 0 {
 		return false, err
@@ -268,13 +269,17 @@ func (r *PostgresRepository) LeasePendingCommands(ctx context.Context, runnerID,
 	return out, nil
 }
 
-func (r *PostgresRepository) CompleteCommand(ctx context.Context, id, runnerID, status string, result json.RawMessage, now time.Time) (bool, error) {
+func (r *PostgresRepository) CompleteCommand(ctx context.Context, id, runnerID, sessionID, status string, result json.RawMessage, now time.Time) (bool, error) {
+	if sessionID == "" {
+		return false, nil
+	}
 	n, err := r.queries.CompleteActionCommand(ctx, store.CompleteActionCommandParams{
 		ID:          id,
 		Status:      status,
 		ResultJson:  jsonOrEmpty(result),
 		CompletedAt: sql.NullTime{Time: now, Valid: true},
 		RunnerID:    runnerID,
+		SessionID:   nullStr(sessionID),
 	})
 	return n > 0, err
 }

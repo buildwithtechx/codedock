@@ -1,4 +1,4 @@
-// Package app serves as the central composition root and application lifecycle orchestrator for Codedock.
+// Package bootstrap serves as the central composition root and application lifecycle orchestrator for Codedock.
 //
 // # Architectural Purpose:
 //

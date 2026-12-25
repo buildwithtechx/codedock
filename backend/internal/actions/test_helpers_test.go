@@ -160,9 +160,9 @@ func (m *memoryActionsRepo) LeasePendingCommands(_ context.Context, runnerID, se
 	}
 	return out, nil
 }
-func (m *memoryActionsRepo) CompleteCommand(_ context.Context, id, runnerID, status string, result json.RawMessage, now time.Time) (bool, error) {
+func (m *memoryActionsRepo) CompleteCommand(_ context.Context, id, runnerID, sessionID, status string, result json.RawMessage, now time.Time) (bool, error) {
 	cmd := m.commands[id]
-	if cmd == nil || cmd.RunnerID != runnerID {
+	if cmd == nil || cmd.RunnerID != runnerID || cmd.Status != "leased" || sessionID == "" || cmd.SessionID != sessionID {
 		return false, nil
 	}
 	cmd.Status = status

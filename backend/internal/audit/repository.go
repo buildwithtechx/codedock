@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	"codedock/backend/internal/store"
@@ -201,6 +202,9 @@ func (r *AuditLogRepo) GetSettings(ctx context.Context, orgID string) (*AuditSet
 }
 
 func (r *AuditLogRepo) UpdateSettings(ctx context.Context, settings *AuditSettings) error {
+	if settings.RetentionDays < 1 || settings.RetentionDays > math.MaxInt32 {
+		return fmt.Errorf("retention days must be between 1 and %d", math.MaxInt32)
+	}
 	err := r.queries.UpsertAuditSettings(ctx, store.UpsertAuditSettingsParams{
 		OrganizationID: settings.OrganizationID,
 		Enabled:        settings.Enabled,

@@ -233,6 +233,19 @@ func TestRunnerSessionAndCommandLifecycle(t *testing.T) {
 	c = e.NewContext(req, rec)
 	c.SetParamNames("id", "commandId")
 	c.SetParamValues("r-1", cmd.ID)
+	c.Set("runner_session_id", "wrong-session")
+	err := h.CompleteCommand(c)
+	if he, ok := err.(*echo.HTTPError); !ok || he.Code != http.StatusConflict {
+		t.Fatalf("expected 409 for wrong session, got %v", err)
+	}
+
+	req = httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{"status":"completed","result":{"exitCode":0}}`))
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	rec = httptest.NewRecorder()
+	c = e.NewContext(req, rec)
+	c.SetParamNames("id", "commandId")
+	c.SetParamValues("r-1", cmd.ID)
+	c.Set("runner_session_id", sessResp.Session.ID)
 	if err := h.CompleteCommand(c); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("complete failed: code=%d err=%v", rec.Code, err)
 	}

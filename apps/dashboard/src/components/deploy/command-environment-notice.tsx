@@ -16,7 +16,6 @@ interface CommandEnvironmentNoticeProps {
 export function CommandEnvironmentNotice({
   commands,
   projectId,
-  serviceId,
   onMigrated,
   migrateDraft,
 }: CommandEnvironmentNoticeProps) {
@@ -38,29 +37,27 @@ export function CommandEnvironmentNotice({
     setBusy(true);
     setError('');
     try {
-      const selected = Object.fromEntries(entries.map((row) => [row.field, row.command]));
-      if (migrateDraft) {
-        const variables: Record<string, string> = {};
-        for (const row of entries) {
-          for (const [key, value] of Object.entries(row.parsed.variables)) {
-            if (Object.hasOwn(variables, key) && variables[key] !== value) {
-              throw new Error(
-                `Commands use different values for ${key}. Resolve the difference first.`
-              );
-            }
-            variables[key] = value;
+      const variables: Record<string, string> = {};
+      for (const row of entries) {
+        for (const [key, value] of Object.entries(row.parsed.variables)) {
+          if (Object.hasOwn(variables, key) && variables[key] !== value) {
+            throw new Error(
+              `Commands use different values for ${key}. Resolve the difference first.`
+            );
           }
+          variables[key] = value;
         }
-        migrateDraft(
-          Object.fromEntries(entries.map((row) => [row.field, row.parsed.command])),
-          variables
-        );
+      }
+      const cleanedCommands = Object.fromEntries(
+        entries.map((row) => [row.field, row.parsed.command])
+      );
+      if (migrateDraft) {
+        migrateDraft(cleanedCommands, variables);
       } else if (projectId) {
         const updatedCommands = await migrateCommandEnv.mutateAsync({
           projectId,
-          environment: 'production',
-          serviceId,
-          commands: selected,
+          variables,
+          commands: cleanedCommands,
         });
         await onMigrated?.(updatedCommands);
       }

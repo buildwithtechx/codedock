@@ -29,7 +29,7 @@ services:
       is_database: true
       connection_string: "mysql://${db.username}:${db.password}@${host}:${port}/${db.database_name}"
       backup:
-        command: ["mariadb-dump", "--single-transaction", "--routines", "--triggers", "-u", "root", "-p${db.password}", "${db.database_name}"]
+        command: ["mariadb-dump", "--events", "--single-transaction", "--routines", "--triggers", "-u", "root", "-p${db.password}", "${db.database_name}"]
         file_extension: ".sql"
       restore:
         command: ["mariadb", "-u", "root", "-p${db.password}", "${db.database_name}"]

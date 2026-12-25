@@ -1,6 +1,7 @@
 package deployments
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -56,12 +57,19 @@ func (h *RegistryHandler) Create(c echo.Context) error {
 }
 
 func (h *RegistryHandler) Delete(c echo.Context) error {
+	projectID := c.Param("projectId")
+	if projectID == "" {
+		return utils.Error(c, http.StatusBadRequest, "missing projectId parameter")
+	}
 	id := c.Param("id")
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	if err := h.service.DeleteRegistry(c.Request().Context(), id); err != nil {
+	if err := h.service.DeleteRegistry(c.Request().Context(), projectID, id); err != nil {
+		if errors.Is(err, ErrRegistryNotFound) {
+			return utils.Error(c, http.StatusNotFound, err.Error())
+		}
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 

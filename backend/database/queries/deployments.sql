@@ -42,6 +42,37 @@ FROM deployments d
 LEFT JOIN app_services s ON s.id = d.service_id
 WHERE d.id = $1;
 
+-- name: GetDeploymentByIDForUser :one
+SELECT d.id,
+       COALESCE(d.service_id, '') AS service_id,
+       d.organization_id,
+       COALESCE(s.environment_id, '') AS environment_id,
+       d.project_id,
+       d.status,
+       d.commit_hash,
+       d.commit_message,
+       d.branch,
+       d."trigger",
+       COALESCE(d.image_ref, '') AS image_ref,
+       d.build_logs,
+       d.container_id,
+       COALESCE(d.resource_issue, '') AS resource_issue,
+       COALESCE(d.restart_loop, '') AS restart_loop,
+       d.artifact_retained_at,
+       COALESCE(d.pinned, FALSE) AS pinned,
+       d.created_at,
+       d.updated_at,
+       d.finished_at
+FROM deployments d
+LEFT JOIN app_services s ON s.id = d.service_id
+JOIN projects p ON p.id = d.project_id
+LEFT JOIN organization_members om
+  ON om.organization_id = COALESCE(NULLIF(d.organization_id, ''), p.organization_id)
+ AND om.user_id = $2
+ AND om.status IN ('active', 'accepted')
+WHERE d.id = $1
+  AND (sqlc.arg(is_admin)::boolean OR om.id IS NOT NULL);
+
 -- name: CountDeploymentsByService :one
 SELECT COUNT(*)
 FROM deployments
@@ -129,6 +160,6 @@ SELECT id, project_id, name, registry_url, username, password_token, created_at,
 FROM registries
 WHERE id = $1;
 
--- name: DeleteRegistry :exec
+-- name: DeleteRegistry :execrows
 DELETE FROM registries
-WHERE id = $1;
+WHERE id = $1 AND project_id = $2;

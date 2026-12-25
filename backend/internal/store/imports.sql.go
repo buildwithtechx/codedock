@@ -138,14 +138,23 @@ func (q *Queries) CreateMigrationSource(ctx context.Context, arg CreateMigration
 	return err
 }
 
-const deleteMigrationSource = `-- name: DeleteMigrationSource :exec
-DELETE FROM migration_sources
-WHERE id = $1
+const deleteMigrationSource = `-- name: DeleteMigrationSource :execrows
+DELETE FROM migration_sources ms
+WHERE ms.id = $1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM migration_runs mr
+      WHERE mr.source_id = ms.id
+        AND mr.status NOT IN ('completed', 'failed', 'cancelled')
+  )
 `
 
-func (q *Queries) DeleteMigrationSource(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteMigrationSource, id)
-	return err
+func (q *Queries) DeleteMigrationSource(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteMigrationSource, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteTerminalMigrationRun = `-- name: DeleteTerminalMigrationRun :execrows

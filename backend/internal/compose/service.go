@@ -272,12 +272,14 @@ func (s *ComposeStackService) Stop(ctx context.Context, project, id string) erro
 	if stack != nil && isActiveComposeStatus(stack.Status) {
 		return fmt.Errorf("cannot stop stack while deployment is active (%s)", stack.Status)
 	}
-	if stopper, ok := s.runtime.(interface {
+	stopper, ok := s.runtime.(interface {
 		Stop(context.Context, *ComposeStack) error
-	}); ok {
-		if err := stopper.Stop(ctx, stack); err != nil {
-			return err
-		}
+	})
+	if !ok {
+		return fmt.Errorf("compose runtime does not support stopping stacks")
+	}
+	if err := stopper.Stop(ctx, stack); err != nil {
+		return err
 	}
 	return s.store.ObserveRevision(ctx, id, stack.Revision, "STOPPED", "Stack stopped manually", "[]")
 }

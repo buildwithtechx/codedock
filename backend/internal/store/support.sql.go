@@ -249,7 +249,7 @@ const listSupportMessagesByTicket = `-- name: ListSupportMessagesByTicket :many
 SELECT id, ticket_id, author, body, kind, resolve, attempts, next_attempt_at, lease_id, delivered_at, last_error, created_at
 FROM support_messages
 WHERE ticket_id = $1
-ORDER BY created_at ASC
+ORDER BY created_at ASC, id ASC
 `
 
 type ListSupportMessagesByTicketRow struct {
@@ -307,7 +307,7 @@ const listSupportTicketsByAccount = `-- name: ListSupportTicketsByAccount :many
 SELECT id, account_id, subject, category, status, message, created_at, updated_at
 FROM support_tickets
 WHERE account_id = $1
-ORDER BY created_at DESC
+ORDER BY created_at DESC, id DESC
 `
 
 func (q *Queries) ListSupportTicketsByAccount(ctx context.Context, accountID string) ([]SupportTicket, error) {

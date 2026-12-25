@@ -81,7 +81,7 @@ func (q *Queries) GetDefaultOrgIDForUser(ctx context.Context, userID sql.NullStr
 const getMailOrgMemberPermission = `-- name: GetMailOrgMemberPermission :one
 SELECT permission
 FROM organization_members
-WHERE organization_id = $1 AND user_id = $2
+WHERE organization_id = $1 AND user_id = $2 AND status IN ('active', 'accepted')
 `
 
 type GetMailOrgMemberPermissionParams struct {
@@ -97,7 +97,7 @@ func (q *Queries) GetMailOrgMemberPermission(ctx context.Context, arg GetMailOrg
 }
 
 const getMailServerByID = `-- name: GetMailServerByID :one
-SELECT id, organization_id, server_id, domain, maild_url, webmail_url, api_token, created_at, updated_at
+SELECT id, organization_id, server_id, domain, hostname, maild_url, webmail_url, api_token, created_at, updated_at
 FROM mail_servers
 WHERE id = $1
 `
@@ -107,6 +107,7 @@ type GetMailServerByIDRow struct {
 	OrganizationID string         `json:"organization_id"`
 	ServerID       sql.NullString `json:"server_id"`
 	Domain         string         `json:"domain"`
+	Hostname       string         `json:"hostname"`
 	MaildUrl       string         `json:"maild_url"`
 	WebmailUrl     string         `json:"webmail_url"`
 	ApiToken       string         `json:"api_token"`
@@ -122,6 +123,7 @@ func (q *Queries) GetMailServerByID(ctx context.Context, id string) (GetMailServ
 		&i.OrganizationID,
 		&i.ServerID,
 		&i.Domain,
+		&i.Hostname,
 		&i.MaildUrl,
 		&i.WebmailUrl,
 		&i.ApiToken,
@@ -132,8 +134,8 @@ func (q *Queries) GetMailServerByID(ctx context.Context, id string) (GetMailServ
 }
 
 const insertMailAuditLog = `-- name: InsertMailAuditLog :exec
-INSERT INTO audit_logs (id, user_id, action, resource, ip_address, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO audit_logs (id, user_id, action, resource, ip_address, details, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertMailAuditLogParams struct {
@@ -142,6 +144,7 @@ type InsertMailAuditLogParams struct {
 	Action    string    `json:"action"`
 	Resource  string    `json:"resource"`
 	IpAddress string    `json:"ip_address"`
+	Details   string    `json:"details"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -152,13 +155,14 @@ func (q *Queries) InsertMailAuditLog(ctx context.Context, arg InsertMailAuditLog
 		arg.Action,
 		arg.Resource,
 		arg.IpAddress,
+		arg.Details,
 		arg.CreatedAt,
 	)
 	return err
 }
 
 const listMailServersByOrganization = `-- name: ListMailServersByOrganization :many
-SELECT id, organization_id, server_id, domain, maild_url, webmail_url, api_token, created_at, updated_at
+SELECT id, organization_id, server_id, domain, hostname, maild_url, webmail_url, api_token, created_at, updated_at
 FROM mail_servers
 WHERE organization_id = $1
 ORDER BY domain
@@ -169,6 +173,7 @@ type ListMailServersByOrganizationRow struct {
 	OrganizationID string         `json:"organization_id"`
 	ServerID       sql.NullString `json:"server_id"`
 	Domain         string         `json:"domain"`
+	Hostname       string         `json:"hostname"`
 	MaildUrl       string         `json:"maild_url"`
 	WebmailUrl     string         `json:"webmail_url"`
 	ApiToken       string         `json:"api_token"`
@@ -190,6 +195,7 @@ func (q *Queries) ListMailServersByOrganization(ctx context.Context, organizatio
 			&i.OrganizationID,
 			&i.ServerID,
 			&i.Domain,
+			&i.Hostname,
 			&i.MaildUrl,
 			&i.WebmailUrl,
 			&i.ApiToken,

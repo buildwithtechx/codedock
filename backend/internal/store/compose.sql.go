@@ -40,7 +40,12 @@ func (q *Queries) ClaimComposeStack(ctx context.Context, arg ClaimComposeStackPa
 
 const createComposeStack = `-- name: CreateComposeStack :execrows
 INSERT INTO compose_stacks (id, project_id, environment_id, name, encrypted_config, revision, updated_at)
-VALUES ($1, $2, $3, $4, $5, 1, $6)
+SELECT $1::text, $2::text, $3::text, $4::text, $5::text, 1, $6::text
+WHERE EXISTS (
+    SELECT 1
+    FROM environments e
+    WHERE e.id = $3::text AND e.project_id = $2::text
+)
 `
 
 type CreateComposeStackParams struct {
@@ -217,12 +222,13 @@ func (q *Queries) ObserveComposeStackAtRevision(ctx context.Context, arg Observe
 const recoverInterruptedComposeStacks = `-- name: RecoverInterruptedComposeStacks :exec
 UPDATE compose_stacks
 SET status = 'INTERRUPTED',
-    error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.'
+    error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.',
+    updated_at = $1
 WHERE status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS')
 `
 
-func (q *Queries) RecoverInterruptedComposeStacks(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, recoverInterruptedComposeStacks)
+func (q *Queries) RecoverInterruptedComposeStacks(ctx context.Context, updatedAt string) error {
+	_, err := q.db.ExecContext(ctx, recoverInterruptedComposeStacks, updatedAt)
 	return err
 }
 

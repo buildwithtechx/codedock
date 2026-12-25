@@ -15,7 +15,10 @@ import (
 const completeActionCommand = `-- name: CompleteActionCommand :execrows
 UPDATE action_commands
 SET status = $2, result_json = $3, completed_at = $4, updated_at = $4
-WHERE id = $1 AND runner_id = $5
+WHERE id = $1
+  AND runner_id = $5
+  AND status = 'leased'
+  AND session_id = $6
 `
 
 type CompleteActionCommandParams struct {
@@ -24,6 +27,7 @@ type CompleteActionCommandParams struct {
 	ResultJson  json.RawMessage `json:"result_json"`
 	CompletedAt sql.NullTime    `json:"completed_at"`
 	RunnerID    string          `json:"runner_id"`
+	SessionID   sql.NullString  `json:"session_id"`
 }
 
 func (q *Queries) CompleteActionCommand(ctx context.Context, arg CompleteActionCommandParams) (int64, error) {
@@ -33,6 +37,7 @@ func (q *Queries) CompleteActionCommand(ctx context.Context, arg CompleteActionC
 		arg.ResultJson,
 		arg.CompletedAt,
 		arg.RunnerID,
+		arg.SessionID,
 	)
 	if err != nil {
 		return 0, err
@@ -478,7 +483,7 @@ func (q *Queries) GetActionWorkflow(ctx context.Context, id string) (ActionWorkf
 const heartbeatActionRunnerSession = `-- name: HeartbeatActionRunnerSession :execrows
 UPDATE action_runner_sessions
 SET status = $2, capabilities_json = $3, last_heartbeat_at = $4, expires_at = $5, updated_at = $6
-WHERE id = $1
+WHERE id = $1 AND runner_id = $7
 `
 
 type HeartbeatActionRunnerSessionParams struct {
@@ -488,6 +493,7 @@ type HeartbeatActionRunnerSessionParams struct {
 	LastHeartbeatAt  time.Time       `json:"last_heartbeat_at"`
 	ExpiresAt        time.Time       `json:"expires_at"`
 	UpdatedAt        time.Time       `json:"updated_at"`
+	RunnerID         string          `json:"runner_id"`
 }
 
 func (q *Queries) HeartbeatActionRunnerSession(ctx context.Context, arg HeartbeatActionRunnerSessionParams) (int64, error) {
@@ -498,6 +504,7 @@ func (q *Queries) HeartbeatActionRunnerSession(ctx context.Context, arg Heartbea
 		arg.LastHeartbeatAt,
 		arg.ExpiresAt,
 		arg.UpdatedAt,
+		arg.RunnerID,
 	)
 	if err != nil {
 		return 0, err

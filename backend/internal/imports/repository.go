@@ -77,15 +77,19 @@ func (r *postgresMigrationRepository) ListSourcesByOrg(ctx context.Context, orgI
 }
 
 func (r *postgresMigrationRepository) DeleteSource(ctx context.Context, id string) error {
-	active, err := r.queries.CountActiveMigrationRunsForSource(ctx, id)
+	affected, err := r.queries.DeleteMigrationSource(ctx, id)
 	if err != nil {
-		return fmt.Errorf("failed to check source runs: %w", err)
-	}
-	if active > 0 {
-		return fmt.Errorf("source still has %d active run(s)", active)
-	}
-	if err := r.queries.DeleteMigrationSource(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete migration source: %w", err)
+	}
+	if affected == 0 {
+		active, countErr := r.queries.CountActiveMigrationRunsForSource(ctx, id)
+		if countErr != nil {
+			return fmt.Errorf("failed to check source runs: %w", countErr)
+		}
+		if active > 0 {
+			return fmt.Errorf("source still has %d active run(s)", active)
+		}
+		return sql.ErrNoRows
 	}
 	return nil
 }

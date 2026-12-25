@@ -104,7 +104,7 @@ WHERE id = $1;
 -- name: HeartbeatActionRunnerSession :execrows
 UPDATE action_runner_sessions
 SET status = $2, capabilities_json = $3, last_heartbeat_at = $4, expires_at = $5, updated_at = $6
-WHERE id = $1;
+WHERE id = $1 AND runner_id = $7;
 
 -- name: ListActionEventsByRun :many
 SELECT id, run_id, job_id, runner_id, kind, message, payload_json, created_at
@@ -151,4 +151,7 @@ RETURNING c.id, c.runner_id, c.session_id, c.run_id, c.job_id, c.kind, c.payload
 -- name: CompleteActionCommand :execrows
 UPDATE action_commands
 SET status = $2, result_json = $3, completed_at = $4, updated_at = $4
-WHERE id = $1 AND runner_id = $5;
+WHERE id = $1
+  AND runner_id = $5
+  AND status = 'leased'
+  AND session_id = $6;

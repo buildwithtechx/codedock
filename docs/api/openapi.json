@@ -98903,6 +98903,12 @@
                 "properties": {
                   "action": {
                     "description": "Action",
+                    "enum": [
+                      "start",
+                      "stop",
+                      "restart",
+                      "delete"
+                    ],
                     "type": "string"
                   },
                   "confirm": {

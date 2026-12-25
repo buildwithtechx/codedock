@@ -1,4 +1,4 @@
-// Package db encapsulates PostgreSQL schema migrations and schema initialization.
+// Package database encapsulates PostgreSQL schema migrations and schema initialization.
 //
 // # Responsibilities:
 //   - migrations/: Embedded SQL migration files ordered sequentially (001_initial.sql, etc.).

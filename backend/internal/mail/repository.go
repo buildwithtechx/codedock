@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -48,6 +49,7 @@ func (r *repo) Create(ctx context.Context, server *MailServer) error {
 		OrganizationID: server.OrganizationID,
 		ServerID:       sql.NullString{String: server.ServerID, Valid: server.ServerID != ""},
 		Domain:         server.Domain,
+		Hostname:       server.Hostname,
 		MaildUrl:       server.MaildURL,
 		WebmailUrl:     server.WebmailURL,
 		ApiToken:       server.APIToken,
@@ -64,7 +66,7 @@ func (r *repo) Create(ctx context.Context, server *MailServer) error {
 func mapMailServer(
 	id, organizationID string,
 	serverID sql.NullString,
-	domain, maildURL, webmailURL, apiToken string,
+	domain, hostname, maildURL, webmailURL, apiToken string,
 	createdAt, updatedAt time.Time,
 ) *MailServer {
 	return &MailServer{
@@ -72,6 +74,7 @@ func mapMailServer(
 		OrganizationID: organizationID,
 		ServerID:       serverID.String,
 		Domain:         domain,
+		Hostname:       hostname,
 		MaildURL:       maildURL,
 		WebmailURL:     webmailURL,
 		APIToken:       apiToken,
@@ -87,7 +90,7 @@ func (r *repo) GetByID(ctx context.Context, id string) (*MailServer, error) {
 	}
 	server := mapMailServer(
 		row.ID, row.OrganizationID, row.ServerID,
-		row.Domain, row.MaildUrl, row.WebmailUrl, row.ApiToken,
+		row.Domain, row.Hostname, row.MaildUrl, row.WebmailUrl, row.ApiToken,
 		row.CreatedAt, row.UpdatedAt,
 	)
 	if server.APIToken != "" && r.vault != nil {
@@ -109,7 +112,7 @@ func (r *repo) ListByOrganization(ctx context.Context, orgID string) ([]*MailSer
 	for _, row := range rows {
 		servers = append(servers, mapMailServer(
 			row.ID, row.OrganizationID, row.ServerID,
-			row.Domain, row.MaildUrl, row.WebmailUrl, "",
+			row.Domain, row.Hostname, row.MaildUrl, row.WebmailUrl, "",
 			row.CreatedAt, row.UpdatedAt,
 		))
 	}
@@ -167,12 +170,19 @@ func (r *repo) LogAction(ctx context.Context, userID, action, resource, ip strin
 	if r.queries == nil {
 		return
 	}
+	detailsJSON := ""
+	if len(details) > 0 {
+		if b, err := json.Marshal(details); err == nil {
+			detailsJSON = string(b)
+		}
+	}
 	_ = r.queries.InsertMailAuditLog(ctx, store.InsertMailAuditLogParams{
 		ID:        uuid.NewString(),
 		UserID:    userID,
 		Action:    action,
 		Resource:  resource,
 		IpAddress: ip,
+		Details:   detailsJSON,
 		CreatedAt: time.Now().UTC(),
 	})
 }

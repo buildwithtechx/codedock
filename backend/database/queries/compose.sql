@@ -13,7 +13,12 @@ WHERE project_id = $1 AND id = $2;
 
 -- name: CreateComposeStack :execrows
 INSERT INTO compose_stacks (id, project_id, environment_id, name, encrypted_config, revision, updated_at)
-VALUES ($1, $2, $3, $4, $5, 1, $6);
+SELECT sqlc.arg(id)::text, sqlc.arg(project_id)::text, sqlc.arg(environment_id)::text, sqlc.arg(name)::text, sqlc.arg(encrypted_config)::text, 1, sqlc.arg(updated_at)::text
+WHERE EXISTS (
+    SELECT 1
+    FROM environments e
+    WHERE e.id = sqlc.arg(environment_id)::text AND e.project_id = sqlc.arg(project_id)::text
+);
 
 -- name: UpdateComposeStack :execrows
 UPDATE compose_stacks
@@ -59,5 +64,6 @@ WHERE id = $5
 -- name: RecoverInterruptedComposeStacks :exec
 UPDATE compose_stacks
 SET status = 'INTERRUPTED',
-    error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.'
+    error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.',
+    updated_at = $1
 WHERE status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS');

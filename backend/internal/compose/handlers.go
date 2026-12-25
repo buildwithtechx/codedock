@@ -47,9 +47,7 @@ func (h *ComposeStackHandler) Review(c echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid stack request")
 	}
-	if req.ProjectID == "" {
-		req.ProjectID = projectID
-	}
+	req.ProjectID = projectID
 	if h.stacks == nil {
 		return utils.Error(c, http.StatusServiceUnavailable, "compose stack service unavailable")
 	}
@@ -66,9 +64,7 @@ func (h *ComposeStackHandler) Save(c echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid stack request")
 	}
-	if req.ProjectID == "" {
-		req.ProjectID = projectID
-	}
+	req.ProjectID = projectID
 	if h.stacks == nil {
 		return utils.Error(c, http.StatusServiceUnavailable, "compose stack service unavailable")
 	}

@@ -148,5 +148,5 @@ func (r *ComposeStackRepo) ObserveRevision(ctx context.Context, id string, revis
 }
 
 func (r *ComposeStackRepo) Recover(ctx context.Context) error {
-	return r.q.RecoverInterruptedComposeStacks(ctx)
+	return r.q.RecoverInterruptedComposeStacks(ctx, time.Now().UTC().Format(time.RFC3339Nano))
 }

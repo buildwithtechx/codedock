@@ -129,11 +129,13 @@ func (r *PostgresRepository) ListTickets(ctx context.Context, accountID string, 
 		return nil, err
 	}
 	var beforeTime *time.Time
+	var beforeID string
 	if before != "" {
 		for _, row := range rows {
 			if row.ID == before {
 				t := row.CreatedAt
 				beforeTime = &t
+				beforeID = row.ID
 				break
 			}
 		}
@@ -146,8 +148,13 @@ func (r *PostgresRepository) ListTickets(ctx context.Context, accountID string, 
 		if search != "" && !matchesSearch(row.Subject, row.Message, search) {
 			continue
 		}
-		if beforeTime != nil && !row.CreatedAt.Before(*beforeTime) {
-			continue
+		if beforeTime != nil {
+			if row.CreatedAt.After(*beforeTime) {
+				continue
+			}
+			if row.CreatedAt.Equal(*beforeTime) && row.ID >= beforeID {
+				continue
+			}
 		}
 		list = append(list, &CloudSupportTicketRecord{
 			ID:        row.ID,

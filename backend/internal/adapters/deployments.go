@@ -32,6 +32,7 @@ func (a *AppLookupAdapter) GetAppService(ctx context.Context, id string) (*deplo
 		Name:          app.Name,
 		RepositoryURL: app.RepositoryURL,
 		Branch:        app.Branch,
+		RootDirectory: app.RootDirectory,
 		ImageRef:      app.ImageRef,
 		ContainerID:   app.ContainerID,
 		Status:        string(app.Status),

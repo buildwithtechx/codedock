@@ -52,6 +52,10 @@ CREATE INDEX IF NOT EXISTS idx_org_members_org ON organization_members(organizat
 
 CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_org_members_pending_email
+    ON organization_members(organization_id, lower(email))
+    WHERE user_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS invites (
     id TEXT PRIMARY KEY,
     organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

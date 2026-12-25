@@ -225,3 +225,19 @@ func TestStackStopRejectedDuringActiveDeployment(t *testing.T) {
 		t.Fatal("expected Stop to fail when persisted stack status is BACKING_UP")
 	}
 }
+
+func TestStackStopErrorsWhenRuntimeDoesNotSupportStop(t *testing.T) {
+	store := &stackTestStore{
+		stack:    &ComposeStack{ID: "stack-nostop", ProjectID: "project", Revision: 1, Status: "READY"},
+		finished: make(chan string, 1),
+	}
+	service := NewComposeStackService(store, &stackTestRuntime{})
+	if err := service.Stop(context.Background(), "project", "stack-nostop"); err == nil {
+		t.Fatal("expected Stop to return an error when runtime does not implement Stop")
+	}
+	select {
+	case status := <-store.finished:
+		t.Fatalf("unexpected status update: %s", status)
+	default:
+	}
+}

@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS managed_providers (
     label TEXT NOT NULL DEFAULT '',
     encrypted_token TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(id, organization_id)
 );
 
 CREATE TABLE IF NOT EXISTS managed_quotas (
@@ -53,10 +54,11 @@ CREATE TABLE IF NOT EXISTS managed_quotas (
 CREATE TABLE IF NOT EXISTS managed_servers (
     server_id TEXT PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
     organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    credential_id TEXT NOT NULL REFERENCES managed_providers(id) ON DELETE CASCADE,
+    credential_id TEXT NOT NULL,
     ssh_key_name TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (credential_id, organization_id) REFERENCES managed_providers(id, organization_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_managed_servers_org ON managed_servers(organization_id);

@@ -77,15 +77,31 @@ func (h *DeploymentHandler) ListOrganizationDeployments(c echo.Context) error {
 	})
 }
 
+func (h *DeploymentHandler) authorizeDeployment(c echo.Context, id string) (*Deployment, error) {
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return nil, utils.Error(c, http.StatusUnauthorized, "unauthorized")
+	}
+	isAdmin := role == "admin" || role == "owner"
+	dep, err := h.service.GetDeploymentForUser(c.Request().Context(), id, userID, isAdmin)
+	if err != nil || dep == nil {
+		return nil, utils.Error(c, http.StatusNotFound, "deployment not found")
+	}
+	if !isAdmin && h.projectLookup != nil && !h.projectLookup.HasPermission(c.Request().Context(), dep.ProjectID, userID, role, "") {
+		return nil, utils.Error(c, http.StatusForbidden, "insufficient permissions")
+	}
+	return dep, nil
+}
+
 func (h *DeploymentHandler) Get(c echo.Context) error {
 	id := c.Param("id")
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	return utils.Success(c, "Deployment retrieved", dep)
@@ -140,9 +156,9 @@ func (h *DeploymentHandler) GetLogs(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	return utils.Success(c, "Logs retrieved", LogsResponse{
@@ -157,9 +173,9 @@ func (h *DeploymentHandler) ExplainFailure(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	if h.aiExplainer != nil {

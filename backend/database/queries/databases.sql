@@ -101,7 +101,7 @@ WHERE p.id = $1
 -- name: GetDatabaseCustomDNSResolvers :one
 SELECT COALESCE(custom_dns_resolvers, '') AS custom_dns_resolvers
 FROM server_settings
-WHERE id = 'default';
+WHERE id = 'global';
 
 -- name: InsertDatabaseAuditLog :exec
 INSERT INTO audit_logs (id, user_id, action, resource, ip_address, details, created_at)

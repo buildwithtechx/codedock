@@ -2,9 +2,11 @@ package databases
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
-	"sort"
+	"io"
 	"strings"
 	"time"
 )
@@ -76,17 +78,15 @@ func execPostgresQuery(ctx context.Context, ex containerExecutor, db *Database, 
 				ExecutionTimeMs: time.Since(start).Milliseconds(),
 			}, nil
 		}
-		colSet := map[string]struct{}{}
-		for _, r := range rows {
-			for k := range r {
-				colSet[k] = struct{}{}
-			}
+		var cols []string
+		if len(rows) > 0 {
+			cols = extractFirstJSONObjectKeys(raw)
+		} else {
+			cols = fetchPostgresColumnOrder(ctx, ex, db, clean)
 		}
-		cols := make([]string, 0, len(colSet))
-		for k := range colSet {
-			cols = append(cols, k)
+		if cols == nil {
+			cols = []string{}
 		}
-		sort.Strings(cols)
 		if rows == nil {
 			rows = []map[string]any{}
 		}
@@ -163,6 +163,56 @@ func execPostgresSchemas(ctx context.Context, ex containerExecutor, db *Database
 	return schemas, nil
 }
 
+func extractFirstJSONObjectKeys(raw string) []string {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	tok, err := dec.Token()
+	if err != nil || tok != json.Delim('[') {
+		return nil
+	}
+	if !dec.More() {
+		return nil
+	}
+	tok, err = dec.Token()
+	if err != nil || tok != json.Delim('{') {
+		return nil
+	}
+	var keys []string
+	for dec.More() {
+		keyTok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		key, ok := keyTok.(string)
+		if !ok {
+			break
+		}
+		keys = append(keys, key)
+		var discard json.RawMessage
+		if err := dec.Decode(&discard); err != nil {
+			break
+		}
+	}
+	return keys
+}
+
+func fetchPostgresColumnOrder(ctx context.Context, ex containerExecutor, db *Database, cleanQuery string) []string {
+	hdrQuery := fmt.Sprintf("SELECT * FROM (%s) _cd_hdr LIMIT 0;\n", cleanQuery)
+	cmd := []string{"psql", "-X", "--csv", "-v", "ON_ERROR_STOP=1", "-U", db.Username, "-d", db.DatabaseName}
+	stdout, _, exitCode, err := ex.Exec(ctx, db, cmd, hdrQuery)
+	if err != nil || exitCode != 0 {
+		return nil
+	}
+	raw := strings.TrimSpace(stdout)
+	if raw == "" {
+		return nil
+	}
+	rec, err := csv.NewReader(strings.NewReader(raw)).Read()
+	if err != nil || len(rec) == 0 {
+		return nil
+	}
+	return rec
+}
+
 func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, query string) (*DatabaseQueryResponse, error) {
 	start := time.Now()
 	clean := stripTrailingSemicolon(query)
@@ -173,7 +223,7 @@ func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, que
 	if strings.EqualFold(string(db.Engine), "mariadb") {
 		bin = "mariadb"
 	}
-	cmd := []string{bin, "-B", "-u", "root", "-p" + db.Password, db.DatabaseName}
+	cmd := []string{bin, "-X", "-u", db.Username, "-p" + db.Password, db.DatabaseName}
 	stdout, stderr, exitCode, err := ex.Exec(ctx, db, cmd, clean+";\n")
 	if err != nil {
 		return nil, err
@@ -185,25 +235,16 @@ func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, que
 		}
 		return nil, fmt.Errorf("mysql query failed: %s", msg)
 	}
-	lines := strings.Split(strings.TrimRight(stdout, "\r\n"), "\n")
-	if len(lines) == 0 || lines[0] == "" {
+	raw := strings.TrimSpace(stdout)
+	if raw == "" {
 		return &DatabaseQueryResponse{ExecutionTimeMs: time.Since(start).Milliseconds()}, nil
 	}
-	cols := strings.Split(lines[0], "\t")
-	rows := make([]map[string]any, 0, len(lines)-1)
-	for _, line := range lines[1:] {
-		parts := strings.Split(line, "\t")
-		row := make(map[string]any, len(cols))
-		for i, c := range cols {
-			if i < len(parts) {
-				if parts[i] == "NULL" {
-					row[c] = nil
-				} else {
-					row[c] = parts[i]
-				}
-			}
-		}
-		rows = append(rows, row)
+	cols, rows, ok := parseMySQLXMLResult(raw)
+	if !ok {
+		return &DatabaseQueryResponse{
+			Result:          raw,
+			ExecutionTimeMs: time.Since(start).Milliseconds(),
+		}, nil
 	}
 	return &DatabaseQueryResponse{
 		Columns:         cols,
@@ -211,6 +252,51 @@ func execMySQLQuery(ctx context.Context, ex containerExecutor, db *Database, que
 		RowCount:        len(rows),
 		ExecutionTimeMs: time.Since(start).Milliseconds(),
 	}, nil
+}
+
+type mysqlXMLField struct {
+	Name  string `xml:"name,attr"`
+	Nil   string `xml:"http://www.w3.org/2001/XMLSchema-instance nil,attr"`
+	Value string `xml:",chardata"`
+}
+
+type mysqlXMLRow struct {
+	Fields []mysqlXMLField `xml:"field"`
+}
+
+type mysqlXMLResultSet struct {
+	XMLName xml.Name      `xml:"resultset"`
+	Rows    []mysqlXMLRow `xml:"row"`
+}
+
+func parseMySQLXMLResult(raw string) ([]string, []map[string]any, bool) {
+	dec := xml.NewDecoder(strings.NewReader(raw))
+	var rs mysqlXMLResultSet
+	if err := dec.Decode(&rs); err != nil && err != io.EOF {
+		return nil, nil, false
+	}
+	if rs.XMLName.Local != "resultset" {
+		return nil, nil, false
+	}
+	cols := []string{}
+	colSeen := map[string]struct{}{}
+	rows := make([]map[string]any, 0, len(rs.Rows))
+	for _, r := range rs.Rows {
+		row := make(map[string]any, len(r.Fields))
+		for _, f := range r.Fields {
+			if _, seen := colSeen[f.Name]; !seen {
+				colSeen[f.Name] = struct{}{}
+				cols = append(cols, f.Name)
+			}
+			if f.Nil == "true" {
+				row[f.Name] = nil
+			} else {
+				row[f.Name] = f.Value
+			}
+		}
+		rows = append(rows, row)
+	}
+	return cols, rows, true
 }
 
 func execRedisCommand(ctx context.Context, ex containerExecutor, db *Database, command string) (*DatabaseQueryResponse, error) {

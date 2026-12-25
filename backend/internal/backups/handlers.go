@@ -265,7 +265,9 @@ func (h *Handler) Restore(c echo.Context) error {
 		RecordID       string `json:"recordId"`
 		BackupRecordID string `json:"backupRecordId"`
 	}
-	_ = c.Bind(&req)
+	if err := c.Bind(&req); err != nil {
+		return utils.Error(c, http.StatusBadRequest, ErrInvalidPayload.Error())
+	}
 	recordID := req.RecordID
 	if recordID == "" {
 		recordID = req.BackupRecordID

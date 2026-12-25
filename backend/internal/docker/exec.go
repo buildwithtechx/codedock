@@ -79,20 +79,29 @@ func ExecContainer(ctx context.Context, cli *client.Client, target string, cmd [
 	defer stopClose()
 	defer closeAttach()
 
+	var stdinErrCh chan error
 	if stdin != "" {
-		if _, err := io.WriteString(attach.Conn, stdin); err != nil {
-			return nil, fmt.Errorf("write stdin: %w", err)
-		}
-		_ = attach.CloseWrite()
+		stdinErrCh = make(chan error, 1)
+		go func() {
+			_, err := io.WriteString(attach.Conn, stdin)
+			_ = attach.CloseWrite()
+			stdinErrCh <- err
+		}()
 	}
 
 	outBuf := &limitedBuffer{limit: maxBytes}
 	errBuf := &limitedBuffer{limit: maxBytes}
-	if _, err := stdcopy.StdCopy(outBuf, errBuf, attach.Reader); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, fmt.Errorf("read exec output: %w", ctxErr)
+	_, copyErr := stdcopy.StdCopy(outBuf, errBuf, attach.Reader)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, fmt.Errorf("read exec output: %w", ctxErr)
+	}
+	if copyErr != nil {
+		return nil, fmt.Errorf("read exec output: %w", copyErr)
+	}
+	if stdinErrCh != nil {
+		if err := <-stdinErrCh; err != nil {
+			return nil, fmt.Errorf("write stdin: %w", err)
 		}
-		return nil, fmt.Errorf("read exec output: %w", err)
 	}
 
 	inspect, err := cli.ContainerExecInspect(ctx, created.ID)

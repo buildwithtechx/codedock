@@ -5,6 +5,7 @@ type MailServer struct {
 	OrganizationID string `json:"organizationId" db:"organization_id"`
 	ServerID       string `json:"serverId,omitempty" db:"server_id"`
 	Domain         string `json:"domain" db:"domain"`
+	Hostname       string `json:"hostname,omitempty" db:"hostname"`
 	MaildURL       string `json:"maildUrl" db:"maild_url"`
 	WebmailURL     string `json:"webmailUrl,omitempty" db:"webmail_url"`
 	APIToken       string `json:"-" db:"api_token"`

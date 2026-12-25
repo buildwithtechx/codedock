@@ -63,3 +63,32 @@ func TestBuildTraefikLabelsScopesServicePerRollout(t *testing.T) {
 		t.Errorf("expected 5s healthcheck timeout, got %q", got)
 	}
 }
+
+func TestIsLocalOnlyHostUsesExactAndSuffixMatching(t *testing.T) {
+	local := []string{
+		"localhost",
+		"127.0.0.1",
+		"app.localhost",
+		"box.local",
+		"demo.127-0-0-1.sslip.io",
+		"demo.127-0-0-1.nip.io",
+	}
+	for _, host := range local {
+		if !isLocalOnlyHost(host) {
+			t.Errorf("expected %q to be local-only", host)
+		}
+	}
+
+	public := []string{
+		"example.com",
+		"api.127-0-0-1.sslip.io.example.com",
+		"app.127-0-0-1.nip.io.example.com",
+		"my.local.example.com",
+		"localhost.example.com",
+	}
+	for _, host := range public {
+		if isLocalOnlyHost(host) {
+			t.Errorf("expected %q NOT to be local-only", host)
+		}
+	}
+}

@@ -112,6 +112,13 @@ func (s *DeploymentService) GetDeployment(ctx context.Context, id string) (*Depl
 	return s.repo.GetByID(ctx, id)
 }
 
+func (s *DeploymentService) GetDeploymentForUser(ctx context.Context, id, userID string, isAdmin bool) (*Deployment, error) {
+	if id == "" {
+		return nil, errors.New("deployment id required")
+	}
+	return s.repo.GetByIDForUser(ctx, id, userID, isAdmin)
+}
+
 func (s *DeploymentService) ListByService(ctx context.Context, serviceID string, limit, offset int) ([]*Deployment, int, error) {
 	if serviceID == "" {
 		return nil, 0, errors.New("service id required")

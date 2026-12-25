@@ -40,7 +40,7 @@ type Repository interface {
 	HeartbeatRunnerSession(ctx context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error)
 	CreateCommand(ctx context.Context, cmd *ActionCommandRecord) error
 	LeasePendingCommands(ctx context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error)
-	CompleteCommand(ctx context.Context, id, runnerID, status string, result json.RawMessage, now time.Time) (bool, error)
+	CompleteCommand(ctx context.Context, id, runnerID, sessionID, status string, result json.RawMessage, now time.Time) (bool, error)
 }
 
 type PostgresRepository struct {

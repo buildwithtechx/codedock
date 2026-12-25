@@ -132,6 +132,26 @@ func (r *deploymentRepo) GetByID(ctx context.Context, id string) (*Deployment, e
 	), nil
 }
 
+func (r *deploymentRepo) GetByIDForUser(ctx context.Context, id, userID string, isAdmin bool) (*Deployment, error) {
+	row, err := r.queries.GetDeploymentByIDForUser(ctx, store.GetDeploymentByIDForUserParams{
+		ID:      id,
+		UserID:  sql.NullString{String: userID, Valid: userID != ""},
+		IsAdmin: isAdmin,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrDeploymentNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan deployment: %w", err)
+	}
+	return mapDeployment(
+		row.ID, row.ServiceID, row.OrganizationID, row.EnvironmentID, row.ProjectID,
+		row.Status, row.CommitHash, row.CommitMessage, row.Branch, row.Trigger,
+		row.ImageRef, row.BuildLogs, row.ContainerID, row.ResourceIssue, row.RestartLoop,
+		row.ArtifactRetainedAt, row.Pinned, row.CreatedAt, row.UpdatedAt, row.FinishedAt,
+	), nil
+}
+
 func (r *deploymentRepo) ListByService(ctx context.Context, serviceID string, limit, offset int) ([]*Deployment, int, error) {
 	svcID := sql.NullString{String: serviceID, Valid: true}
 	total, err := r.queries.CountDeploymentsByService(ctx, svcID)

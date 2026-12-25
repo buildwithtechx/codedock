@@ -134,6 +134,52 @@ func bridgeLegacySchemaMigrations(ctx context.Context, db *sql.DB) error {
 					FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 			END IF;
 		END $$`,
+		`DO $$ BEGIN
+			IF to_regclass('public.organization_members') IS NOT NULL THEN
+				CREATE UNIQUE INDEX IF NOT EXISTS uq_org_members_pending_email
+					ON organization_members(organization_id, lower(email))
+					WHERE user_id IS NULL;
+			END IF;
+		END $$`,
+		`DO $$ BEGIN
+			IF to_regclass('public.project_tokens') IS NOT NULL THEN
+				CREATE UNIQUE INDEX IF NOT EXISTS uq_project_tokens_token_hash
+					ON project_tokens(token_hash);
+			END IF;
+		END $$`,
+		`DO $$ BEGIN
+			IF to_regclass('public.notification_defaults') IS NOT NULL
+				AND NOT EXISTS (
+					SELECT 1 FROM pg_constraint
+					WHERE conname = 'fk_notification_defaults_organization_id'
+				) THEN
+				ALTER TABLE notification_defaults
+					ADD CONSTRAINT fk_notification_defaults_organization_id
+					FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
+			END IF;
+		END $$`,
+		`DO $$ BEGIN
+			IF to_regclass('public.managed_providers') IS NOT NULL
+				AND to_regclass('public.managed_servers') IS NOT NULL THEN
+				IF NOT EXISTS (
+					SELECT 1 FROM pg_constraint
+					WHERE conname = 'uq_managed_providers_id_org'
+				) THEN
+					ALTER TABLE managed_providers
+						ADD CONSTRAINT uq_managed_providers_id_org
+						UNIQUE (id, organization_id);
+				END IF;
+				IF NOT EXISTS (
+					SELECT 1 FROM pg_constraint
+					WHERE conname = 'fk_managed_servers_credential_org'
+				) THEN
+					ALTER TABLE managed_servers
+						ADD CONSTRAINT fk_managed_servers_credential_org
+						FOREIGN KEY (credential_id, organization_id)
+						REFERENCES managed_providers(id, organization_id) ON DELETE CASCADE;
+				END IF;
+			END IF;
+		END $$`,
 	}
 	for _, stmt := range reconcile {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {

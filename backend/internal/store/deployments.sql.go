@@ -110,14 +110,22 @@ func (q *Queries) CreateRegistry(ctx context.Context, arg CreateRegistryParams) 
 	return err
 }
 
-const deleteRegistry = `-- name: DeleteRegistry :exec
+const deleteRegistry = `-- name: DeleteRegistry :execrows
 DELETE FROM registries
-WHERE id = $1
+WHERE id = $1 AND project_id = $2
 `
 
-func (q *Queries) DeleteRegistry(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteRegistry, id)
-	return err
+type DeleteRegistryParams struct {
+	ID        string         `json:"id"`
+	ProjectID sql.NullString `json:"project_id"`
+}
+
+func (q *Queries) DeleteRegistry(ctx context.Context, arg DeleteRegistryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteRegistry, arg.ID, arg.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getDeploymentByID = `-- name: GetDeploymentByID :one
@@ -172,6 +180,95 @@ type GetDeploymentByIDRow struct {
 func (q *Queries) GetDeploymentByID(ctx context.Context, id string) (GetDeploymentByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getDeploymentByID, id)
 	var i GetDeploymentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.ServiceID,
+		&i.OrganizationID,
+		&i.EnvironmentID,
+		&i.ProjectID,
+		&i.Status,
+		&i.CommitHash,
+		&i.CommitMessage,
+		&i.Branch,
+		&i.Trigger,
+		&i.ImageRef,
+		&i.BuildLogs,
+		&i.ContainerID,
+		&i.ResourceIssue,
+		&i.RestartLoop,
+		&i.ArtifactRetainedAt,
+		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const getDeploymentByIDForUser = `-- name: GetDeploymentByIDForUser :one
+SELECT d.id,
+       COALESCE(d.service_id, '') AS service_id,
+       d.organization_id,
+       COALESCE(s.environment_id, '') AS environment_id,
+       d.project_id,
+       d.status,
+       d.commit_hash,
+       d.commit_message,
+       d.branch,
+       d."trigger",
+       COALESCE(d.image_ref, '') AS image_ref,
+       d.build_logs,
+       d.container_id,
+       COALESCE(d.resource_issue, '') AS resource_issue,
+       COALESCE(d.restart_loop, '') AS restart_loop,
+       d.artifact_retained_at,
+       COALESCE(d.pinned, FALSE) AS pinned,
+       d.created_at,
+       d.updated_at,
+       d.finished_at
+FROM deployments d
+LEFT JOIN app_services s ON s.id = d.service_id
+JOIN projects p ON p.id = d.project_id
+LEFT JOIN organization_members om
+  ON om.organization_id = COALESCE(NULLIF(d.organization_id, ''), p.organization_id)
+ AND om.user_id = $2
+ AND om.status IN ('active', 'accepted')
+WHERE d.id = $1
+  AND ($3::boolean OR om.id IS NOT NULL)
+`
+
+type GetDeploymentByIDForUserParams struct {
+	ID      string         `json:"id"`
+	UserID  sql.NullString `json:"user_id"`
+	IsAdmin bool           `json:"is_admin"`
+}
+
+type GetDeploymentByIDForUserRow struct {
+	ID                 string       `json:"id"`
+	ServiceID          string       `json:"service_id"`
+	OrganizationID     string       `json:"organization_id"`
+	EnvironmentID      string       `json:"environment_id"`
+	ProjectID          string       `json:"project_id"`
+	Status             string       `json:"status"`
+	CommitHash         string       `json:"commit_hash"`
+	CommitMessage      string       `json:"commit_message"`
+	Branch             string       `json:"branch"`
+	Trigger            string       `json:"trigger"`
+	ImageRef           string       `json:"image_ref"`
+	BuildLogs          string       `json:"build_logs"`
+	ContainerID        string       `json:"container_id"`
+	ResourceIssue      string       `json:"resource_issue"`
+	RestartLoop        string       `json:"restart_loop"`
+	ArtifactRetainedAt sql.NullTime `json:"artifact_retained_at"`
+	Pinned             bool         `json:"pinned"`
+	CreatedAt          time.Time    `json:"created_at"`
+	UpdatedAt          time.Time    `json:"updated_at"`
+	FinishedAt         sql.NullTime `json:"finished_at"`
+}
+
+func (q *Queries) GetDeploymentByIDForUser(ctx context.Context, arg GetDeploymentByIDForUserParams) (GetDeploymentByIDForUserRow, error) {
+	row := q.db.QueryRowContext(ctx, getDeploymentByIDForUser, arg.ID, arg.UserID, arg.IsAdmin)
+	var i GetDeploymentByIDForUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.ServiceID,

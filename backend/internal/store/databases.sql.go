@@ -198,7 +198,7 @@ func (q *Queries) GetDatabaseByID(ctx context.Context, id string) (GetDatabaseBy
 const getDatabaseCustomDNSResolvers = `-- name: GetDatabaseCustomDNSResolvers :one
 SELECT COALESCE(custom_dns_resolvers, '') AS custom_dns_resolvers
 FROM server_settings
-WHERE id = 'default'
+WHERE id = 'global'
 `
 
 func (q *Queries) GetDatabaseCustomDNSResolvers(ctx context.Context) (string, error) {

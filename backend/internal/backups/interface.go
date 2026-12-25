@@ -70,6 +70,6 @@ type Repository interface {
 // OperationsService provides approval staging and audit review for backups.
 type OperationsService interface {
 	Review(ctx context.Context, user, project, kind, target, payload, snapshot, effects string) (any, error)
-	Apply(ctx context.Context, id, user, confirmation, snapshot string, runner func(ctx context.Context) error) error
+	Apply(ctx context.Context, id, user, confirmation, snapshot string, runner func(ctx context.Context, progress func(phase, log string) error) error) error
 	GetPayload(ctx context.Context, id string) (string, error)
 }

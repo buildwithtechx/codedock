@@ -234,12 +234,16 @@ func (h *ActionsHandler) CompleteCommand(c echo.Context) error {
 	if status != "completed" && status != "failed" {
 		return echo.NewHTTPError(http.StatusBadRequest, "status must be 'completed' or 'failed'")
 	}
-	ok, err := h.repo.CompleteCommand(c.Request().Context(), c.Param("commandId"), c.Param("id"), status, req.Result, time.Now().UTC())
+	sessionID, _ := c.Get("runner_session_id").(string)
+	if sessionID == "" {
+		return echo.NewHTTPError(http.StatusUnauthorized, "runner session is required")
+	}
+	ok, err := h.repo.CompleteCommand(c.Request().Context(), c.Param("commandId"), c.Param("id"), sessionID, status, req.Result, time.Now().UTC())
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	if !ok {
-		return echo.NewHTTPError(http.StatusNotFound, "command not found")
+		return echo.NewHTTPError(http.StatusConflict, "command is not leased by this session")
 	}
 	return c.JSON(http.StatusOK, map[string]any{"ok": true})
 }

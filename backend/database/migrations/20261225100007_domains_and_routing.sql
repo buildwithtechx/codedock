@@ -26,8 +26,6 @@ CREATE TABLE IF NOT EXISTS domains (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_domains_hostname ON domains(hostname);
-
 CREATE INDEX IF NOT EXISTS idx_domains_project ON domains(project_id);
 
 CREATE INDEX IF NOT EXISTS idx_domains_service ON domains(service_id);

@@ -80,6 +80,16 @@ func (r *postgresRegistryRepository) Get(ctx context.Context, id string) (*Regis
 	}, nil
 }
 
-func (r *postgresRegistryRepository) Delete(ctx context.Context, id string) error {
-	return r.queries.DeleteRegistry(ctx, id)
+func (r *postgresRegistryRepository) Delete(ctx context.Context, projectID, id string) error {
+	affected, err := r.queries.DeleteRegistry(ctx, store.DeleteRegistryParams{
+		ID:        id,
+		ProjectID: sql.NullString{String: projectID, Valid: true},
+	})
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrRegistryNotFound
+	}
+	return nil
 }

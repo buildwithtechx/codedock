@@ -2,7 +2,7 @@
 SELECT id, account_id, subject, category, status, message, created_at, updated_at
 FROM support_tickets
 WHERE account_id = $1
-ORDER BY created_at DESC;
+ORDER BY created_at DESC, id DESC;
 
 -- name: GetSupportTicket :one
 SELECT id, account_id, subject, category, status, message, created_at, updated_at
@@ -27,7 +27,7 @@ WHERE id = $1;
 SELECT id, ticket_id, author, body, kind, resolve, attempts, next_attempt_at, lease_id, delivered_at, last_error, created_at
 FROM support_messages
 WHERE ticket_id = $1
-ORDER BY created_at ASC;
+ORDER BY created_at ASC, id ASC;
 
 -- name: CreateSupportMessage :exec
 INSERT INTO support_messages (id, ticket_id, author, body, kind, resolve, next_attempt_at, created_at)

@@ -152,6 +152,30 @@ func TestListOrganizationDeployments_RejectsProjectOnlyAndUnauthorizedProject(t 
 	}{UserID: "u-1", Role: "member"})
 	require.NoError(t, h.ListOrganizationDeployments(c))
 	assert.Equal(t, http.StatusForbidden, rec.Code)
+
+	// Get and GetLogs must enforce user authentication and project authorization.
+	require.NoError(t, repo.Create(context.Background(), &Deployment{ID: "dep-1", ProjectID: "proj-1", BuildLogs: "secret"}))
+	for name, fn := range map[string]echo.HandlerFunc{"Get": h.Get, "GetLogs": h.GetLogs, "ExplainFailure": h.ExplainFailure} {
+		req = httptest.NewRequest(http.MethodGet, "/deployments/dep-1", nil)
+		rec = httptest.NewRecorder()
+		c = e.NewContext(req, rec)
+		c.SetParamNames("id")
+		c.SetParamValues("dep-1")
+		require.NoError(t, fn(c), name)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
+
+		req = httptest.NewRequest(http.MethodGet, "/deployments/dep-1", nil)
+		rec = httptest.NewRecorder()
+		c = e.NewContext(req, rec)
+		c.SetParamNames("id")
+		c.SetParamValues("dep-1")
+		c.Set("user", struct {
+			UserID string
+			Role   string
+		}{UserID: "u-1", Role: "member"})
+		require.NoError(t, fn(c), name)
+		assert.Equal(t, http.StatusForbidden, rec.Code, name)
+	}
 }
 
 func TestResolveImportDiskTargetAndParseRedisMemory(t *testing.T) {

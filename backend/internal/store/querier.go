@@ -132,7 +132,7 @@ type Querier interface {
 	DeleteManagedCredential(ctx context.Context, id string) error
 	DeleteManagedServerLink(ctx context.Context, serverID string) error
 	DeleteManagedWorkload(ctx context.Context, arg DeleteManagedWorkloadParams) (int64, error)
-	DeleteMigrationSource(ctx context.Context, id string) error
+	DeleteMigrationSource(ctx context.Context, id string) (int64, error)
 	DeleteNotificationDeviceToken(ctx context.Context, arg DeleteNotificationDeviceTokenParams) error
 	DeleteOrganization(ctx context.Context, id string) error
 	DeletePRPreview(ctx context.Context, id string) error
@@ -140,7 +140,7 @@ type Querier interface {
 	DeletePersonalAccessToken(ctx context.Context, arg DeletePersonalAccessTokenParams) (int64, error)
 	DeleteProject(ctx context.Context, id string) error
 	DeleteProjectToken(ctx context.Context, arg DeleteProjectTokenParams) (int64, error)
-	DeleteRegistry(ctx context.Context, id string) error
+	DeleteRegistry(ctx context.Context, arg DeleteRegistryParams) (int64, error)
 	DeleteRouteProtection(ctx context.Context, arg DeleteRouteProtectionParams) error
 	DeleteRouteRule(ctx context.Context, id string) error
 	DeleteSFTPDestination(ctx context.Context, id string) (int64, error)
@@ -194,6 +194,7 @@ type Querier interface {
 	GetDefaultAppEnvironmentID(ctx context.Context, projectID string) (string, error)
 	GetDefaultOrgIDForUser(ctx context.Context, userID sql.NullString) (string, error)
 	GetDeploymentByID(ctx context.Context, id string) (GetDeploymentByIDRow, error)
+	GetDeploymentByIDForUser(ctx context.Context, arg GetDeploymentByIDForUserParams) (GetDeploymentByIDForUserRow, error)
 	GetDomainByID(ctx context.Context, id string) (GetDomainByIDRow, error)
 	// Queries for internal/environments/repository_env.go.
 	GetEnvironment(ctx context.Context, id string) (Environment, error)
@@ -420,7 +421,7 @@ type Querier interface {
 	RecoverActiveOperations(ctx context.Context, updatedAt string) error
 	RecoverApplyingClusterDatabases(ctx context.Context) error
 	RecoverApplyingClusters(ctx context.Context) error
-	RecoverInterruptedComposeStacks(ctx context.Context) error
+	RecoverInterruptedComposeStacks(ctx context.Context, updatedAt string) error
 	RemoveOrganizationMember(ctx context.Context, id string) error
 	RenamePasskeyCredential(ctx context.Context, arg RenamePasskeyCredentialParams) (int64, error)
 	RequestMigrationRunCancel(ctx context.Context, id string) (int64, error)

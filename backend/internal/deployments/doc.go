@@ -1,4 +1,4 @@
-// Package deploy contains the workload execution engine, container manager, and zero-downtime rollout runtime.
+// Package deployments contains the workload execution engine, container manager, and zero-downtime rollout runtime.
 //
 // # Architectural Purpose:
 //
