@@ -88,6 +88,50 @@ describe('Dashboard API contract fixes', () => {
     expect(scanResult.runId).toBe('run-1');
     expect(scanResult.stack.containers[0].name).toBe('web');
 
+    await expect(
+      serverService.scanTakeover({
+        host: '192.168.1.10',
+        sshUser: 'root',
+        sshKey: 'KEY',
+        sshFingerprint: '   ',
+      })
+    ).rejects.toThrow('SSH host key fingerprint is required.');
+
+    vi.mocked(apiClient.post).mockResolvedValueOnce({
+      success: true,
+      message: 'Scan complete',
+      data: {
+        runId: 'run-2',
+        stack: {
+          containers: [
+            {
+              name: 'worker',
+              image: 'alpine',
+              ports: null,
+              env: null,
+              volumes: null,
+              labels: null,
+              status: 'running',
+            },
+          ],
+          composeProjects: null,
+          platform: 'docker',
+          host: '192.168.1.10:22',
+        },
+      },
+    });
+    const normalized = await serverService.scanTakeover({
+      host: '192.168.1.10',
+      sshUser: 'root',
+      sshKey: 'KEY',
+      sshFingerprint: 'SHA256:abc',
+    });
+    expect(normalized.stack.composeProjects).toEqual([]);
+    expect(normalized.stack.containers[0].ports).toEqual([]);
+    expect(normalized.stack.containers[0].env).toEqual({});
+    expect(normalized.stack.containers[0].volumes).toEqual([]);
+    expect(normalized.stack.containers[0].labels).toEqual({});
+
     vi.mocked(apiClient.post).mockResolvedValueOnce({ success: true });
     await serverService.adoptTakeover({
       runId: 'run-1',

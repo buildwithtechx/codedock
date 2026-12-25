@@ -118,14 +118,34 @@ export const serverService = {
 
   scanTakeover: async (payload: TakeoverScanPayload): Promise<TakeoverScanResult> => {
     try {
+      const fingerprint = payload.sshFingerprint.trim();
+      if (!fingerprint) {
+        throw new Error('SSH host key fingerprint is required.');
+      }
       const res = await apiClient.post<BaseResponse<TakeoverScanResult>>('/system/takeover/scan', {
         host: formatTakeoverHost(payload.host, payload.port),
         sshUser: payload.sshUser,
         sshKey: payload.sshKey,
-        ...(payload.sshFingerprint ? { sshFingerprint: payload.sshFingerprint } : {}),
+        sshFingerprint: fingerprint,
         ...(payload.platform ? { platform: payload.platform } : {}),
       });
-      return res.data;
+      const rawStack = res.data?.stack;
+      const containers = (rawStack?.containers ?? []).map((container) => ({
+        ...container,
+        ports: container.ports ?? [],
+        env: container.env ?? {},
+        volumes: container.volumes ?? [],
+        labels: container.labels ?? {},
+      }));
+      return {
+        runId: res.data?.runId ?? '',
+        stack: {
+          containers,
+          composeProjects: rawStack?.composeProjects ?? [],
+          platform: rawStack?.platform ?? 'docker',
+          host: rawStack?.host ?? '',
+        },
+      };
     } catch (err) {
       throw handleApiError(err);
     }
@@ -145,7 +165,7 @@ export interface TakeoverScanPayload {
   port?: number;
   sshUser: string;
   sshKey: string;
-  sshFingerprint?: string;
+  sshFingerprint: string;
   platform?: string;
 }
 

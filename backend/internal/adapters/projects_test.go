@@ -78,6 +78,9 @@ func TestCanvasServiceAdapterApplyTopology(t *testing.T) {
 			if repo.envID != "env-1" || repo.req.Revision != want.Revision || len(repo.req.Dependencies) != 1 {
 				t.Fatalf("forwarded (%q, %+v), want (env-1, %+v)", repo.envID, repo.req, want)
 			}
+			if repo.req.Dependencies[0] != want.Dependencies[0] {
+				t.Fatalf("forwarded dependency = %+v, want %+v", repo.req.Dependencies[0], want.Dependencies[0])
+			}
 		})
 	}
 

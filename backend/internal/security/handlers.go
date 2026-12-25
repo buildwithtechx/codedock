@@ -29,8 +29,13 @@ func (h *Handler) hasAccess(c echo.Context, projectID string, adminOnly bool) bo
 	if !ok || userID == "" {
 		return false
 	}
-	if selected, ok := c.Get("project_id").(string); ok && selected != "" && selected != projectID {
-		return false
+	if selected, ok := c.Get("project_id").(string); ok && selected != "" {
+		if selected != projectID {
+			return false
+		}
+		if role == "token" {
+			return !adminOnly
+		}
 	}
 	if role == "admin" || role == "owner" {
 		return true
@@ -47,7 +52,7 @@ func (h *Handler) hasAccess(c echo.Context, projectID string, adminOnly bool) bo
 
 // GetAdvisories returns all platform security advisories and affected projects
 func (h *Handler) GetAdvisories(c echo.Context) error {
-	userID, _, ok := utils.ExtractUser(c)
+	userID, role, ok := utils.ExtractUser(c)
 	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
@@ -60,13 +65,44 @@ func (h *Handler) GetAdvisories(c echo.Context) error {
 		return utils.Success(c, "Advisories retrieved", nil)
 	}
 
+	scoped := *resp
+	selected, hasSelected := c.Get("project_id").(string)
+	hasSelected = hasSelected && selected != ""
+
+	if (role == "admin" || role == "owner") && !hasSelected {
+		filtered := make([]ProjectSecurityResult, len(resp.AffectedProjects))
+		copy(filtered, resp.AffectedProjects)
+		scoped.AffectedProjects = filtered
+		return utils.Success(c, "Advisories retrieved", &scoped)
+	}
+
+	if hasSelected && role == "token" {
+		filtered := make([]ProjectSecurityResult, 0, len(resp.AffectedProjects))
+		for _, proj := range resp.AffectedProjects {
+			if proj.ProjectID == selected {
+				filtered = append(filtered, proj)
+			}
+		}
+		scoped.AffectedProjects = filtered
+		return utils.Success(c, "Advisories retrieved", &scoped)
+	}
+
 	filtered := make([]ProjectSecurityResult, 0, len(resp.AffectedProjects))
+	allowed := make(map[string]bool, len(resp.AffectedProjects))
 	for _, proj := range resp.AffectedProjects {
-		if h.hasAccess(c, proj.ProjectID, false) {
+		if hasSelected && proj.ProjectID != selected {
+			continue
+		}
+		canAccess, checked := allowed[proj.ProjectID]
+		if !checked {
+			canAccess = proj.ProjectID != "" && h.access != nil &&
+				h.access.HasPermission(c.Request().Context(), proj.ProjectID, userID, role, "")
+			allowed[proj.ProjectID] = canAccess
+		}
+		if canAccess {
 			filtered = append(filtered, proj)
 		}
 	}
-	scoped := *resp
 	scoped.AffectedProjects = filtered
 
 	return utils.Success(c, "Advisories retrieved", &scoped)

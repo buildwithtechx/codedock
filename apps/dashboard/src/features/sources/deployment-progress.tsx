@@ -1,8 +1,11 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@codedock/ui/button';
-import { useCancelDeployment, useDeploymentProgress } from '#/hooks/use-deployments';
+import {
+  TERMINAL_DEPLOYMENT_STATUSES,
+  useCancelDeployment,
+  useDeploymentProgress,
+} from '#/hooks/use-deployments';
 
-const finished = new Set(['READY', 'FAILED', 'CANCELLED']);
 const phases = [
   'PREPARING',
   'CLONING',
@@ -42,7 +45,7 @@ export function DeploymentProgress({ deploymentId }: { deploymentId: string }) {
         </p>
       )}
       <pre className="max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">{buildLogs}</pre>
-      {!finished.has(status) && (
+      {!TERMINAL_DEPLOYMENT_STATUSES.has(status) && (
         <Button
           variant="destructive"
           disabled={cancel.isPending || cancel.isSuccess}

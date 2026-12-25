@@ -72,9 +72,12 @@ func (d *dockerDeployer) SpinUp(ctx context.Context, dbConfig *Database) (string
 	}
 
 	pullResp, err := d.dockerClient.ImagePull(ctx, imageName, image.PullOptions{})
-	if err == nil {
-		_, _ = io.Copy(io.Discard, pullResp)
-		_ = pullResp.Close()
+	if err != nil {
+		return "", fmt.Errorf("failed to pull database image %s: %w", imageName, err)
+	}
+	defer func() { _ = pullResp.Close() }()
+	if _, err := io.Copy(io.Discard, pullResp); err != nil {
+		return "", fmt.Errorf("failed to read image pull output for %s: %w", imageName, err)
 	}
 
 	if err := utils.EnsureCodedockNetwork(ctx, d.dockerClient); err != nil {

@@ -92,7 +92,7 @@ export const useCancelDeployment = () => {
   });
 };
 
-const TERMINAL_DEPLOYMENT_STATUSES = new Set(['READY', 'FAILED', 'CANCELLED']);
+export const TERMINAL_DEPLOYMENT_STATUSES = new Set(['READY', 'FAILED', 'CANCELLED']);
 
 export const useDeploymentProgress = (deploymentId: string) => {
   return useQuery({

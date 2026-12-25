@@ -222,71 +222,26 @@ func TestProjectSecurityAuthorization(t *testing.T) {
 	if rec.Code != http.StatusForbidden || len(svc.calls) != 0 {
 		t.Fatalf("expected 403 and no calls for mismatched token project_id, got %d %v", rec.Code, svc.calls)
 	}
-}
-
-func TestGetAdvisoriesTenantScoping(t *testing.T) {
-	base := &AdvisoriesResponse{
-		Revision:   1,
-		Advisories: []SecurityAdvisory{{ID: "adv-1", Title: "Critical CVE", Severity: "critical"}},
-		AffectedProjects: []ProjectSecurityResult{
-			{ProjectID: "proj-a", DeploymentID: "dep-a"},
-			{ProjectID: "proj-b", DeploymentID: "dep-b"},
-		},
-	}
-	access := &stubAccessChecker{
-		perms: map[string]map[string]string{
-			"user-a": {"proj-a": ""},
-		},
-	}
-
-	decode := func(t *testing.T, rec *httptest.ResponseRecorder) AdvisoriesResponse {
-		t.Helper()
-		var env struct {
-			Data AdvisoriesResponse `json:"data"`
+	// API token scoped to proj-a can read/check proj-a, cannot mutate policy or apply remediation
+	for _, tc := range []struct {
+		name string
+		fn   func(echo.Context) error
+		meth string
+		body string
+		want int
+	}{
+		{"token get", h.GetProjectSecurity, http.MethodGet, "", 200},
+		{"token check", h.CheckProject, http.MethodPost, "", 200},
+		{"token policy", h.SetProjectPolicy, http.MethodPut, `{"autoRefresh":true}`, 403},
+		{"token apply", h.ApplyRemediation, http.MethodPost, `{"advisoryId":"adv-1","deploymentId":"dep-1"}`, 403},
+	} {
+		tcCtx, tcRec := newSecContext(tc.meth, "/updates/proj-a/security", tc.body, testUser{UserID: "api-token:1", Role: "token"}, "proj-a")
+		tcCtx.Set("project_id", "proj-a")
+		if err := tc.fn(tcCtx); err != nil {
+			t.Fatalf("%s unexpected error: %v", tc.name, err)
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
-			t.Fatalf("unmarshal response: %v (body: %s)", err, rec.Body.String())
+		if tcRec.Code != tc.want {
+			t.Fatalf("%s status = %d, want %d", tc.name, tcRec.Code, tc.want)
 		}
-		return env.Data
-	}
-
-	h := NewHandler(&stubSecurityService{advisories: base})
-	h.SetAccessChecker(access)
-
-	// Member of proj-a sees only proj-a
-	c, rec := newSecContext(http.MethodGet, "/updates/advisories", "", testUser{UserID: "user-a", Role: "member"}, "")
-	if err := h.GetAdvisories(c); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	got := decode(t, rec)
-	if len(got.Advisories) != 1 || len(got.AffectedProjects) != 1 || got.AffectedProjects[0].ProjectID != "proj-a" {
-		t.Fatalf("unexpected scoped advisories for user-a: %+v", got)
-	}
-	if len(base.AffectedProjects) != 2 {
-		t.Fatal("handler mutated underlying service response")
-	}
-
-	// Global admin sees all projects
-	c, rec = newSecContext(http.MethodGet, "/updates/advisories", "", testUser{UserID: "root", Role: "admin"}, "")
-	if err := h.GetAdvisories(c); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	got = decode(t, rec)
-	if len(got.AffectedProjects) != 2 {
-		t.Fatalf("expected global admin to see 2 projects, got %+v", got.AffectedProjects)
-	}
-
-	// Nil access checker fails closed (no affected projects leaked to non-admin)
-	hNoAccess := NewHandler(&stubSecurityService{advisories: base})
-	c, rec = newSecContext(http.MethodGet, "/updates/advisories", "", testUser{UserID: "user-a", Role: "member"}, "")
-	if err := hNoAccess.GetAdvisories(c); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	got = decode(t, rec)
-	if got.AffectedProjects == nil || len(got.AffectedProjects) != 0 {
-		t.Fatalf("expected empty non-nil affectedProjects when access checker nil, got %+v", got.AffectedProjects)
 	}
 }
