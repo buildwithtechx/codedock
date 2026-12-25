@@ -1,14 +1,11 @@
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { FlashList } from '@shopify/flash-list';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { toast } from 'sonner-native';
+import { ConfirmSheet } from '@/components/ConfirmSheet';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import type { CodedockDatabase } from '@/interfaces';
 import {
   useDatabasesQuery,
@@ -20,59 +17,56 @@ import { useAppStore } from '@/store/useAppStore';
 import { useAppTheme } from '@/theme';
 import { formatStatus } from '@/utils';
 
+type PendingDbAction = {
+  db: CodedockDatabase;
+  action: 'restart' | 'stop' | 'start';
+};
+
 export default function DatabasesScreen() {
   const { colors } = useAppTheme();
   const { connection } = useAppStore();
-  const { data: databases = [], isLoading, isRefetching, refetch } = useDatabasesQuery();
+  const {
+    data: databases = [],
+    isLoading,
+    isError,
+    error,
+    isRefetching,
+    refetch,
+  } = useDatabasesQuery();
   const restartMutation = useRestartDatabaseMutation();
   const startMutation = useStartDatabaseMutation();
   const stopMutation = useStopDatabaseMutation();
   const [actingId, setActingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingDbAction | null>(null);
+  const confirmSheetRef = useRef<BottomSheetModal>(null);
 
-  const handleRestart = (db: CodedockDatabase) => {
-    Alert.alert('Restart Database', `Restart ${db.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Restart',
-        style: 'destructive',
-        onPress: async () => {
-          setActingId(db.id);
-          try {
-            await restartMutation.mutateAsync(db.id);
-          } catch (e: any) {
-            Alert.alert('Error', e.message || 'Failed to restart database');
-          } finally {
-            setActingId(null);
-          }
-        },
-      },
-    ]);
+  const openConfirm = (db: CodedockDatabase, action: PendingDbAction['action']) => {
+    setPendingAction({ db, action });
+    confirmSheetRef.current?.present();
   };
 
-  const handleToggle = (db: CodedockDatabase) => {
-    const isRunning = db.status === 'running';
-    const action = isRunning ? 'Stop' : 'Start';
-
-    Alert.alert(`${action} Database`, `${action} ${db.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: action,
-        onPress: async () => {
-          setActingId(db.id);
-          try {
-            if (isRunning) {
-              await stopMutation.mutateAsync(db.id);
-            } else {
-              await startMutation.mutateAsync(db.id);
-            }
-          } catch (e: any) {
-            Alert.alert('Error', e.message || `Failed to ${action.toLowerCase()} database`);
-          } finally {
-            setActingId(null);
-          }
-        },
-      },
-    ]);
+  const handleConfirm = async () => {
+    if (!pendingAction) return;
+    const { db, action } = pendingAction;
+    setActingId(db.id);
+    try {
+      if (action === 'restart') {
+        await restartMutation.mutateAsync(db.id);
+        toast.success('Database restarted', { description: db.name });
+      } else if (action === 'stop') {
+        await stopMutation.mutateAsync(db.id);
+        toast.info('Database stopped', { description: db.name });
+      } else {
+        await startMutation.mutateAsync(db.id);
+        toast.success('Database started', { description: db.name });
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : `Failed to ${action} database`;
+      toast.error('Database Error', { description: msg });
+    } finally {
+      setActingId(null);
+      setPendingAction(null);
+    }
   };
 
   if (!connection) {
@@ -86,12 +80,24 @@ export default function DatabasesScreen() {
     );
   }
 
+  const actionLabel =
+    pendingAction?.action === 'restart'
+      ? 'Restart'
+      : pendingAction?.action === 'stop'
+        ? 'Stop'
+        : 'Start';
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} />
+      ) : isError && databases.length === 0 ? (
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Could not load databases.'}
+          onRetry={() => void refetch()}
+        />
       ) : (
-        <FlatList
+        <FlashList
           data={databases}
           keyExtractor={(item) => item.id}
           refreshControl={
@@ -104,11 +110,11 @@ export default function DatabasesScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                No managed databases found on this instance.
-              </Text>
-            </View>
+            <EmptyState
+              icon="database-outline"
+              title="No managed databases"
+              description="Provision a database on this Codedock instance to manage it here."
+            />
           }
           renderItem={({ item }) => {
             const status = formatStatus(item.status);
@@ -161,7 +167,7 @@ export default function DatabasesScreen() {
                       styles.actionBtn,
                       { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
                     ]}
-                    onPress={() => handleToggle(item)}
+                    onPress={() => openConfirm(item, item.status === 'running' ? 'stop' : 'start')}
                     disabled={isBusy}
                   >
                     <Text style={[styles.actionBtnText, { color: colors.text }]}>
@@ -173,7 +179,7 @@ export default function DatabasesScreen() {
                       styles.actionBtn,
                       { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
                     ]}
-                    onPress={() => handleRestart(item)}
+                    onPress={() => openConfirm(item, 'restart')}
                     disabled={isBusy}
                   >
                     <Text style={[styles.actionBtnText, { color: colors.text }]}>Restart</Text>
@@ -184,6 +190,16 @@ export default function DatabasesScreen() {
           }}
         />
       )}
+
+      <ConfirmSheet
+        sheetRef={confirmSheetRef}
+        title={`${actionLabel} Database`}
+        description={`${actionLabel} ${pendingAction?.db.name ?? 'this database'}?`}
+        confirmLabel={actionLabel}
+        destructive={pendingAction?.action !== 'start'}
+        icon={pendingAction?.action === 'start' ? 'play-circle-outline' : 'database-alert-outline'}
+        onConfirm={handleConfirm}
+      />
     </View>
   );
 }

@@ -1,8 +1,8 @@
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,11 +11,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { toast } from 'sonner-native';
 import { AuthModeSelector } from '@/components/AuthModeSelector';
+import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { ConnectedStatusCard } from '@/components/ConnectedStatusCard';
 import { DEFAULT_CLOUD_URL, MobileApi } from '@/services/api';
 import { registerForPushNotificationsAsync } from '@/services/notifications';
+import { clearQueryCache } from '@/services/queryClient';
 import { MobileStorage } from '@/services/storage';
 import { useAppStore } from '@/store/useAppStore';
 import { useAppTheme } from '@/theme';
@@ -24,6 +26,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { connection, setConnection, setApps, setProjects } = useAppStore();
+  const signOutSheetRef = useRef<BottomSheetModal>(null);
 
   const [mode, setMode] = useState<'cloud' | 'self-hosted'>(
     connection?.mode || (connection?.url?.includes('codedock') ? 'cloud' : 'self-hosted')
@@ -43,10 +46,8 @@ export default function SettingsScreen() {
     const cleanToken = token.trim();
 
     if (!targetUrl || !cleanToken) {
-      Toast.show({
-        type: 'error',
-        text1: 'Validation Error',
-        text2: 'Instance URL and PAT token are required.',
+      toast.error('Validation Error', {
+        description: 'Instance URL and PAT token are required.',
       });
       return;
     }
@@ -70,35 +71,29 @@ export default function SettingsScreen() {
         await registerForPushNotificationsAsync(targetUrl, cleanToken);
       }
 
-      Toast.show({
-        type: 'success',
-        text1: 'Connection Saved',
-        text2: `Connected to Codedock (${meta.version}) as ${me.email}`,
+      toast.success('Connection Saved', {
+        description: `Connected to Codedock (${meta.version}) as ${me.email}`,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      Toast.show({ type: 'error', text1: 'Connection Failed', text2: msg });
+      toast.error('Connection Failed', { description: msg });
     } finally {
       setLoading(false);
     }
   };
 
   const onDisconnect = () => {
-    Alert.alert('Sign Out / Disconnect', 'Clear stored credentials from this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          await MobileStorage.clearConnection();
-          setConnection(null);
-          setApps([]);
-          setProjects([]);
-          Toast.show({ type: 'info', text1: 'Signed Out', text2: 'Credentials cleared.' });
-          router.replace('/');
-        },
-      },
-    ]);
+    signOutSheetRef.current?.present();
+  };
+
+  const handleConfirmDisconnect = async () => {
+    await MobileStorage.clearConnection();
+    await clearQueryCache();
+    setConnection(null);
+    setApps([]);
+    setProjects([]);
+    toast.info('Signed Out', { description: 'Credentials cleared.' });
+    router.replace('/');
   };
 
   return (
@@ -188,6 +183,16 @@ export default function SettingsScreen() {
       {connection ? (
         <ConnectedStatusCard connection={connection} onDisconnect={onDisconnect} />
       ) : null}
+
+      <ConfirmSheet
+        sheetRef={signOutSheetRef}
+        title="Sign Out / Disconnect"
+        description="Clear stored credentials and cached data from this device?"
+        confirmLabel="Sign Out"
+        destructive
+        icon="logout"
+        onConfirm={handleConfirmDisconnect}
+      />
     </ScrollView>
   );
 }
