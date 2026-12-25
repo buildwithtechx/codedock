@@ -6,7 +6,11 @@
   "license": "Apache-2.0",
   "type": "module",
   "workspaces": [
-    "apps/*",
+    "apps/dashboard",
+    "apps/desktop",
+    "apps/docs",
+    "apps/extension",
+    "apps/web",
     "packages/*"
   ],
   "scripts": {
@@ -29,9 +33,9 @@
     "dev:docs": "npm run dev --workspace=@codedock/docs",
     "build:docs": "npm run build --workspace=@codedock/docs",
     "deploy:docs": "npm run deploy --workspace=@codedock/docs",
-    "dev:mobile": "npm run start --workspace=@codedock/mobile",
-    "typecheck:mobile": "npm run typecheck --workspace=@codedock/mobile",
-    "test:mobile": "npm run test --workspace=@codedock/mobile",
+    "dev:mobile": "npm run start --prefix apps/mobile",
+    "typecheck:mobile": "npm run typecheck --prefix apps/mobile",
+    "test:mobile": "npm run test --prefix apps/mobile",
     "dev:extension": "npm run watch --workspace=vscode-codedock",
     "build:extension": "npm run compile --workspace=vscode-codedock",
     "package:extension": "npm run package --workspace=vscode-codedock",
@@ -58,7 +62,6 @@
   "overrides": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "posthog-js": "1.467.13",
-    "react-native-gesture-handler": "3.3.0"
+    "posthog-js": "1.467.13"
   }
 }
