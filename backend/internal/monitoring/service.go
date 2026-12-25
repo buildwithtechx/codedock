@@ -7,7 +7,7 @@ import (
 
 type AnalyticsService interface {
 	Periods(ctx context.Context, orgID string) (any, error)
-	Dashboard(ctx context.Context, orgID string) (any, error)
+	Dashboard(ctx context.Context, userID, orgID string) (any, error)
 	Summary(ctx context.Context, userID, orgID, projectID, from, to, period string) (any, error)
 	Overview(ctx context.Context, userID, orgID, projectID, domain, from, to, period string) (any, error)
 	Geo(ctx context.Context, userID, orgID, projectID, from, to, period string) (any, error)

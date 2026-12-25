@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/docker/docker/api/types/container"
@@ -36,6 +37,41 @@ func (d *dockerDeployer) acquireVolume(id string) (func(), error) {
 		return func() {}, nil
 	}
 	return d.volumes.AcquireVolume("codedock-db-data-" + id)
+}
+
+func (d *dockerDeployer) ResolveEndpoint(ctx context.Context, dbConfig *Database) (string, int) {
+	if d == nil || d.dockerClient == nil || dbConfig == nil {
+		return "localhost", dbConfig.Port
+	}
+	target := dbConfig.ContainerID
+	if target == "" {
+		target = utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+	}
+	inspected, err := d.dockerClient.ContainerInspect(ctx, target)
+	if err != nil {
+		fallback := utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+		if fallback != target {
+			inspected, err = d.dockerClient.ContainerInspect(ctx, fallback)
+		}
+		if err != nil {
+			return "localhost", dbConfig.Port
+		}
+	}
+	if inspected.NetworkSettings != nil {
+		for _, bindings := range inspected.NetworkSettings.Ports {
+			for _, b := range bindings {
+				if p, convErr := strconv.Atoi(b.HostPort); convErr == nil && p > 0 {
+					return "127.0.0.1", p
+				}
+			}
+		}
+		for _, net := range inspected.NetworkSettings.Networks {
+			if net != nil && net.IPAddress != "" {
+				return net.IPAddress, dbConfig.Port
+			}
+		}
+	}
+	return "localhost", dbConfig.Port
 }
 
 func (d *dockerDeployer) SpinUp(ctx context.Context, dbConfig *Database) (string, error) {

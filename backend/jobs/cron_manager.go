@@ -170,7 +170,19 @@ func (cm *CronManager) ExecuteScheduledTask(ctx context.Context, scheduledTaskID
 	}
 	containerName := utils.NormalizeContainerName(app.ID)
 	inspectResp, err := cm.dockerClient.ContainerInspect(ctx, containerName)
-	if err != nil || !inspectResp.State.Running {
+	if err != nil || inspectResp.State == nil || !inspectResp.State.Running {
+		for _, candidate := range []string{containerName + "-1", app.ContainerID} {
+			if candidate == "" {
+				continue
+			}
+			if alt, altErr := cm.dockerClient.ContainerInspect(ctx, candidate); altErr == nil && alt.State != nil && alt.State.Running {
+				inspectResp, err = alt, nil
+				containerName = candidate
+				break
+			}
+		}
+	}
+	if err != nil || inspectResp.State == nil || !inspectResp.State.Running {
 		errMsg := fmt.Sprintf("cannot run scheduledTask: service container %s (%s) is stopped or not found", app.Name, containerName)
 		now := time.Now()
 		if updateErr := cm.store.UpdateScheduledTaskStatusAndOutput(scheduledTaskID, ScheduledTaskStatusError, &now, errMsg); updateErr != nil {

@@ -156,10 +156,14 @@ func (h *DeploymentHandler) ExplainFailure(c echo.Context) error {
 		}
 	}
 
+	explanation := "Deployment failed during execution. Inspect build logs for detailed error stack."
+	if dep.Status == DeploymentStatusReady || dep.Status == DeploymentStatusActive || dep.Status == DeploymentStatusSuccess {
+		explanation = "Deployment succeeded; no failure to diagnose."
+	}
 	return utils.Success(c, "Analysis completed", FailureExplanation{
 		DeploymentID: dep.ID,
 		RootCause:    dep.ResourceIssue,
-		Explanation:  "Deployment failed during execution. Inspect build logs for detailed error stack.",
+		Explanation:  explanation,
 	})
 }
 

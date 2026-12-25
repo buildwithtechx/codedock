@@ -12,20 +12,21 @@ func (s *Service) GetSchemas(ctx context.Context, id string) ([]TableSchema, err
 	if err != nil || db == nil {
 		return nil, ErrDatabaseNotFound
 	}
+	host, port := s.resolveEndpoint(ctx, db)
 
 	switch strings.ToLower(string(db.Engine)) {
 	case "postgresql", "postgres":
-		return getPostgresSchemas(db)
+		return getPostgresSchemas(host, port, db)
 	case "mysql", "mariadb":
-		return getMySQLSchemas(db)
+		return getMySQLSchemas(host, port, db)
 	default:
 		return nil, fmt.Errorf("schema introspection not supported for engine: %s", db.Engine)
 	}
 }
 
-func getPostgresSchemas(db *Database) ([]TableSchema, error) {
-	dsn := fmt.Sprintf("host=localhost port=%d user=%s password=%s dbname=%s sslmode=disable",
-		db.Port, db.Username, db.Password, db.DatabaseName)
+func getPostgresSchemas(host string, port int, db *Database) ([]TableSchema, error) {
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=5",
+		host, port, db.Username, db.Password, db.DatabaseName)
 	conn, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, err
@@ -87,8 +88,8 @@ func getPostgresSchemas(db *Database) ([]TableSchema, error) {
 	return schemas, nil
 }
 
-func getMySQLSchemas(db *Database) ([]TableSchema, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(localhost:%d)/%s", db.Username, db.Password, db.Port, db.DatabaseName)
+func getMySQLSchemas(host string, port int, db *Database) ([]TableSchema, error) {
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s", db.Username, db.Password, host, port, db.DatabaseName)
 	conn, err := sql.Open("mysql", dsn)
 	if err != nil {
 		return nil, err

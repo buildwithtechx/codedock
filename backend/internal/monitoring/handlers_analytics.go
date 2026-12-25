@@ -36,7 +36,11 @@ func (h *AnalyticsHandler) Periods(c echo.Context) error {
 }
 
 func (h *AnalyticsHandler) Dashboard(c echo.Context) error {
-	dashboard, err := h.service.Dashboard(c.Request().Context(), c.Param("id"))
+	userID, err := extractUser(c)
+	if err != nil {
+		return err
+	}
+	dashboard, err := h.service.Dashboard(c.Request().Context(), userID, c.Param("id"))
 	if err != nil {
 		return utils.Error(c, http.StatusBadRequest, err.Error())
 	}

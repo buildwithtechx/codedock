@@ -18,11 +18,11 @@ func (a *AnalyticsServiceAdapter) Periods(ctx context.Context, orgID string) (an
 	return a.Svc.Periods(), nil
 }
 
-func (a *AnalyticsServiceAdapter) Dashboard(ctx context.Context, orgID string) (any, error) {
+func (a *AnalyticsServiceAdapter) Dashboard(ctx context.Context, userID, orgID string) (any, error) {
 	if a.Svc == nil {
 		return nil, nil
 	}
-	return a.Svc.Dashboard(ctx, "", orgID)
+	return a.Svc.Dashboard(ctx, userID, orgID)
 }
 
 func (a *AnalyticsServiceAdapter) Summary(ctx context.Context, userID, orgID, projectID, from, to, period string) (any, error) {
