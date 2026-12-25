@@ -1017,9 +1017,9 @@ ORDER BY app_services.created_at DESC
 `
 
 type ListAppServicesByOrganizationParams struct {
-	OrganizationID string `json:"organization_id"`
-	Column2        string `json:"column_2"`
-	Column3        string `json:"column_3"`
+	OrganizationID sql.NullString `json:"organization_id"`
+	Column2        string         `json:"column_2"`
+	Column3        string         `json:"column_3"`
 }
 
 type ListAppServicesByOrganizationRow struct {

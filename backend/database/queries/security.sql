@@ -13,16 +13,6 @@ SET runtime_version = $2,
     runtime_image = $4
 WHERE id = $1;
 
--- name: TriggerSecurityRemediationDeployment :exec
-INSERT INTO deployments (id, project_id, organization_id, service_id, status)
-VALUES ($1, $2, $3, $4, 'PENDING');
-
--- name: GetSecurityProjectDeploymentContext :one
-SELECT s.project_id, p.organization_id
-FROM app_services s
-JOIN projects p ON p.id = s.project_id
-WHERE s.id = $1;
-
 -- name: GetSecurityProjectLatestReadyDeploymentID :one
 SELECT id
 FROM deployments

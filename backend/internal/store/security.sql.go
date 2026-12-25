@@ -60,25 +60,6 @@ func (q *Queries) GetSecurityDeploymentID(ctx context.Context, id string) (strin
 	return id, err
 }
 
-const getSecurityProjectDeploymentContext = `-- name: GetSecurityProjectDeploymentContext :one
-SELECT s.project_id, p.organization_id
-FROM app_services s
-JOIN projects p ON p.id = s.project_id
-WHERE s.id = $1
-`
-
-type GetSecurityProjectDeploymentContextRow struct {
-	ProjectID      string `json:"project_id"`
-	OrganizationID string `json:"organization_id"`
-}
-
-func (q *Queries) GetSecurityProjectDeploymentContext(ctx context.Context, id string) (GetSecurityProjectDeploymentContextRow, error) {
-	row := q.db.QueryRowContext(ctx, getSecurityProjectDeploymentContext, id)
-	var i GetSecurityProjectDeploymentContextRow
-	err := row.Scan(&i.ProjectID, &i.OrganizationID)
-	return i, err
-}
-
 const getSecurityProjectID = `-- name: GetSecurityProjectID :one
 SELECT id
 FROM projects
@@ -150,28 +131,6 @@ func (q *Queries) ListSecurityAppServicesByProject(ctx context.Context, projectI
 		return nil, err
 	}
 	return items, nil
-}
-
-const triggerSecurityRemediationDeployment = `-- name: TriggerSecurityRemediationDeployment :exec
-INSERT INTO deployments (id, project_id, organization_id, service_id, status)
-VALUES ($1, $2, $3, $4, 'PENDING')
-`
-
-type TriggerSecurityRemediationDeploymentParams struct {
-	ID             string         `json:"id"`
-	ProjectID      string         `json:"project_id"`
-	OrganizationID string         `json:"organization_id"`
-	ServiceID      sql.NullString `json:"service_id"`
-}
-
-func (q *Queries) TriggerSecurityRemediationDeployment(ctx context.Context, arg TriggerSecurityRemediationDeploymentParams) error {
-	_, err := q.db.ExecContext(ctx, triggerSecurityRemediationDeployment,
-		arg.ID,
-		arg.ProjectID,
-		arg.OrganizationID,
-		arg.ServiceID,
-	)
-	return err
 }
 
 const updateSecurityAppService = `-- name: UpdateSecurityAppService :exec

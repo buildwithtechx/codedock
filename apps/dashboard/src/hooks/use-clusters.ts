@@ -138,50 +138,6 @@ export function useClusterDatabaseBackups(
   });
 }
 
-export function useClusterScaling(clusterId?: string) {
-  return useQuery({
-    queryKey: ['system', 'compute-clusters', clusterId, 'scaling'],
-    queryFn: () => (clusterId ? clustersService.getScaling(clusterId) : null),
-    enabled: Boolean(clusterId),
-  });
-}
-
-export function useSetupClusterScaling() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (clusterId: string) => clustersService.setupScaling(clusterId),
-    onSuccess: (_, clusterId) => {
-      queryClient.invalidateQueries({
-        queryKey: ['system', 'compute-clusters', clusterId, 'scaling'],
-      });
-    },
-  });
-}
-
-export function useRetryClusterScaling() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (clusterId: string) => clustersService.retryScaling(clusterId),
-    onSuccess: (_, clusterId) => {
-      queryClient.invalidateQueries({
-        queryKey: ['system', 'compute-clusters', clusterId, 'scaling'],
-      });
-    },
-  });
-}
-
-export function useRemoveClusterScaling() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (clusterId: string) => clustersService.removeScaling(clusterId),
-    onSuccess: (_, clusterId) => {
-      queryClient.invalidateQueries({
-        queryKey: ['system', 'compute-clusters', clusterId, 'scaling'],
-      });
-    },
-  });
-}
-
 export function useReviewDatabaseScale() {
   return useMutation({
     mutationFn: ({

@@ -53,9 +53,9 @@ WHERE organization_id = $1
 `
 
 type CountProjectsByOrganizationParams struct {
-	OrganizationID string `json:"organization_id"`
-	Column2        string `json:"column_2"`
-	Column3        string `json:"column_3"`
+	OrganizationID sql.NullString `json:"organization_id"`
+	Column2        string         `json:"column_2"`
+	Column3        string         `json:"column_3"`
 }
 
 func (q *Queries) CountProjectsByOrganization(ctx context.Context, arg CountProjectsByOrganizationParams) (int64, error) {
@@ -114,7 +114,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $
 
 type CreateProjectParams struct {
 	ID             string         `json:"id"`
-	OrganizationID string         `json:"organization_id"`
+	OrganizationID sql.NullString `json:"organization_id"`
 	ServerID       sql.NullString `json:"server_id"`
 	Name           string         `json:"name"`
 	Slug           string         `json:"slug"`
@@ -393,8 +393,8 @@ WHERE id = $1 AND organization_id = $2
 `
 
 type GetProjectByOrganizationParams struct {
-	ID             string `json:"id"`
-	OrganizationID string `json:"organization_id"`
+	ID             string         `json:"id"`
+	OrganizationID sql.NullString `json:"organization_id"`
 }
 
 type GetProjectByOrganizationRow struct {
@@ -884,11 +884,11 @@ LIMIT $4 OFFSET $5
 `
 
 type ListProjectsByOrganizationParams struct {
-	OrganizationID string `json:"organization_id"`
-	Column2        string `json:"column_2"`
-	Column3        string `json:"column_3"`
-	Limit          int32  `json:"limit"`
-	Offset         int32  `json:"offset"`
+	OrganizationID sql.NullString `json:"organization_id"`
+	Column2        string         `json:"column_2"`
+	Column3        string         `json:"column_3"`
+	Limit          int32          `json:"limit"`
+	Offset         int32          `json:"offset"`
 }
 
 type ListProjectsByOrganizationRow struct {

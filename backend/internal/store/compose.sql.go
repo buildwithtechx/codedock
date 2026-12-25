@@ -15,7 +15,7 @@ SET status = 'PREPARING', error = '', updated_at = $1
 WHERE project_id = $2
   AND id = $3
   AND revision = $4
-  AND status NOT IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS')
+  AND status NOT IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS')
 `
 
 type ClaimComposeStackParams struct {
@@ -154,6 +154,10 @@ const observeComposeStack = `-- name: ObserveComposeStack :exec
 UPDATE compose_stacks
 SET status = $1, error = $2, results = $3, updated_at = $4
 WHERE id = $5
+  AND (
+      status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS', 'ROUTING')
+      OR $1::text = 'STOPPED'
+  )
 `
 
 type ObserveComposeStackParams struct {
@@ -175,11 +179,46 @@ func (q *Queries) ObserveComposeStack(ctx context.Context, arg ObserveComposeSta
 	return err
 }
 
+const observeComposeStackAtRevision = `-- name: ObserveComposeStackAtRevision :execrows
+UPDATE compose_stacks
+SET status = $1, error = $2, results = $3, updated_at = $4
+WHERE id = $5
+  AND revision = $6
+  AND (
+      status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS', 'ROUTING')
+      OR $1::text = 'STOPPED'
+  )
+`
+
+type ObserveComposeStackAtRevisionParams struct {
+	Status    string `json:"status"`
+	Error     string `json:"error"`
+	Results   string `json:"results"`
+	UpdatedAt string `json:"updated_at"`
+	ID        string `json:"id"`
+	Revision  int32  `json:"revision"`
+}
+
+func (q *Queries) ObserveComposeStackAtRevision(ctx context.Context, arg ObserveComposeStackAtRevisionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, observeComposeStackAtRevision,
+		arg.Status,
+		arg.Error,
+		arg.Results,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.Revision,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const recoverInterruptedComposeStacks = `-- name: RecoverInterruptedComposeStacks :exec
 UPDATE compose_stacks
 SET status = 'INTERRUPTED',
     error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.'
-WHERE status IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS')
+WHERE status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS')
 `
 
 func (q *Queries) RecoverInterruptedComposeStacks(ctx context.Context) error {
@@ -199,7 +238,7 @@ WHERE id = $4
   AND project_id = $5
   AND environment_id = $6
   AND revision = $7
-  AND status NOT IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS')
+  AND status NOT IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS')
 `
 
 type UpdateComposeStackParams struct {

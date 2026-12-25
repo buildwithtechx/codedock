@@ -16,6 +16,7 @@ type Querier interface {
 	AppendMigrationRunLogs(ctx context.Context, arg AppendMigrationRunLogsParams) error
 	BeginServiceRuntime(ctx context.Context, arg BeginServiceRuntimeParams) (int64, error)
 	BindUnassignedVerifiedDomainsToSingleService(ctx context.Context, arg BindUnassignedVerifiedDomainsToSingleServiceParams) error
+	CancelReviewedOperation(ctx context.Context, arg CancelReviewedOperationParams) (int64, error)
 	ClaimComposeStack(ctx context.Context, arg ClaimComposeStackParams) (int64, error)
 	// Webhook Deliveries (internal/git/repository_webhooks.go)
 	ClaimGithubWebhookDelivery(ctx context.Context, arg ClaimGithubWebhookDeliveryParams) (string, error)
@@ -46,6 +47,7 @@ type Querier interface {
 	CreateActionEvent(ctx context.Context, arg CreateActionEventParams) error
 	CreateActionJob(ctx context.Context, arg CreateActionJobParams) error
 	CreateActionRun(ctx context.Context, arg CreateActionRunParams) error
+	CreateActionRunAutoNumber(ctx context.Context, arg CreateActionRunAutoNumberParams) (int32, error)
 	CreateActionRunner(ctx context.Context, arg CreateActionRunnerParams) error
 	CreateActionRunnerSession(ctx context.Context, arg CreateActionRunnerSessionParams) error
 	CreateActionWorkflow(ctx context.Context, arg CreateActionWorkflowParams) error
@@ -243,7 +245,7 @@ type Querier interface {
 	GetProjectIDByServiceVolumeID(ctx context.Context, id string) (string, error)
 	GetProjectIDByServiceWebhookID(ctx context.Context, id string) (string, error)
 	// Deployments (internal/deployments/repository_deployment.go)
-	GetProjectOrganizationIDForDeployment(ctx context.Context, id string) (string, error)
+	GetProjectOrganizationIDForDeployment(ctx context.Context, id string) (sql.NullString, error)
 	GetProjectTokenByHash(ctx context.Context, tokenHash string) (GetProjectTokenByHashRow, error)
 	GetProjectWithoutOrganization(ctx context.Context, id string) (GetProjectWithoutOrganizationRow, error)
 	GetRedisSnapshotByID(ctx context.Context, id string) (GetRedisSnapshotByIDRow, error)
@@ -255,7 +257,6 @@ type Querier interface {
 	GetSFTPDestinationByID(ctx context.Context, id string) (GetSFTPDestinationByIDRow, error)
 	GetScheduledTaskByID(ctx context.Context, id string) (GetScheduledTaskByIDRow, error)
 	GetSecurityDeploymentID(ctx context.Context, id string) (string, error)
-	GetSecurityProjectDeploymentContext(ctx context.Context, id string) (GetSecurityProjectDeploymentContextRow, error)
 	GetSecurityProjectID(ctx context.Context, id string) (string, error)
 	GetSecurityProjectLatestReadyDeploymentID(ctx context.Context, projectID string) (string, error)
 	// Self-hosted configuration (internal/settings/repository_self_hosted.go)
@@ -409,6 +410,7 @@ type Querier interface {
 	ObserveCluster(ctx context.Context, arg ObserveClusterParams) error
 	ObserveClusterDatabase(ctx context.Context, arg ObserveClusterDatabaseParams) (int64, error)
 	ObserveComposeStack(ctx context.Context, arg ObserveComposeStackParams) error
+	ObserveComposeStackAtRevision(ctx context.Context, arg ObserveComposeStackAtRevisionParams) (int64, error)
 	ObserveOperation(ctx context.Context, arg ObserveOperationParams) (int64, error)
 	ObserveServiceRuntime(ctx context.Context, arg ObserveServiceRuntimeParams) (int64, error)
 	PruneExpiredRefreshTokens(ctx context.Context, expiresAt time.Time) error
@@ -449,7 +451,6 @@ type Querier interface {
 	ToggleDeploymentPinned(ctx context.Context, id string) (bool, error)
 	TouchActionRunnerHeartbeat(ctx context.Context, arg TouchActionRunnerHeartbeatParams) error
 	TouchSupportTicket(ctx context.Context, arg TouchSupportTicketParams) error
-	TriggerSecurityRemediationDeployment(ctx context.Context, arg TriggerSecurityRemediationDeploymentParams) error
 	UpdateActionJobStatus(ctx context.Context, arg UpdateActionJobStatusParams) (int64, error)
 	UpdateActionRunStatus(ctx context.Context, arg UpdateActionRunStatusParams) (int64, error)
 	UpdateAppService(ctx context.Context, arg UpdateAppServiceParams) error

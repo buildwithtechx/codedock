@@ -139,7 +139,7 @@ Two terminals needed — daemon + dashboard.
 ### Terminal 1: Go Daemon
 
 ```bash
-go run .
+go run ./backend
 # API at http://localhost:8080
 ```
 
@@ -257,7 +257,7 @@ tsc --noEmit
 # Stop daemon (Ctrl+C), then:
 docker rm -f codedock-postgres
 rm -rf data/postgres data/.vault_key
-go run .
+go run ./backend
 ```
 
 Schema is recreated automatically.

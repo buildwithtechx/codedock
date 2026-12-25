@@ -56,6 +56,8 @@ func Load() *Config {
 			RealIPHeader:   getEnv("CODEDOCK_EDGE_REAL_IP_HEADER", ""),
 		},
 		Builder: BuilderConfig{
+			// Empty by default: ghcr.io/railwayapp/nixpacks:latest ships no nixpacks binary (fails with exec "build").
+			// Operators may set CODEDOCK_NIXPACKS_IMAGE to a custom image containing the nixpacks CLI; otherwise builds synthesize a Dockerfile.
 			NixpacksImage: getEnv("CODEDOCK_NIXPACKS_IMAGE", ""),
 			PackImage:     getEnv("CODEDOCK_PACK_IMAGE", "buildpacksio/pack:latest"),
 			BuilderImage:  getEnv("CODEDOCK_BUILDER_IMAGE", ""),

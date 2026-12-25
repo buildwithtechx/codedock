@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"codedock/backend/internal/ssh"
 )
 
@@ -174,10 +176,27 @@ func (s *WorkloadsService) Create(ctx context.Context, serverID, userID string, 
 		UpdatedAt:        now,
 	}
 	if err := s.repo.Create(ctx, rec); err != nil {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_ = s.executor.Control(cleanupCtx, srv, unitName, "delete")
+		if idemKey != "" && isIdempotencyConflict(err) {
+			if existing, fetchErr := s.repo.GetByIdempotencyKey(ctx, serverID, idemKey); fetchErr == nil && existing != nil {
+				dto := toManagedWorkloadDTO(existing, existing.Status)
+				return &dto, nil
+			}
+		}
 		return nil, err
 	}
 	dto := toManagedWorkloadDTO(rec, rec.Status)
 	return &dto, nil
+}
+
+func isIdempotencyConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return pgErr.ConstraintName == "uq_managed_workloads_idempotency"
+	}
+	return strings.Contains(err.Error(), "uq_managed_workloads_idempotency")
 }
 
 func (s *WorkloadsService) Control(ctx context.Context, serverID, userID, workloadID, action string, confirm bool) (*ManagedWorkload, error) {

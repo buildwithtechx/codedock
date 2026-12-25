@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"codedock/backend/internal/store"
 )
@@ -33,6 +36,7 @@ type Repository interface {
 	ListEventsByRun(ctx context.Context, runID string) ([]*ActionEventRecord, error)
 	CreateEvent(ctx context.Context, evt *ActionEventRecord) error
 	CreateRunnerSession(ctx context.Context, s *ActionRunnerSession) error
+	GetRunnerSession(ctx context.Context, id string) (*ActionRunnerSession, error)
 	HeartbeatRunnerSession(ctx context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error)
 	CreateCommand(ctx context.Context, cmd *ActionCommandRecord) error
 	LeasePendingCommands(ctx context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error)
@@ -187,22 +191,61 @@ func (r *PostgresRepository) NextRunNumber(ctx context.Context) (int, error) {
 	return maxNum + 1, nil
 }
 
+func isWorkflowRunNumberConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return pgErr.ConstraintName == "action_runs_workflow_id_number_key"
+	}
+	return err != nil && strings.Contains(err.Error(), "action_runs_workflow_id_number_key")
+}
+
 func (r *PostgresRepository) CreateRun(ctx context.Context, run *ActionRun) error {
-	return r.queries.CreateActionRun(ctx, store.CreateActionRunParams{
-		ID:              run.ID,
-		WorkflowID:      run.WorkflowID,
-		Name:            run.Name,
-		Number:          int32(run.Number),
-		Status:          run.Status,
-		TriggeredBy:     run.TriggeredBy,
-		RunnerID:        nullStr(run.RunnerID),
-		Logs:            run.Logs,
-		StartedAt:       run.StartedAt,
-		FinishedAt:      run.FinishedAt,
-		DurationSeconds: int32(run.DurationS),
-		CreatedAt:       run.CreatedAt,
-		UpdatedAt:       run.UpdatedAt,
-	})
+	if run.Number > 0 {
+		err := r.queries.CreateActionRun(ctx, store.CreateActionRunParams{
+			ID:              run.ID,
+			WorkflowID:      run.WorkflowID,
+			Name:            run.Name,
+			Number:          int32(run.Number),
+			Status:          run.Status,
+			TriggeredBy:     run.TriggeredBy,
+			RunnerID:        nullStr(run.RunnerID),
+			Logs:            run.Logs,
+			StartedAt:       run.StartedAt,
+			FinishedAt:      run.FinishedAt,
+			DurationSeconds: int32(run.DurationS),
+			CreatedAt:       run.CreatedAt,
+			UpdatedAt:       run.UpdatedAt,
+		})
+		if err == nil || !isWorkflowRunNumberConflict(err) {
+			return err
+		}
+	}
+	var lastErr error
+	for range 5 {
+		num, err := r.queries.CreateActionRunAutoNumber(ctx, store.CreateActionRunAutoNumberParams{
+			ID:              run.ID,
+			WorkflowID:      run.WorkflowID,
+			Name:            run.Name,
+			Status:          run.Status,
+			TriggeredBy:     run.TriggeredBy,
+			RunnerID:        nullStr(run.RunnerID),
+			Logs:            run.Logs,
+			StartedAt:       run.StartedAt,
+			FinishedAt:      run.FinishedAt,
+			DurationSeconds: int32(run.DurationS),
+			CreatedAt:       run.CreatedAt,
+			UpdatedAt:       run.UpdatedAt,
+		})
+		if err == nil {
+			run.Number = int(num)
+			return nil
+		}
+		if !isWorkflowRunNumberConflict(err) {
+			return err
+		}
+		lastErr = err
+	}
+	return lastErr
 }
 
 func (r *PostgresRepository) CancelRun(ctx context.Context, id, finishedAt, logSuffix string) (*ActionRun, error) {

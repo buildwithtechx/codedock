@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -11,12 +12,53 @@ import (
 	"codedock/backend/internal/utils"
 )
 
+type ProjectAccessChecker interface {
+	HasPermission(ctx context.Context, projectID, userID, role, permission string) bool
+}
+
 type ActionsHandler struct {
-	repo Repository
+	repo          Repository
+	accessChecker ProjectAccessChecker
 }
 
 func NewActionsHandler(repo Repository) *ActionsHandler {
 	return &ActionsHandler{repo: repo}
+}
+
+func (h *ActionsHandler) SetAccessChecker(ac ProjectAccessChecker) {
+	h.accessChecker = ac
+}
+
+func (h *ActionsHandler) authorizeRunRead(c echo.Context, runID string) (*ActionRun, error) {
+	if h.repo == nil {
+		return nil, echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return nil, echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+	}
+	ctx := c.Request().Context()
+	run, err := h.repo.GetRun(ctx, runID)
+	if err != nil {
+		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if run == nil {
+		return nil, echo.NewHTTPError(http.StatusNotFound, "action run not found")
+	}
+	if role == "admin" || role == "owner" {
+		return run, nil
+	}
+	wf, err := h.repo.GetWorkflow(ctx, run.WorkflowID)
+	if err != nil {
+		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if wf == nil || wf.ProjectID == "" {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
+	}
+	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	}
+	return run, nil
 }
 
 func (h *ActionsHandler) requireRepo(c echo.Context) bool {
@@ -117,15 +159,9 @@ func (h *ActionsHandler) ListRuns(c echo.Context) error {
 }
 
 func (h *ActionsHandler) GetRun(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
-	}
-	run, err := h.repo.GetRun(c.Request().Context(), c.Param("id"))
+	run, err := h.authorizeRunRead(c, c.Param("id"))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	if run == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
+		return err
 	}
 	return utils.Success(c, "Action run retrieved", run)
 }

@@ -13,11 +13,154 @@ import (
 // RunMigrations applies all embedded goose SQL migrations against db using a
 // Postgres session advisory lock so concurrent replicas cannot race.
 func RunMigrations(db *sql.DB) error {
+	ctx := context.Background()
+	if err := bridgeLegacySchemaMigrations(ctx, db); err != nil {
+		return err
+	}
 	sub, err := fs.Sub(MigrationsFS, "migrations")
 	if err != nil {
 		return fmt.Errorf("sub migrations fs: %w", err)
 	}
-	return migrator.New(db, sub).Up(context.Background())
+	return migrator.New(db, sub).Up(ctx)
+}
+
+// legacyBaselineVersions correspond to snapshot migrations 20261225100001..20261225100013,
+// whose tables were created by the pre-Goose legacy migrations 001..042.
+// Migrations 20261225100014+ are new tables/alterations that Goose still applies.
+var legacyBaselineVersions = []int64{
+	20261225100001,
+	20261225100002,
+	20261225100003,
+	20261225100004,
+	20261225100005,
+	20261225100006,
+	20261225100007,
+	20261225100008,
+	20261225100009,
+	20261225100010,
+	20261225100011,
+	20261225100012,
+	20261225100013,
+}
+
+const (
+	legacyBridgeLockID        = int64(20261225000001)
+	legacyBaselineLastApplied = "042_server_settings_telemetry.sql"
+)
+
+func bridgeLegacySchemaMigrations(ctx context.Context, db *sql.DB) error {
+	if db == nil {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin legacy migration bridge: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, legacyBridgeLockID); err != nil {
+		return fmt.Errorf("lock legacy migration bridge: %w", err)
+	}
+
+	var hasGoose bool
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('public.goose_db_version') IS NOT NULL`).Scan(&hasGoose); err != nil {
+		return fmt.Errorf("check goose_db_version: %w", err)
+	}
+	if hasGoose {
+		return tx.Commit()
+	}
+
+	var hasLegacy bool
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('public.schema_migrations') IS NOT NULL`).Scan(&hasLegacy); err != nil {
+		return fmt.Errorf("check schema_migrations: %w", err)
+	}
+	if !hasLegacy {
+		return tx.Commit()
+	}
+
+	var legacyCount int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&legacyCount); err != nil {
+		return fmt.Errorf("count schema_migrations: %w", err)
+	}
+	if legacyCount == 0 {
+		return tx.Commit()
+	}
+
+	var hasBaseline bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE filename = $1)`, legacyBaselineLastApplied).Scan(&hasBaseline); err != nil {
+		return fmt.Errorf("check legacy baseline migration: %w", err)
+	}
+	if !hasBaseline {
+		return fmt.Errorf("legacy schema_migrations database is not at baseline %s; complete legacy migrations before upgrading to goose", legacyBaselineLastApplied)
+	}
+
+	requiredTables := []string{
+		"users", "organizations", "servers", "projects", "deployments", "backup_records",
+		"domains", "route_protection", "ingress_connections", "ingress_hostnames",
+		"personal_access_tokens", "notification_device_tokens", "server_settings",
+	}
+	for _, table := range requiredTables {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1)`, table).Scan(&exists); err != nil {
+			return fmt.Errorf("check legacy table %s: %w", table, err)
+		}
+		if !exists {
+			return fmt.Errorf("legacy schema_migrations database is missing required baseline table %s", table)
+		}
+	}
+
+	reconcile := []string{
+		`ALTER TABLE projects ALTER COLUMN organization_id DROP NOT NULL`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_personal_access_tokens_token_hash ON personal_access_tokens(token_hash)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_ingress_hostnames_domain_id ON ingress_hostnames(domain_id) WHERE domain_id IS NOT NULL`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_route_protection_hostname ON route_protection(hostname)`,
+		`DO $$ BEGIN
+			IF NOT EXISTS (
+				SELECT 1 FROM pg_constraint
+				WHERE conname = 'fk_ingress_hostnames_connection_id'
+			) THEN
+				ALTER TABLE ingress_hostnames
+					ADD CONSTRAINT fk_ingress_hostnames_connection_id
+					FOREIGN KEY (connection_id) REFERENCES ingress_connections(id) ON DELETE CASCADE;
+			END IF;
+		END $$`,
+		`DO $$ BEGIN
+			IF NOT EXISTS (
+				SELECT 1 FROM pg_constraint
+				WHERE conname = 'fk_notification_device_tokens_user_id'
+			) THEN
+				ALTER TABLE notification_device_tokens
+					ADD CONSTRAINT fk_notification_device_tokens_user_id
+					FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+			END IF;
+		END $$`,
+	}
+	for _, stmt := range reconcile {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("reconcile legacy schema before goose upgrade: %w", err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		CREATE TABLE goose_db_version (
+			id serial NOT NULL,
+			version_id bigint NOT NULL,
+			is_applied boolean NOT NULL,
+			tstamp timestamp NULL DEFAULT now(),
+			PRIMARY KEY (id)
+		)
+	`); err != nil {
+		return fmt.Errorf("create goose_db_version: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES (0, TRUE)`); err != nil {
+		return fmt.Errorf("seed goose_db_version baseline: %w", err)
+	}
+	for _, v := range legacyBaselineVersions {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, TRUE)`, v); err != nil {
+			return fmt.Errorf("seed goose_db_version %d: %w", v, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // RunMigrationsFromFS applies SQL migrations from an arbitrary filesystem (used in tests).

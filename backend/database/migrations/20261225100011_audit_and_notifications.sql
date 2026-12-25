@@ -89,7 +89,7 @@ CREATE INDEX IF NOT EXISTS idx_notification_deliveries_created ON notification_d
 
 CREATE TABLE IF NOT EXISTS notification_device_tokens (
     id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL DEFAULT '',
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     token TEXT NOT NULL UNIQUE,
     platform TEXT NOT NULL DEFAULT 'expo',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

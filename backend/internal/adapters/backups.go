@@ -121,7 +121,7 @@ func (a *BackupManagerAdapter) VolumeRestoreTarget(ctx context.Context, recordID
 	if err != nil {
 		return "", "", err
 	}
-	return target.VolumeName, target.ContainerID, nil
+	return target.ContainerID, target.VolumeName, nil
 }
 
 func (a *BackupManagerAdapter) CancelVolumeRestore(recordID string) error {

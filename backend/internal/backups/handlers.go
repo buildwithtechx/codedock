@@ -286,6 +286,14 @@ func (h *Handler) Restore(c echo.Context) error {
 		return utils.Error(c, http.StatusNotFound, ErrBackupRecordNotFound.Error())
 	}
 
+	record, err := h.backupService.GetRecord(c.Request().Context(), recordID)
+	if err != nil && !utils.IsNotFound(err) {
+		return utils.Error(c, http.StatusInternalServerError, "failed to load backup record")
+	}
+	if err != nil || record == nil || record.BackupConfigID != id {
+		return utils.Error(c, http.StatusNotFound, ErrBackupRecordNotFound.Error())
+	}
+
 	if err := h.backupService.RestoreBackup(c.Request().Context(), recordID); err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}

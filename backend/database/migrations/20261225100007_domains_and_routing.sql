@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS route_protection (
     revision TEXT NOT NULL,
     applied_revision TEXT,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT route_protection_project_host UNIQUE (project_id, hostname)
+    CONSTRAINT route_protection_project_host UNIQUE (project_id, hostname),
+    CONSTRAINT route_protection_hostname_unique UNIQUE (hostname)
 );
 
 CREATE TABLE IF NOT EXISTS dns_records (
@@ -93,7 +94,7 @@ CREATE TABLE IF NOT EXISTS ingress_connections (
 CREATE TABLE IF NOT EXISTS ingress_hostnames (
     id VARCHAR(64) PRIMARY KEY,
     domain_id VARCHAR(64),
-    connection_id VARCHAR(64) NOT NULL,
+    connection_id VARCHAR(64) NOT NULL REFERENCES ingress_connections(id) ON DELETE CASCADE,
     hostname VARCHAR(255) NOT NULL,
     access_policy_id VARCHAR(64),
     status VARCHAR(64) NOT NULL DEFAULT 'ready',
@@ -102,6 +103,9 @@ CREATE TABLE IF NOT EXISTS ingress_hostnames (
     ownership JSONB DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ingress_hostnames_domain_id
+    ON ingress_hostnames(domain_id) WHERE domain_id IS NOT NULL;
 
 -- +goose Down
 DROP TABLE IF EXISTS ingress_hostnames;

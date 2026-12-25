@@ -68,11 +68,11 @@ func (r *ProjectRepo) ListByOrganization(ctx context.Context, organizationID str
 		}
 		return projects, int(total), nil
 	}
-	total, err := r.q.CountProjectsByOrganization(ctx, store.CountProjectsByOrganizationParams{OrganizationID: organizationID, Column2: search, Column3: pattern})
+	total, err := r.q.CountProjectsByOrganization(ctx, store.CountProjectsByOrganizationParams{OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""}, Column2: search, Column3: pattern})
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := r.q.ListProjectsByOrganization(ctx, store.ListProjectsByOrganizationParams{OrganizationID: organizationID, Column2: search, Column3: pattern, Limit: int32(limit), Offset: int32(offset)})
+	rows, err := r.q.ListProjectsByOrganization(ctx, store.ListProjectsByOrganizationParams{OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""}, Column2: search, Column3: pattern, Limit: int32(limit), Offset: int32(offset)})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -152,7 +152,7 @@ func (r *ProjectRepo) GetByOrganization(ctx context.Context, id, organizationID 
 	} else {
 		r2, e := r.q.GetProjectByOrganization(ctx, store.GetProjectByOrganizationParams{
 			ID:             id,
-			OrganizationID: organizationID,
+			OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""},
 		})
 		row, err = store.GetProjectRow(r2), e
 	}
@@ -188,7 +188,10 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 	p.UpdatedAt = now
 
 	orgID := p.OrganizationID
-	if orgID == "" {
+	if orgID == "none" {
+		orgID = ""
+		p.OrganizationID = ""
+	} else if orgID == "" {
 		if fallbackOrg, err := r.q.GetFallbackOrganizationID(ctx); err == nil && fallbackOrg != "" {
 			orgID = fallbackOrg
 			p.OrganizationID = fallbackOrg
@@ -196,7 +199,7 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 	}
 
 	err := r.q.CreateProject(ctx, store.CreateProjectParams{
-		ID: p.ID, OrganizationID: orgID, ServerID: sql.NullString{String: p.ServerID, Valid: p.ServerID != ""},
+		ID: p.ID, OrganizationID: sql.NullString{String: orgID, Valid: orgID != ""}, ServerID: sql.NullString{String: p.ServerID, Valid: p.ServerID != ""},
 		Name: p.Name, Slug: p.Slug, Description: p.Description,
 		IsApp: p.IsApp, AppTemplateID: p.AppTemplateID, LocalPath: p.LocalPath,
 		GitProvider: p.GitProvider, GitOwner: p.GitOwner, GitRepo: p.GitRepo,

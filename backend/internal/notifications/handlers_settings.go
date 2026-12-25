@@ -48,6 +48,12 @@ func maskNotificationSecrets(s *NotificationSettings) {
 	if s.SlackWebhookURL != "" {
 		s.SlackWebhookURL = "********"
 	}
+	if s.DiscordWebhookURL != "" {
+		s.DiscordWebhookURL = "********"
+	}
+	if s.GenericWebhookURL != "" {
+		s.GenericWebhookURL = "********"
+	}
 }
 
 func (h *NotificationSettingsHandler) GetNotificationSettings(c echo.Context) error {
@@ -72,6 +78,8 @@ func (h *NotificationSettingsHandler) UpdateNotificationSettings(c echo.Context)
 	realTelegram := existing.TelegramBotToken
 	realPushover := existing.PushoverAPIToken
 	realSlack := existing.SlackWebhookURL
+	realDiscord := existing.DiscordWebhookURL
+	realGeneric := existing.GenericWebhookURL
 
 	if err := c.Bind(existing); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid request payload")
@@ -91,6 +99,12 @@ func (h *NotificationSettingsHandler) UpdateNotificationSettings(c echo.Context)
 	}
 	if existing.SlackWebhookURL == "********" {
 		existing.SlackWebhookURL = realSlack
+	}
+	if existing.DiscordWebhookURL == "********" {
+		existing.DiscordWebhookURL = realDiscord
+	}
+	if existing.GenericWebhookURL == "********" {
+		existing.GenericWebhookURL = realGeneric
 	}
 
 	if err := h.service.UpdateNotificationSettings(c.Request().Context(), existing); err != nil {

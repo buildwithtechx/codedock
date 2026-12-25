@@ -38,13 +38,26 @@ func (h *DeploymentHandler) ListOrganizationDeployments(c echo.Context) error {
 	if orgID == "" {
 		orgID = c.Param("id")
 	}
+	if orgID == "" {
+		return utils.Error(c, http.StatusBadRequest, "organizationId is required")
+	}
+	projectID := c.QueryParam("projectId")
+	if projectID != "" && h.projectLookup != nil {
+		userID, role, ok := utils.ExtractUser(c)
+		if !ok {
+			return utils.Error(c, http.StatusUnauthorized, "unauthorized")
+		}
+		if role != "admin" && role != "owner" && !h.projectLookup.HasPermission(c.Request().Context(), projectID, userID, role, "") {
+			return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		}
+	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 	days, _ := strconv.Atoi(c.QueryParam("days"))
 
 	filter := DeploymentListFilter{
 		OrganizationID: orgID,
-		ProjectID:      c.QueryParam("projectId"),
+		ProjectID:      projectID,
 		ServiceID:      c.QueryParam("serviceId"),
 		Status:         c.QueryParam("status"),
 		Search:         c.QueryParam("search"),

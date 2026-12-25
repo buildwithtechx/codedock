@@ -33,6 +33,12 @@ func (s *stackTestStore) Observe(_ context.Context, _ string, status, _ string, 
 	}
 	return nil
 }
+func (s *stackTestStore) ObserveRevision(_ context.Context, _ string, _ int, status, _ string, _ string) error {
+	if status == "FAILED" || status == "INTERRUPTED" {
+		s.finished <- status
+	}
+	return nil
+}
 
 type stackTestRuntime struct{ cancel bool }
 
@@ -179,5 +185,43 @@ func TestStackReviewDetectsSourceChangesAndRetiresRemovedServices(t *testing.T) 
 	}
 	if !foundRetirementEffect {
 		t.Errorf("expected effects to note removed services retirement, got: %v", review.Effects)
+	}
+}
+
+func TestStackStopRejectedDuringActiveDeployment(t *testing.T) {
+	started := make(chan struct{})
+	store := &stackTestStore{
+		stack:    &ComposeStack{ID: "stack-active", ProjectID: "project", Revision: 1},
+		finished: make(chan string, 1),
+	}
+	service := NewComposeStackService(store, &stackTestRuntime{cancel: true})
+	service.BeforeDeployment = func(ctx context.Context, _, _ string) error {
+		close(started)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+
+	if err := service.Deploy(context.Background(), "project", "stack-active"); err != nil {
+		t.Fatalf("deploy failed: %v", err)
+	}
+	<-started
+
+	if err := service.Stop(context.Background(), "project", "stack-active"); err == nil {
+		t.Fatal("expected Stop to fail while deployment is active (BACKING_UP)")
+	}
+
+	if err := service.Cancel("project", "stack-active"); err != nil {
+		t.Fatalf("cancel failed: %v", err)
+	}
+	select {
+	case <-store.finished:
+	case <-time.After(2 * time.Second):
+		t.Fatal("deployment did not finish after cancel")
+	}
+
+	// Also reject Stop when persisted status is BACKING_UP even without an in-memory runner entry.
+	store.stack.Status = "BACKING_UP"
+	if err := service.Stop(context.Background(), "project", "stack-active"); err == nil {
+		t.Fatal("expected Stop to fail when persisted stack status is BACKING_UP")
 	}
 }

@@ -1,10 +1,13 @@
 package actions
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -13,9 +16,73 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+func extractRunnerToken(c echo.Context) string {
+	authHeader := strings.TrimSpace(c.Request().Header.Get(echo.HeaderAuthorization))
+	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
+		return strings.TrimSpace(authHeader[7:])
+	}
+	return strings.TrimSpace(c.Request().Header.Get("X-Runner-Token"))
+}
+
+func extractRunnerSessionID(c echo.Context) string {
+	if sid := strings.TrimSpace(c.Param("sessionId")); sid != "" {
+		return sid
+	}
+	if sid := strings.TrimSpace(c.Request().Header.Get("X-Runner-Session-Id")); sid != "" {
+		return sid
+	}
+	if sid := strings.TrimSpace(c.QueryParam("sessionId")); sid != "" {
+		return sid
+	}
+	if c.Request().Body != nil {
+		body, err := io.ReadAll(c.Request().Body)
+		c.Request().Body = io.NopCloser(bytes.NewReader(body))
+		if err == nil && len(body) > 0 {
+			var payload struct {
+				SessionID string `json:"sessionId"`
+			}
+			if json.Unmarshal(body, &payload) == nil {
+				return strings.TrimSpace(payload.SessionID)
+			}
+		}
+	}
+	return ""
+}
+
+func (h *ActionsHandler) RequireRunnerSession(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if h.repo == nil {
+			return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+		}
+		token := extractRunnerToken(c)
+		sessionID := extractRunnerSessionID(c)
+		runnerID := strings.TrimSpace(c.Param("id"))
+		if token == "" || sessionID == "" || runnerID == "" {
+			return echo.NewHTTPError(http.StatusUnauthorized, "runner session token and session id are required")
+		}
+		sess, err := h.repo.GetRunnerSession(c.Request().Context(), sessionID)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		}
+		if sess == nil || sess.RunnerID != runnerID {
+			return echo.NewHTTPError(http.StatusUnauthorized, "invalid runner session")
+		}
+		if sess.Status == "revoked" || sess.Status == "closed" || sess.Status == "expired" || !sess.ExpiresAt.After(time.Now().UTC()) {
+			return echo.NewHTTPError(http.StatusUnauthorized, "runner session is expired or inactive")
+		}
+		sum := sha256.Sum256([]byte(token))
+		presentedHash := hex.EncodeToString(sum[:])
+		if subtle.ConstantTimeCompare([]byte(presentedHash), []byte(sess.TokenHash)) != 1 {
+			return echo.NewHTTPError(http.StatusUnauthorized, "invalid runner session token")
+		}
+		c.Set("runner_session_id", sess.ID)
+		return next(c)
+	}
+}
+
 func (h *ActionsHandler) ListRunJobs(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	if _, err := h.authorizeRunRead(c, c.Param("id")); err != nil {
+		return err
 	}
 	jobs, err := h.repo.ListJobsByRun(c.Request().Context(), c.Param("id"))
 	if err != nil {
@@ -25,8 +92,8 @@ func (h *ActionsHandler) ListRunJobs(c echo.Context) error {
 }
 
 func (h *ActionsHandler) ListRunEvents(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	if _, err := h.authorizeRunRead(c, c.Param("id")); err != nil {
+		return err
 	}
 	events, err := h.repo.ListEventsByRun(c.Request().Context(), c.Param("id"))
 	if err != nil {
@@ -141,7 +208,11 @@ func (h *ActionsHandler) LeaseCommands(c echo.Context) error {
 	if limit <= 0 || limit > 25 {
 		limit = 10
 	}
-	cmds, err := h.repo.LeasePendingCommands(c.Request().Context(), c.Param("id"), strings.TrimSpace(req.SessionID), limit, time.Now().UTC())
+	sessionID := strings.TrimSpace(req.SessionID)
+	if authSessionID, ok := c.Get("runner_session_id").(string); ok && authSessionID != "" {
+		sessionID = authSessionID
+	}
+	cmds, err := h.repo.LeasePendingCommands(c.Request().Context(), c.Param("id"), sessionID, limit, time.Now().UTC())
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}

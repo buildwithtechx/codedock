@@ -154,7 +154,7 @@ func (r *AppServiceRepo) ListByOrganization(ctx context.Context, organizationID 
 	defer r.mu.RUnlock()
 	search = strings.TrimSpace(search)
 	rows, err := r.q.ListAppServicesByOrganization(ctx, store.ListAppServicesByOrganizationParams{
-		OrganizationID: organizationID, Column2: search, Column3: "%" + search + "%",
+		OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""}, Column2: search, Column3: "%" + search + "%",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list app services by organization: %w", err)

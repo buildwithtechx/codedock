@@ -69,15 +69,9 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 	}
 	images := []string{}
 	for name, service := range config.Services {
-		if service["build"] != nil {
-			continue
+		if r.shouldPullService(ctx, service) {
+			images = append(images, name)
 		}
-		if img, ok := service["image"].(string); ok && img != "" {
-			if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
-				continue
-			}
-		}
-		images = append(images, name)
 	}
 	if len(images) > 0 {
 		args := append([]string{"pull"}, images...)
@@ -92,6 +86,51 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 		return fmt.Errorf("stack activation was interrupted or failed; some services may have changed. Review per-service states before retrying: %w", err)
 	}
 	return progress("READINESS")
+}
+
+func (r *StackRuntime) shouldPullService(ctx context.Context, service map[string]any) bool {
+	policy, _ := service["pull_policy"].(string)
+	policy = strings.ToLower(strings.TrimSpace(policy))
+	switch policy {
+	case "never", "build":
+		return false
+	case "always":
+		return true
+	case "missing", "if_not_present":
+		if img, ok := service["image"].(string); ok && img != "" && r.docker != nil {
+			if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
+				return false
+			}
+		}
+		return true
+	}
+	if service["build"] != nil {
+		return false
+	}
+	img, _ := service["image"].(string)
+	if img != "" && isImmutableImageRef(img) && r.docker != nil {
+		if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func isImmutableImageRef(ref string) bool {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return false
+	}
+	if strings.Contains(ref, "@") {
+		return true
+	}
+	lastSlash := strings.LastIndex(ref, "/")
+	colon := strings.LastIndex(ref, ":")
+	if colon <= lastSlash {
+		return false
+	}
+	tag := strings.ToLower(strings.TrimSpace(ref[colon+1:]))
+	return tag != "" && tag != "latest"
 }
 
 func (r *StackRuntime) Stop(ctx context.Context, stack *ComposeStack) error {

@@ -188,7 +188,7 @@ func (r *repo) ListAllActiveConfigs(ctx context.Context) ([]*BackupConfig, error
 func (r *repo) DeleteConfig(ctx context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	nowUnix := int32(time.Now().Unix())
+	nowUnix := time.Now().Unix()
 	protected, err := r.queries.CountProtectedOrActiveBackupRecords(ctx, store.CountProtectedOrActiveBackupRecordsParams{
 		BackupConfigID: id, ProtectedUntil: nowUnix,
 	})

@@ -34,7 +34,7 @@ func (r *repo) CreateRecord(ctx context.Context, rec *BackupRecord) error {
 		ParentRecordID:    nullableStr(rec.ParentRecordID),
 		Status:            string(rec.Status),
 		FilePath:          rec.FilePath,
-		FileSizeBytes:     int32(rec.FileSizeBytes),
+		FileSizeBytes:     rec.FileSizeBytes,
 		S3Url:             rec.S3URL,
 		SftpUrl:           nullableStr(rec.SFTPURL),
 		Logs:              rec.Logs,
@@ -87,13 +87,13 @@ func mapBackupRecordRow(row store.GetBackupRecordByIDRow) *BackupRecord {
 		ParentRecordID:    row.ParentRecordID,
 		Status:            RecordStatus(row.Status),
 		FilePath:          row.FilePath,
-		FileSizeBytes:     int64(row.FileSizeBytes),
+		FileSizeBytes:     row.FileSizeBytes,
 		S3URL:             row.S3Url,
 		SFTPURL:           row.SftpUrl,
 		Logs:              row.Logs,
 		StartedAt:         startedAt,
 		CompletedAt:       completedAtString(row.CompletedAt),
-		ProtectedUntil:    int64(row.ProtectedUntil),
+		ProtectedUntil:    row.ProtectedUntil,
 		SHA256:            row.Sha256,
 		VerifiedAt:        row.VerifiedAt,
 	}
@@ -169,7 +169,7 @@ func (r *repo) UpdateRecord(ctx context.Context, rec *BackupRecord) error {
 		SftpDestinationID: nullableStr(rec.SFTPDestinationID),
 		ParentRecordID:    nullableStr(rec.ParentRecordID),
 		Logs:              rec.Logs,
-		FileSizeBytes:     int32(rec.FileSizeBytes),
+		FileSizeBytes:     rec.FileSizeBytes,
 		CompletedAt:       nullTimeFromStr(rec.CompletedAt),
 		ID:                rec.ID,
 	})
@@ -187,7 +187,7 @@ func (r *repo) DeleteRecord(ctx context.Context, id string) error {
 	defer r.mu.Unlock()
 	count, err := r.queries.DeleteBackupRecord(ctx, store.DeleteBackupRecordParams{
 		ID:             id,
-		ProtectedUntil: int32(time.Now().Unix()),
+		ProtectedUntil: time.Now().Unix(),
 	})
 	if err != nil {
 		return err

@@ -88,8 +88,8 @@ func (r *deploymentRepo) Create(ctx context.Context, d *Deployment) error {
 		d.Status = DeploymentStatusBuilding
 	}
 	if d.OrganizationID == "" && d.ProjectID != "" {
-		if orgID, err := r.queries.GetProjectOrganizationIDForDeployment(ctx, d.ProjectID); err == nil {
-			d.OrganizationID = orgID
+		if orgID, err := r.queries.GetProjectOrganizationIDForDeployment(ctx, d.ProjectID); err == nil && orgID.Valid && orgID.String != "" {
+			d.OrganizationID = orgID.String
 		}
 	}
 	err := r.queries.CreateDeployment(ctx, store.CreateDeploymentParams{

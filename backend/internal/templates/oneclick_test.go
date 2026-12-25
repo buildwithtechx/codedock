@@ -47,6 +47,10 @@ func (s *oneClickTestStackStore) Observe(_ context.Context, _, _, _ string, _ st
 	return nil
 }
 
+func (s *oneClickTestStackStore) ObserveRevision(_ context.Context, _ string, _ int, _, _, _ string) error {
+	return nil
+}
+
 type oneClickTestStackRuntime struct{ composemod.ComposeStackRuntime }
 
 func (r *oneClickTestStackRuntime) Canonical(_ context.Context, _ string, _ string, _ map[string]string) (string, error) {

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -114,7 +115,10 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 	defer os.RemoveAll(buildDir)
 	sourceDir := FindSourceDir(buildDir)
 
-	if s.codeSync != nil && app.RepositoryURL != "" {
+	isArchiveDeploy := strings.EqualFold(strings.TrimSpace(d.Trigger), "Archive Deploy")
+	if isArchiveDeploy {
+		fmt.Fprintf(logWriter, "📦 Deploying from uploaded archive; skipping Git sync.\n")
+	} else if s.codeSync != nil && app.RepositoryURL != "" {
 		fmt.Fprintf(logWriter, "📥 Syncing codebase from %s (branch: %s)...\n", app.RepositoryURL, d.Branch)
 		if err := s.codeSync.SyncCodebase(ctx, app.RepositoryURL, d.Branch, d.CommitHash, sourceDir, logWriter); err != nil {
 			return "", fmt.Errorf("sync codebase: %w", err)
@@ -146,7 +150,9 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 			if img := resolver.ResolveContainerImage(ctx, containerID); img != "" {
 				d.ImageRef = img
 				if s.repo != nil {
-					_ = s.repo.Update(ctx, d)
+					if err := s.repo.Update(ctx, d); err != nil {
+						return containerID, fmt.Errorf("persist resolved image ref: %w", err)
+					}
 				}
 			}
 		}

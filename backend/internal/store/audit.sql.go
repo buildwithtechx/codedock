@@ -12,6 +12,30 @@ import (
 	"github.com/lib/pq"
 )
 
+const cancelReviewedOperation = `-- name: CancelReviewedOperation :execrows
+UPDATE operations
+SET status = 'CANCELLED',
+    phase = 'CANCELLED',
+    logs = right(logs || $1::text, 65536),
+    updated_at = $2
+WHERE id = $3
+  AND status = 'REVIEWED'
+`
+
+type CancelReviewedOperationParams struct {
+	Column1   string `json:"column_1"`
+	UpdatedAt string `json:"updated_at"`
+	ID        string `json:"id"`
+}
+
+func (q *Queries) CancelReviewedOperation(ctx context.Context, arg CancelReviewedOperationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, cancelReviewedOperation, arg.Column1, arg.UpdatedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const claimOperation = `-- name: ClaimOperation :execrows
 UPDATE operations
 SET status = 'RUNNING',

@@ -30,10 +30,20 @@ type ComposeStackService struct {
 	runtime          ComposeStackRuntime
 	mu               sync.Mutex
 	running          map[string]context.CancelFunc
+	stopping         map[string]bool
 }
 
 func NewComposeStackService(store ComposeStackStore, runtime ComposeStackRuntime) *ComposeStackService {
-	return &ComposeStackService{store: store, runtime: runtime, running: map[string]context.CancelFunc{}}
+	return &ComposeStackService{store: store, runtime: runtime, running: map[string]context.CancelFunc{}, stopping: map[string]bool{}}
+}
+
+func isActiveComposeStatus(status string) bool {
+	switch strings.ToUpper(strings.TrimSpace(status)) {
+	case "BACKING_UP", "BUILDING", "PULLING", "STARTING", "READINESS", "DEPLOYING", "APPLYING", "ACTIVATING", "VERIFYING":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *ComposeStackService) Recover(ctx context.Context) error { return s.store.Recover(ctx) }
@@ -163,6 +173,9 @@ func (s *ComposeStackService) Deploy(ctx context.Context, project, id string) er
 	if s.running[id] != nil {
 		return fmt.Errorf("stack already deploying")
 	}
+	if s.stopping[id] {
+		return fmt.Errorf("stack is currently stopping")
+	}
 	stack, err := s.store.Get(ctx, project, id)
 	if err != nil {
 		return err
@@ -177,13 +190,15 @@ func (s *ComposeStackService) Deploy(ctx context.Context, project, id string) er
 		defer func() { s.mu.Lock(); delete(s.running, id); s.mu.Unlock() }()
 		var err error
 		if s.BeforeDeployment != nil {
-			err = s.store.Observe(operation, id, "BACKING_UP", "", "[]")
+			err = s.store.ObserveRevision(operation, id, stack.Revision, "BACKING_UP", "", "[]")
 			if err == nil {
 				err = s.BeforeDeployment(operation, stack.ProjectID, "")
 			}
 		}
 		if err == nil {
-			err = s.runtime.Apply(operation, stack, func(phase string) error { return s.store.Observe(operation, id, phase, "", "[]") })
+			err = s.runtime.Apply(operation, stack, func(phase string) error {
+				return s.store.ObserveRevision(operation, id, stack.Revision, phase, "", "[]")
+			})
 		}
 		status, message := "READY", ""
 		if err != nil {
@@ -208,7 +223,7 @@ func (s *ComposeStackService) Deploy(ctx context.Context, project, id string) er
 			status, message = "FAILED", marshalErr.Error()
 			data = []byte("[]")
 		}
-		if err := s.store.Observe(finalCtx, id, status, message, string(data)); err != nil {
+		if err := s.store.ObserveRevision(finalCtx, id, stack.Revision, status, message, string(data)); err != nil {
 			slog.Error("save stack result", "stack", id, "error", err)
 		}
 	}()
@@ -233,9 +248,29 @@ func (s *ComposeStackService) Restart(ctx context.Context, project, id string) e
 
 func (s *ComposeStackService) Stop(ctx context.Context, project, id string) error {
 	slog.Info("Stopping stack", "project", project, "id", id)
+	s.mu.Lock()
+	if s.running[id] != nil {
+		s.mu.Unlock()
+		return fmt.Errorf("cannot stop stack while deployment is active")
+	}
+	if s.stopping[id] {
+		s.mu.Unlock()
+		return fmt.Errorf("stack is already stopping")
+	}
+	s.stopping[id] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.stopping, id)
+		s.mu.Unlock()
+	}()
+
 	stack, err := s.store.Get(ctx, project, id)
 	if err != nil {
 		return err
+	}
+	if stack != nil && isActiveComposeStatus(stack.Status) {
+		return fmt.Errorf("cannot stop stack while deployment is active (%s)", stack.Status)
 	}
 	if stopper, ok := s.runtime.(interface {
 		Stop(context.Context, *ComposeStack) error
@@ -244,5 +279,5 @@ func (s *ComposeStackService) Stop(ctx context.Context, project, id string) erro
 			return err
 		}
 	}
-	return s.store.Observe(ctx, id, "STOPPED", "Stack stopped manually", "[]")
+	return s.store.ObserveRevision(ctx, id, stack.Revision, "STOPPED", "Stack stopped manually", "[]")
 }

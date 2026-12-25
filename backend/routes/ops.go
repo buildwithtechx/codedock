@@ -43,7 +43,7 @@ func registerServerRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	}
 	workloadsService := managed.NewWorkloadsService(
 		managed.NewWorkloadRepository(d.DB),
-		&adapters.ServerSSHLookupAdapter{Repo: d.ServerRepo},
+		&adapters.ServerSSHLookupAdapter{Repo: d.ServerRepo, Users: serversUserLookup, Orgs: d.OrgRepo},
 		managed.NewSSHWorkloadExecutor(d.SSHManager),
 		cipher,
 	)

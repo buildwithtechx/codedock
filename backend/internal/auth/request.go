@@ -68,6 +68,18 @@ type PollDeviceTokenRequest struct {
 	DeviceCode string `json:"deviceCode"`
 }
 
+type SaveOAuthProviderRequest struct {
+	ID           string `json:"id"`
+	ProviderName string `json:"providerName"`
+	Enabled      bool   `json:"enabled"`
+	AllowSignup  *bool  `json:"allowSignup,omitempty"`
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret,omitempty"`
+	RedirectURI  string `json:"redirectUri"`
+	BaseURL      string `json:"baseUrl,omitempty"`
+	Tenant       string `json:"tenant,omitempty"`
+}
+
 type AuthorizeDeviceRequest struct {
 	UserCode string `json:"userCode"`
 	Action   string `json:"action"`

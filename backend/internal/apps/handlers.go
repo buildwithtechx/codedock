@@ -16,7 +16,7 @@ type Handler struct {
 	envLookup  EnvironmentLookup
 	deployer   LifecycleDeployer
 	runtime    RuntimeEngine
-	dockerExec func(ctx context.Context, service *AppService, command string) (stdout, stderr string, exitCode int, err error)
+	dockerExec func(ctx context.Context, service *AppService, command []string) (stdout, stderr string, exitCode int, err error)
 }
 
 func NewHandler(s *Service, ac AccessChecker, el EnvironmentLookup) *Handler {
@@ -219,6 +219,9 @@ func (h *Handler) Update(c echo.Context) error {
 	}
 	if req.Status != nil {
 		existing.Status = *req.Status
+	}
+	if req.DeployToken != nil {
+		existing.DeployToken = *req.DeployToken
 	}
 
 	if err := h.service.UpdateAppService(c.Request().Context(), existing); err != nil {

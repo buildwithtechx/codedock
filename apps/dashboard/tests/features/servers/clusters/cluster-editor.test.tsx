@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clustersService } from '#/services/clusters';
 import { ClusterEditor } from '#/features/servers/clusters/cluster-editor';
 
 const createWrapper = () => {
@@ -18,13 +17,6 @@ const createWrapper = () => {
 describe('ClusterEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(clustersService, 'getScaling').mockResolvedValue({
-      status: 'ready',
-      k3sVersion: 'v1.31.1+k3s1',
-      controlNodes: 1,
-      workerNodes: 2,
-      updatedAt: '2026-10-16T12:00:00Z',
-    });
   });
 
   it('renders initial form fields and nodes', () => {

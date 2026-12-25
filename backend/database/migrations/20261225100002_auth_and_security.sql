@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS personal_access_tokens (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
-    token_hash TEXT NOT NULL,
+    token_hash TEXT UNIQUE NOT NULL,
     prefix TEXT NOT NULL,
     access_level TEXT NOT NULL DEFAULT 'read_write',
     project_scope TEXT NOT NULL DEFAULT 'all',

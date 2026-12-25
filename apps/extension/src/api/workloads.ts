@@ -8,8 +8,15 @@ export const WorkloadsApi = {
   },
 
   async listApps(url: string, token: string): Promise<CodedockApp[]> {
-    const res = await apiRequest<CodedockApp[]>(url, token, '/api/services');
-    return Array.isArray(res) ? res : [];
+    const res = await apiRequest<CodedockApp[] | { data?: CodedockApp[] }>(
+      url,
+      token,
+      '/api/services'
+    );
+    if (Array.isArray(res)) {
+      return res;
+    }
+    return Array.isArray(res?.data) ? res.data : [];
   },
 
   async redeployApp(url: string, token: string, appId: string): Promise<void> {

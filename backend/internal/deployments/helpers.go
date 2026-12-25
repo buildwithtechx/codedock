@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -127,7 +128,19 @@ func (d *Deployer) verifyHealthCheck(ctx context.Context, app *appsmod.AppServic
 }
 
 func probeHTTP(ctx context.Context, targetURL, hostHeader string) bool {
+	return probeHTTPWithTLS(ctx, targetURL, hostHeader, "")
+}
+
+func probeHTTPWithTLS(ctx context.Context, targetURL, hostHeader, tlsServerName string) bool {
 	client := http.Client{Timeout: 2 * time.Second}
+	if tlsServerName != "" {
+		client.Transport = &http.Transport{
+			TLSClientConfig: &tls.Config{
+				ServerName:         tlsServerName,
+				InsecureSkipVerify: true,
+			},
+		}
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return false
@@ -143,16 +156,37 @@ func probeHTTP(ctx context.Context, targetURL, hostHeader string) bool {
 	return resp.StatusCode >= 200 && resp.StatusCode < 400
 }
 
+func healthCheckMaxRetries(timeoutSeconds int) int {
+	if timeoutSeconds <= 0 {
+		return 30
+	}
+	retries := timeoutSeconds / 2
+	if retries < 1 {
+		return 1
+	}
+	return retries
+}
+
+func traefikProbeTarget(routeHost, checkPath string, httpPort, httpsPort int) (targetURL, tlsServerName string) {
+	if httpPort <= 0 {
+		httpPort = 80
+	}
+	if httpsPort <= 0 {
+		httpsPort = 443
+	}
+	if isLocalOnlyHost(routeHost) {
+		return fmt.Sprintf("http://127.0.0.1:%d%s", httpPort, checkPath), ""
+	}
+	return fmt.Sprintf("https://127.0.0.1:%d%s", httpsPort, checkPath), routeHost
+}
+
 func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName string, healthCheckPath string, internalPort int, routeHost string) bool {
-	const maxRetries = 30
+	maxRetries := healthCheckMaxRetries(config.Get().Limits.DeploymentTimeout)
 	checkPath := healthCheckPath
 	if checkPath == "" {
 		checkPath = "/"
 	}
-	traefikPort := config.Get().Traefik.HTTPPort
-	if traefikPort <= 0 {
-		traefikPort = 80
-	}
+	traefikCfg := config.Get().Traefik
 	for i := 0; i < maxRetries; i++ {
 		select {
 		case <-ctx.Done():
@@ -183,8 +217,8 @@ func (d *Deployer) waitForHealthyContainer(ctx context.Context, containerName st
 		// Fallback via local Traefik proxy for environments where bridge IPs are
 		// not directly routable from the daemon host (e.g. WSL2 / Docker Desktop).
 		if routeHost != "" {
-			proxyURL := fmt.Sprintf("http://127.0.0.1:%d%s", traefikPort, checkPath)
-			if probeHTTP(ctx, proxyURL, routeHost) {
+			proxyURL, tlsServerName := traefikProbeTarget(routeHost, checkPath, traefikCfg.HTTPPort, traefikCfg.HTTPSPort)
+			if probeHTTPWithTLS(ctx, proxyURL, routeHost, tlsServerName) {
 				return true
 			}
 		}

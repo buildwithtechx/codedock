@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/google/uuid"
-
 	"codedock/backend/internal/store"
 )
 
@@ -108,18 +106,8 @@ func (p *sqlProvider) GetDeployment(ctx context.Context, id string) (*SecurityDe
 	return &SecurityDeployment{ID: depID}, nil
 }
 
-func (p *sqlProvider) TriggerRemediation(ctx context.Context, serviceID string) error {
-	if p.queries == nil {
-		return nil
-	}
-	target, err := p.queries.GetSecurityProjectDeploymentContext(ctx, serviceID)
-	if err != nil {
-		return err
-	}
-	return p.queries.TriggerSecurityRemediationDeployment(ctx, store.TriggerSecurityRemediationDeploymentParams{
-		ID:             uuid.NewString(),
-		ProjectID:      target.ProjectID,
-		OrganizationID: target.OrganizationID,
-		ServiceID:      sql.NullString{String: serviceID, Valid: serviceID != ""},
-	})
+var ErrDeploymentTriggerNotConfigured = errors.New("security remediation deployment trigger is not configured; wire DeploymentService.TriggerDeployment")
+
+func (p *sqlProvider) TriggerRemediation(_ context.Context, _ string) error {
+	return ErrDeploymentTriggerNotConfigured
 }

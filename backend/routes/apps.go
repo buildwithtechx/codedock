@@ -30,13 +30,13 @@ func registerAppRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	envLookup := &adapters.EnvLookupAdapter{Repo: d.EnvironmentRepo}
 	appsHandler := appsmod.NewHandler(d.AppService, appAccess, envLookup)
 	appsHandler.SetDeployer(&adapters.AppLifecycleDeployerAdapter{Ds: d.DeploymentService, AppService: d.AppService})
-	appsHandler.SetDockerExec(func(ctx context.Context, svc *appsmod.AppService, command string) (string, string, int, error) {
+	appsHandler.SetDockerExec(func(ctx context.Context, svc *appsmod.AppService, command []string) (string, string, int, error) {
 		primary := utils.NormalizeContainerName(svc.ID)
 		target, err := dockerplatform.ResolveRunningContainer(ctx, d.DockerClient, primary, primary+"-1", svc.ContainerID)
 		if err != nil {
 			return "", "", 1, err
 		}
-		res, err := dockerplatform.ExecContainer(ctx, d.DockerClient, target, []string{"sh", "-c", command}, "", dockerplatform.DefaultExecMaxBytes)
+		res, err := dockerplatform.ExecContainer(ctx, d.DockerClient, target, command, "", dockerplatform.DefaultExecMaxBytes)
 		if err != nil {
 			return "", "", 1, err
 		}
@@ -127,7 +127,8 @@ func registerMiscRoutes(router *echo.Echo, apiGroup, authGroup *echo.Group, d De
 	if err != nil {
 		slog.Error("failed to initialize security verifier", "error", err)
 	}
-	securityService := security.NewSecurityService(d.DB, security.NewFeedManager(d.DB, securityVerifier, ""), nil, nil, nil, nil)
+	securityDeployTrigger := &adapters.AppLifecycleDeployerAdapter{Ds: d.DeploymentService, AppService: d.AppService}
+	securityService := security.NewSecurityService(d.DB, security.NewFeedManager(d.DB, securityVerifier, ""), nil, nil, nil, securityDeployTrigger)
 	securityHandler := security.NewHandler(securityService)
 	securityHandler.SetAccessChecker(&adapters.ProjectLookupAdapter{ProjectService: d.ProjectService})
 	security.RegisterRoutes(authGroup, securityHandler)
@@ -144,7 +145,9 @@ func registerMiscRoutes(router *echo.Echo, apiGroup, authGroup *echo.Group, d De
 	ingress.RegisterRoutes(authGroup, ingress.NewIngressHandler(ingressAdapter), d.AuthGuard.RequireRole("admin"))
 
 	if config.Get().Cloud.Enabled {
-		actions.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), actions.NewActionsHandler(actions.NewRepository(d.DB)))
+		actionsHandler := actions.NewActionsHandler(actions.NewRepository(d.DB))
+		actionsHandler.SetAccessChecker(&adapters.ProjectLookupAdapter{ProjectService: d.ProjectService})
+		actions.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), actionsHandler, apiGroup)
 		support.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), support.NewSupportHandler(support.NewRepository(d.DB)))
 	}
 

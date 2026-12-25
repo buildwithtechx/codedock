@@ -146,8 +146,14 @@ func (d *Deployer) replaceReplicas(ctx context.Context, app *appsmod.AppService,
 				}
 				return "", fmt.Errorf("worker exited before activation")
 			}
-		} else if err := d.verifyHealthCheck(ctx, app, id, opts.Domain, logs); err != nil {
-			return "", err
+		} else {
+			probeHost := opts.Domain
+			if len(opts.Hosts) > 0 {
+				probeHost = rolloutProbeHost(journal.ID)
+			}
+			if err := d.verifyHealthCheck(ctx, app, id, probeHost, logs); err != nil {
+				return "", err
+			}
 		}
 	}
 	if err := reportDeploymentProgress(ctx, "ROUTING"); err != nil {
@@ -179,6 +185,17 @@ func (d *Deployer) replaceReplicas(ctx context.Context, app *appsmod.AppService,
 		return created[0], err
 	}
 	return created[0], nil
+}
+
+func rolloutProbeHost(rolloutID string) string {
+	id := rolloutID
+	if len(id) > 8 {
+		id = id[:8]
+	}
+	if id == "" {
+		return ""
+	}
+	return "rollout-" + id + ".localhost"
 }
 
 func hasRunningPrevious(previous []RolloutContainer) bool {

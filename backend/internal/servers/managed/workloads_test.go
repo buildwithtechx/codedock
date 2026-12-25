@@ -152,3 +152,62 @@ func TestRenderSystemdUnitValidation(t *testing.T) {
 		t.Fatal("expected error for invalid env key")
 	}
 }
+
+type conflictWorkloadRepo struct {
+	*fakeWorkloadRepo
+	winner    *WorkloadRecord
+	createErr error
+	lookups   int
+}
+
+func (c *conflictWorkloadRepo) GetByIdempotencyKey(_ context.Context, serverID, key string) (*WorkloadRecord, error) {
+	c.lookups++
+	if c.lookups == 1 {
+		return nil, nil
+	}
+	if c.winner != nil && c.winner.ServerID == serverID && c.winner.IdempotencyKey == key {
+		return c.winner, nil
+	}
+	return nil, nil
+}
+
+func (c *conflictWorkloadRepo) Create(context.Context, *WorkloadRecord) error {
+	return c.createErr
+}
+
+func TestWorkloadsConcurrentIdempotencyConflictCleansUpUnit(t *testing.T) {
+	winner := &WorkloadRecord{
+		ID:             "wl-winner",
+		ServerID:       "srv-1",
+		Name:           "worker",
+		UnitName:       "codedock-workload-wl-winner.service",
+		Kind:           "manual",
+		RestartPolicy:  "always",
+		Status:         "stopped",
+		IdempotencyKey: "idem-race",
+	}
+	repo := &conflictWorkloadRepo{
+		fakeWorkloadRepo: newFakeWorkloadRepo(),
+		winner:           winner,
+		createErr:        errors.New(`duplicate key value violates unique constraint "uq_managed_workloads_idempotency"`),
+	}
+	exec := &fakeExecutor{}
+	svc := NewWorkloadsService(repo, fakeServerLookup{srv: &ssh.Server{ID: "srv-1", OrganizationID: "org-1"}}, exec, nil)
+
+	got, err := svc.Create(context.Background(), "srv-1", "u-1", CreateWorkloadInput{
+		Name:           "worker",
+		Command:        "echo hello",
+		RestartPolicy:  "always",
+		IdempotencyKey: "idem-race",
+		Confirm:        true,
+	})
+	if err != nil {
+		t.Fatalf("expected winning record on conflict, got err: %v", err)
+	}
+	if got.ID != winner.ID {
+		t.Fatalf("expected winner %s, got %s", winner.ID, got.ID)
+	}
+	if len(exec.actions) != 1 || exec.actions[0] != "delete" {
+		t.Fatalf("expected losing unit to be deleted, got actions: %v", exec.actions)
+	}
+}

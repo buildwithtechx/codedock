@@ -2,6 +2,8 @@ package apps
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -133,7 +135,28 @@ func (h *Handler) RuntimeExecTerminal(c echo.Context) error {
 	return utils.Success(c, "Terminal session ready", map[string]string{"status": "ok"})
 }
 
-func (h *Handler) SetDockerExec(fn func(ctx context.Context, service *AppService, command string) (stdout, stderr string, exitCode int, err error)) {
+type runtimeExecCommand []string
+
+func (rc *runtimeExecCommand) UnmarshalJSON(data []byte) error {
+	var args []string
+	if err := json.Unmarshal(data, &args); err == nil {
+		*rc = args
+		return nil
+	}
+	var raw string
+	if err := json.Unmarshal(data, &raw); err == nil {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			*rc = nil
+			return nil
+		}
+		*rc = []string{"sh", "-c", raw}
+		return nil
+	}
+	return fmt.Errorf("command must be a string array or string")
+}
+
+func (h *Handler) SetDockerExec(fn func(ctx context.Context, service *AppService, command []string) (stdout, stderr string, exitCode int, err error)) {
 	h.dockerExec = fn
 }
 
@@ -150,13 +173,13 @@ func (h *Handler) RuntimeExec(c echo.Context) error {
 		return utils.Error(c, http.StatusForbidden, "forbidden")
 	}
 	var req struct {
-		Command string `json:"command"`
+		Command runtimeExecCommand `json:"command"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid request body")
 	}
-	command := strings.TrimSpace(req.Command)
-	if command == "" {
+	command := []string(req.Command)
+	if len(command) == 0 || strings.TrimSpace(command[0]) == "" {
 		return utils.Error(c, http.StatusBadRequest, "command is required")
 	}
 	if h.dockerExec == nil {

@@ -209,6 +209,7 @@ func TestEnforceRetentionPolicyS3DeleteError(t *testing.T) {
 	dir := t.TempDir()
 	bm := NewBackupManager(nil, store, dir)
 
+	origTransport := s3HTTPClient.Transport
 	s3HTTPClient.Transport = &mockS3Transport{
 		roundTripFunc: func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
@@ -218,7 +219,7 @@ func TestEnforceRetentionPolicyS3DeleteError(t *testing.T) {
 		},
 	}
 	defer func() {
-		s3HTTPClient.Transport = &mockS3Transport{}
+		s3HTTPClient.Transport = origTransport
 	}()
 
 	cfg := &BackupConfig{

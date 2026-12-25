@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS action_runs (
     finished_at TEXT NOT NULL DEFAULT '',
     duration_seconds INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    UNIQUE (workflow_id, number)
 );
 
 CREATE INDEX IF NOT EXISTS idx_action_runs_workflow ON action_runs(workflow_id);

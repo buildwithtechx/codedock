@@ -187,10 +187,12 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 		labels[k] = v
 	}
 	traefikService := serviceID
+	rolloutShort := ""
 	if rollout := strings.TrimSpace(extra["codedock.rollout"]); rollout != "" {
 		if len(rollout) > 8 {
 			rollout = rollout[:8]
 		}
+		rolloutShort = rollout
 		traefikService = fmt.Sprintf("%s-%s", serviceID, rollout)
 	}
 	labels["traefik.enable"] = "true"
@@ -200,6 +202,13 @@ func (c *ContainerManager) buildTraefikLabels(serviceID string, hosts []RouteHos
 		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.path", traefikService)] = healthCheckPath
 		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.interval", traefikService)] = "10s"
 		labels[fmt.Sprintf("traefik.http.services.%s.loadbalancer.healthcheck.timeout", traefikService)] = "5s"
+	}
+
+	if rolloutShort != "" && len(hosts) > 0 {
+		probeRouter := traefikService + "-probe"
+		labels[fmt.Sprintf("traefik.http.routers.%s.rule", probeRouter)] = fmt.Sprintf("Host(`%s`)", rolloutProbeHost(rolloutShort))
+		labels[fmt.Sprintf("traefik.http.routers.%s.entrypoints", probeRouter)] = "web"
+		labels[fmt.Sprintf("traefik.http.routers.%s.service", probeRouter)] = traefikService
 	}
 
 	for i, host := range hosts {

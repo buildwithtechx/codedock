@@ -33,23 +33,30 @@ func (cfg oauthConfig) doExchange(client *http.Client, p *OAuthProviderConfig, c
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	return executeOAuthFlow(client, req, userURL, func(r io.Reader) (string, bool, error) {
-		var userInfo struct {
-			Email         string `json:"email"`
-			EmailVerified *bool  `json:"email_verified"`
-			Verified      *bool  `json:"verified"`
-		}
-		b, _ := io.ReadAll(r)
-		if err := json.Unmarshal(b, &userInfo); err == nil && userInfo.Email != "" {
-			verified := false
-			if userInfo.EmailVerified != nil {
-				verified = *userInfo.EmailVerified
-			} else if userInfo.Verified != nil {
-				verified = *userInfo.Verified
-			}
-			return userInfo.Email, verified, nil
-		}
-		return "", false, fmt.Errorf("could not extract email from %s user info", p.ProviderName)
+		return parseOAuthUserInfo(p.ProviderName, r)
 	})
+}
+
+func parseOAuthUserInfo(providerName string, r io.Reader) (string, bool, error) {
+	var userInfo struct {
+		Email         string `json:"email"`
+		EmailVerified *bool  `json:"email_verified"`
+		Verified      *bool  `json:"verified"`
+		ConfirmedAt   string `json:"confirmed_at"`
+	}
+	b, _ := io.ReadAll(r)
+	if err := json.Unmarshal(b, &userInfo); err == nil && userInfo.Email != "" {
+		verified := false
+		if userInfo.EmailVerified != nil {
+			verified = *userInfo.EmailVerified
+		} else if userInfo.Verified != nil {
+			verified = *userInfo.Verified
+		} else if normalizeProviderName(providerName) == "gitlab" && strings.TrimSpace(userInfo.ConfirmedAt) != "" {
+			verified = true
+		}
+		return userInfo.Email, verified, nil
+	}
+	return "", false, fmt.Errorf("could not extract email from %s user info", providerName)
 }
 
 var providerConfigs = map[string]oauthConfig{

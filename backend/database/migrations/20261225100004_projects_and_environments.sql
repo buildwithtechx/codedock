@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY,
-    organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
     server_id TEXT REFERENCES servers(id) ON DELETE SET NULL,
     name TEXT NOT NULL,
     slug TEXT NOT NULL,

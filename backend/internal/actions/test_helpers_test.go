@@ -125,6 +125,9 @@ func (m *memoryActionsRepo) CreateRunnerSession(_ context.Context, s *ActionRunn
 	m.sessions[s.ID] = s
 	return nil
 }
+func (m *memoryActionsRepo) GetRunnerSession(_ context.Context, id string) (*ActionRunnerSession, error) {
+	return m.sessions[id], nil
+}
 func (m *memoryActionsRepo) HeartbeatRunnerSession(_ context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error) {
 	s := m.sessions[sessionID]
 	if s == nil || s.RunnerID != runnerID {

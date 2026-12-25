@@ -83,6 +83,10 @@ func registerProjectRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 		Handler:           domainHandler,
 		ProtectionHandler: domains.NewRouteProtectionHandler(protectionService),
 		RouteRuleHandler:  routeRuleHandler,
+		Middleware: domains.RouteMiddleware{
+			RequireProjectRole: func(r string) echo.MiddlewareFunc { return d.RequireProjectRole(organizations.MemberPermission(r)) },
+			RequireServiceRole: func(r string) echo.MiddlewareFunc { return d.RequireServiceRole(organizations.MemberPermission(r)) },
+		},
 	})
 }
 

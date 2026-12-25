@@ -51,7 +51,10 @@ func (s *RouteProtectionService) GetPolicyByHostname(ctx context.Context, hostna
 		return nil, nil, err
 	}
 	rp, err := s.repo.GetByHostname(ctx, clean)
-	if err != nil || rp == nil || !rp.Enabled || rp.Secret == nil {
+	if err != nil {
+		return nil, nil, err
+	}
+	if rp == nil || !rp.Enabled || rp.Secret == nil {
 		return nil, nil, nil
 	}
 	var policy RouteProtectionPolicy

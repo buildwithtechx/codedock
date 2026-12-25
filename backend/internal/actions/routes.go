@@ -2,7 +2,7 @@ package actions
 
 import "github.com/labstack/echo/v4"
 
-func RegisterRoutes(authGroup *echo.Group, adminMw echo.MiddlewareFunc, h *ActionsHandler) {
+func RegisterRoutes(authGroup *echo.Group, adminMw echo.MiddlewareFunc, h *ActionsHandler, apiGroup ...*echo.Group) {
 	if h == nil {
 		return
 	}
@@ -30,8 +30,13 @@ func RegisterRoutes(authGroup *echo.Group, adminMw echo.MiddlewareFunc, h *Actio
 	authGroup.DELETE("/actions/runners/:id", h.DeleteRunner, admin...)
 
 	authGroup.POST("/actions/runners/:id/sessions", h.CreateRunnerSession, admin...)
-	authGroup.POST("/actions/runners/:id/sessions/:sessionId/heartbeat", h.HeartbeatRunnerSession, admin...)
 	authGroup.POST("/actions/runners/:id/commands", h.EnqueueCommand, admin...)
-	authGroup.POST("/actions/runners/:id/commands/lease", h.LeaseCommands, admin...)
-	authGroup.POST("/actions/runners/:id/commands/:commandId/complete", h.CompleteCommand, admin...)
+
+	runnerGroup := authGroup
+	if len(apiGroup) > 0 && apiGroup[0] != nil {
+		runnerGroup = apiGroup[0]
+	}
+	runnerGroup.POST("/actions/runners/:id/sessions/:sessionId/heartbeat", h.HeartbeatRunnerSession, h.RequireRunnerSession)
+	runnerGroup.POST("/actions/runners/:id/commands/lease", h.LeaseCommands, h.RequireRunnerSession)
+	runnerGroup.POST("/actions/runners/:id/commands/:commandId/complete", h.CompleteCommand, h.RequireRunnerSession)
 }

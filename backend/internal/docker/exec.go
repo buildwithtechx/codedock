@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/client"
@@ -68,7 +69,15 @@ func ExecContainer(ctx context.Context, cli *client.Client, target string, cmd [
 	if err != nil {
 		return nil, fmt.Errorf("attach exec: %w", err)
 	}
-	defer attach.Close()
+	var closeOnce sync.Once
+	closeAttach := func() {
+		closeOnce.Do(func() {
+			attach.Close()
+		})
+	}
+	stopClose := context.AfterFunc(ctx, closeAttach)
+	defer stopClose()
+	defer closeAttach()
 
 	if stdin != "" {
 		if _, err := io.WriteString(attach.Conn, stdin); err != nil {
@@ -80,6 +89,9 @@ func ExecContainer(ctx context.Context, cli *client.Client, target string, cmd [
 	outBuf := &limitedBuffer{limit: maxBytes}
 	errBuf := &limitedBuffer{limit: maxBytes}
 	if _, err := stdcopy.StdCopy(outBuf, errBuf, attach.Reader); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, fmt.Errorf("read exec output: %w", ctxErr)
+		}
 		return nil, fmt.Errorf("read exec output: %w", err)
 	}
 

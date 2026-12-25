@@ -322,10 +322,10 @@ type BackupRecord struct {
 	ParentRecordID    sql.NullString `json:"parent_record_id"`
 	Status            string         `json:"status"`
 	FilePath          string         `json:"file_path"`
-	FileSizeBytes     int32          `json:"file_size_bytes"`
+	FileSizeBytes     int64          `json:"file_size_bytes"`
 	S3Url             string         `json:"s3_url"`
 	SftpUrl           sql.NullString `json:"sftp_url"`
-	ProtectedUntil    int32          `json:"protected_until"`
+	ProtectedUntil    int64          `json:"protected_until"`
 	Sha256            string         `json:"sha256"`
 	VerifiedAt        string         `json:"verified_at"`
 	Logs              string         `json:"logs"`
@@ -949,7 +949,7 @@ type PrPreview struct {
 
 type Project struct {
 	ID                      string         `json:"id"`
-	OrganizationID          string         `json:"organization_id"`
+	OrganizationID          sql.NullString `json:"organization_id"`
 	ServerID                sql.NullString `json:"server_id"`
 	Name                    string         `json:"name"`
 	Slug                    string         `json:"slug"`

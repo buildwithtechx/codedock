@@ -17,7 +17,7 @@ SET service_id = $1,
     updated_at = CURRENT_TIMESTAMP
 WHERE project_id = $2
   AND (service_id = '' OR service_id IS NULL)
-  AND (dns_verification_status = 'verified' OR dns_provision_status = 'verified')
+  AND (dns_verification_status = 'verified' OR dns_provision_status = 'provisioned')
 `
 
 type BindUnassignedVerifiedDomainsToSingleServiceParams struct {

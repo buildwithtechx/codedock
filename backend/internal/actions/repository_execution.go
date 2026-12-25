@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"codedock/backend/internal/store"
@@ -176,6 +177,27 @@ func (r *PostgresRepository) CreateRunnerSession(ctx context.Context, s *ActionR
 		CreatedAt:        s.CreatedAt,
 		UpdatedAt:        s.UpdatedAt,
 	})
+}
+
+func (r *PostgresRepository) GetRunnerSession(ctx context.Context, id string) (*ActionRunnerSession, error) {
+	s, err := r.queries.GetActionRunnerSession(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &ActionRunnerSession{
+		ID:               s.ID,
+		RunnerID:         s.RunnerID,
+		TokenHash:        s.TokenHash,
+		Status:           s.Status,
+		CapabilitiesJSON: s.CapabilitiesJson,
+		LastHeartbeatAt:  s.LastHeartbeatAt,
+		ExpiresAt:        s.ExpiresAt,
+		CreatedAt:        s.CreatedAt,
+		UpdatedAt:        s.UpdatedAt,
+	}, nil
 }
 
 func (r *PostgresRepository) HeartbeatRunnerSession(ctx context.Context, sessionID, runnerID, status string, capabilities json.RawMessage, now, expiresAt time.Time) (bool, error) {

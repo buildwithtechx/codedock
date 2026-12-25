@@ -27,7 +27,7 @@ WHERE id = $4
   AND project_id = $5
   AND environment_id = $6
   AND revision = $7
-  AND status NOT IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS');
+  AND status NOT IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS');
 
 -- name: ClaimComposeStack :execrows
 UPDATE compose_stacks
@@ -35,15 +35,29 @@ SET status = 'PREPARING', error = '', updated_at = $1
 WHERE project_id = $2
   AND id = $3
   AND revision = $4
-  AND status NOT IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS');
+  AND status NOT IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS');
 
 -- name: ObserveComposeStack :exec
 UPDATE compose_stacks
 SET status = $1, error = $2, results = $3, updated_at = $4
-WHERE id = $5;
+WHERE id = $5
+  AND (
+      status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS', 'ROUTING')
+      OR $1::text = 'STOPPED'
+  );
+
+-- name: ObserveComposeStackAtRevision :execrows
+UPDATE compose_stacks
+SET status = $1, error = $2, results = $3, updated_at = $4
+WHERE id = $5
+  AND revision = $6
+  AND (
+      status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS', 'ROUTING')
+      OR $1::text = 'STOPPED'
+  );
 
 -- name: RecoverInterruptedComposeStacks :exec
 UPDATE compose_stacks
 SET status = 'INTERRUPTED',
     error = 'Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.'
-WHERE status IN ('PREPARING', 'BUILDING', 'STARTING', 'READINESS');
+WHERE status IN ('PREPARING', 'BACKING_UP', 'BUILDING', 'STARTING', 'READINESS');

@@ -186,6 +186,49 @@ func (q *Queries) CreateActionRun(ctx context.Context, arg CreateActionRunParams
 	return err
 }
 
+const createActionRunAutoNumber = `-- name: CreateActionRunAutoNumber :one
+INSERT INTO action_runs (id, workflow_id, name, number, status, triggered_by, runner_id, logs, started_at, finished_at, duration_seconds, created_at, updated_at)
+SELECT $1, $2, $3, COALESCE(MAX(number), 0)::int + 1, $4, $5, $6, $7, $8, $9, $10, $11, $12
+FROM action_runs
+WHERE workflow_id = $2
+RETURNING number
+`
+
+type CreateActionRunAutoNumberParams struct {
+	ID              string         `json:"id"`
+	WorkflowID      string         `json:"workflow_id"`
+	Name            string         `json:"name"`
+	Status          string         `json:"status"`
+	TriggeredBy     string         `json:"triggered_by"`
+	RunnerID        sql.NullString `json:"runner_id"`
+	Logs            string         `json:"logs"`
+	StartedAt       string         `json:"started_at"`
+	FinishedAt      string         `json:"finished_at"`
+	DurationSeconds int32          `json:"duration_seconds"`
+	CreatedAt       string         `json:"created_at"`
+	UpdatedAt       string         `json:"updated_at"`
+}
+
+func (q *Queries) CreateActionRunAutoNumber(ctx context.Context, arg CreateActionRunAutoNumberParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, createActionRunAutoNumber,
+		arg.ID,
+		arg.WorkflowID,
+		arg.Name,
+		arg.Status,
+		arg.TriggeredBy,
+		arg.RunnerID,
+		arg.Logs,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.DurationSeconds,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var number int32
+	err := row.Scan(&number)
+	return number, err
+}
+
 const createActionRunner = `-- name: CreateActionRunner :exec
 INSERT INTO action_runners (id, name, server_id, cloud_pool_id, kind, mode, image, status, labels_json, config_json, enabled, error, last_heartbeat, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
@@ -475,6 +518,13 @@ UPDATE action_commands c
 SET status = 'leased', session_id = $3, leased_at = $4, updated_at = $4
 FROM pending p
 WHERE c.id = p.id
+  AND (
+      $3::text IS NULL
+      OR EXISTS (
+          SELECT 1 FROM action_runner_sessions s
+          WHERE s.id = $3 AND s.runner_id = $1
+      )
+  )
 RETURNING c.id, c.runner_id, c.session_id, c.run_id, c.job_id, c.kind, c.payload_json, c.status, c.result_json, c.leased_at, c.completed_at, c.created_at, c.updated_at
 `
 

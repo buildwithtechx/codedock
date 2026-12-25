@@ -46,11 +46,21 @@ func (h *OAuthHandler) ListEnabledProviders(c echo.Context) error {
 }
 
 func (h *OAuthHandler) SaveProvider(c echo.Context) error {
-	var p OAuthProviderConfig
-	if err := c.Bind(&p); err != nil {
+	var req SaveOAuthProviderRequest
+	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid payload")
 	}
-	if err := h.oauthService.SaveProvider(c.Request().Context(), &p); err != nil {
+	p := OAuthProviderConfig{
+		ID:           req.ID,
+		ProviderName: req.ProviderName,
+		Enabled:      req.Enabled,
+		ClientID:     req.ClientID,
+		ClientSecret: req.ClientSecret,
+		RedirectURI:  req.RedirectURI,
+		BaseURL:      req.BaseURL,
+		Tenant:       req.Tenant,
+	}
+	if err := h.oauthService.saveProviderWithSignup(c.Request().Context(), &p, req.AllowSignup); err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 	return utils.Success(c, "Operation successful", p)
@@ -115,7 +125,7 @@ func (h *OAuthHandler) OAuthCallback(c echo.Context) error {
 		Value:    refreshToken,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   isSecureRequest(c),
+		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
 	return c.Redirect(http.StatusTemporaryRedirect, "/")

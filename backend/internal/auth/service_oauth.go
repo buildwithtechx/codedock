@@ -109,6 +109,15 @@ func (s *OAuthService) GetProvider(ctx context.Context, idOrName string) (*OAuth
 }
 
 func (s *OAuthService) SaveProvider(ctx context.Context, p *OAuthProviderConfig) error {
+	var allowSignup *bool
+	if p != nil {
+		v := p.AllowSignup
+		allowSignup = &v
+	}
+	return s.saveProviderWithSignup(ctx, p, allowSignup)
+}
+
+func (s *OAuthService) saveProviderWithSignup(ctx context.Context, p *OAuthProviderConfig, allowSignup *bool) error {
 	if p == nil || p.ProviderName == "" {
 		return errors.New("valid provider required")
 	}
@@ -126,11 +135,23 @@ func (s *OAuthService) SaveProvider(ctx context.Context, p *OAuthProviderConfig)
 		if p.ClientSecret == "" {
 			p.ClientSecret = existing.ClientSecret
 		}
+		if allowSignup == nil {
+			p.AllowSignup = existing.AllowSignup
+		} else {
+			p.AllowSignup = *allowSignup
+		}
 		if p.CreatedAt.IsZero() {
 			p.CreatedAt = existing.CreatedAt
 		}
-	} else if p.ID == "" {
-		p.ID = uuid.New().String()
+	} else {
+		if p.ID == "" {
+			p.ID = uuid.New().String()
+		}
+		if allowSignup == nil {
+			p.AllowSignup = true
+		} else {
+			p.AllowSignup = *allowSignup
+		}
 	}
 	now := time.Now()
 	if p.CreatedAt.IsZero() {
@@ -163,6 +184,9 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 	if err != nil || email == "" {
 		return "", "", nil, errors.New("failed oauth code exchange")
 	}
+	if !verified {
+		return "", "", nil, errors.New("oauth provider did not return a verified email address")
+	}
 	u, err := s.userRepo.GetUserByEmail(ctx, email)
 	if err != nil {
 		var notFound *utils.NotFoundError
@@ -174,9 +198,6 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 	if u == nil {
 		if !p.AllowSignup {
 			return "", "", nil, errors.New("account creation is disabled for this oauth provider")
-		}
-		if !verified {
-			return "", "", nil, errors.New("oauth provider did not return a verified email address")
 		}
 		users.FirstUserSetupLock.Lock()
 		u, err = s.userRepo.GetUserByEmail(ctx, email)

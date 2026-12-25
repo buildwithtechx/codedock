@@ -205,9 +205,9 @@ WHERE id = $1
 `
 
 // Deployments (internal/deployments/repository_deployment.go)
-func (q *Queries) GetProjectOrganizationIDForDeployment(ctx context.Context, id string) (string, error) {
+func (q *Queries) GetProjectOrganizationIDForDeployment(ctx context.Context, id string) (sql.NullString, error) {
 	row := q.db.QueryRowContext(ctx, getProjectOrganizationIDForDeployment, id)
-	var organization_id string
+	var organization_id sql.NullString
 	err := row.Scan(&organization_id)
 	return organization_id, err
 }

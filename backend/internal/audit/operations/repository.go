@@ -129,6 +129,21 @@ func (r *OperationRepo) Observe(ctx context.Context, id, status, phase, message,
 	return nil
 }
 
+func (r *OperationRepo) CancelReviewed(ctx context.Context, id, logs string) error {
+	count, err := r.queries.CancelReviewedOperation(ctx, store.CancelReviewedOperationParams{
+		Column1:   logs,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ID:        id,
+	})
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return fmt.Errorf("operation is no longer in reviewed state")
+	}
+	return nil
+}
+
 func (r *OperationRepo) Recover(ctx context.Context) error {
 	return r.queries.RecoverActiveOperations(ctx, time.Now().UTC().Format(time.RFC3339Nano))
 }

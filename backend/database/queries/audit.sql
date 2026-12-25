@@ -114,6 +114,15 @@ SET status = $1,
 WHERE id = $6
   AND status IN ('RUNNING', 'CANCELLING');
 
+-- name: CancelReviewedOperation :execrows
+UPDATE operations
+SET status = 'CANCELLED',
+    phase = 'CANCELLED',
+    logs = right(logs || $1::text, 65536),
+    updated_at = $2
+WHERE id = $3
+  AND status = 'REVIEWED';
+
 -- name: RecoverActiveOperations :exec
 UPDATE operations
 SET status = 'INTERRUPTED',

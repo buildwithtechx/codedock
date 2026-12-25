@@ -129,8 +129,15 @@ func (s *OperationService) Cancel(ctx context.Context, id, user string) error {
 		return fmt.Errorf("operation belongs to another user")
 	}
 	switch op.Status {
-	case "COMPLETED", "FAILED", "INTERRUPTED":
+	case "COMPLETED", "FAILED", "INTERRUPTED", "CANCELLED":
 		return fmt.Errorf("operation is not running")
+	case "REVIEWED":
+		if canceller, ok := s.store.(interface {
+			CancelReviewed(context.Context, string, string) error
+		}); ok {
+			return canceller.CancelReviewed(ctx, id, "Cancellation requested.\n")
+		}
+		return fmt.Errorf("reviewed operation cannot be cancelled by this store")
 	}
 	if err := s.store.Observe(ctx, id, "CANCELLING", op.Phase, "", "Cancellation requested.\n"); err != nil {
 		return err

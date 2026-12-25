@@ -1,6 +1,7 @@
 package git
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"sync"
 )
@@ -10,30 +11,47 @@ const (
 	shortWebhookMaxFailedTrials = 30
 )
 
+type webhookFailureEntry struct {
+	secretHash [sha256.Size]byte
+	count      int
+}
+
 var webhookFailureGuard = struct {
 	mu     sync.Mutex
-	counts map[string]int
+	counts map[string]webhookFailureEntry
 }{
-	counts: make(map[string]int),
+	counts: make(map[string]webhookFailureEntry),
 }
 
 // isShortWebhookLocked reports whether a service's manual webhook secret (<32 chars)
-// has been locked out after reaching 30 failed deliveries.
+// has been locked out after reaching 30 failed deliveries. Rotating the secret clears
+// the lockout automatically because failures are scoped to the secret hash.
 func isShortWebhookLocked(serviceID, secret string) bool {
 	if len(secret) >= shortWebhookSecretMinLen {
 		return false
 	}
+	hash := sha256.Sum256([]byte(secret))
 	webhookFailureGuard.mu.Lock()
 	defer webhookFailureGuard.mu.Unlock()
-	return webhookFailureGuard.counts[serviceID] >= shortWebhookMaxFailedTrials
+	entry, ok := webhookFailureGuard.counts[serviceID]
+	if !ok || entry.secretHash != hash {
+		return false
+	}
+	return entry.count >= shortWebhookMaxFailedTrials
 }
 
 func recordWebhookFailure(serviceID, secret string) {
 	if len(secret) >= shortWebhookSecretMinLen {
 		return
 	}
+	hash := sha256.Sum256([]byte(secret))
 	webhookFailureGuard.mu.Lock()
-	webhookFailureGuard.counts[serviceID]++
+	entry := webhookFailureGuard.counts[serviceID]
+	if entry.secretHash != hash {
+		entry = webhookFailureEntry{secretHash: hash}
+	}
+	entry.count++
+	webhookFailureGuard.counts[serviceID] = entry
 	webhookFailureGuard.mu.Unlock()
 }
 

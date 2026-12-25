@@ -516,10 +516,12 @@ const upsertRefreshToken = `-- name: UpsertRefreshToken :exec
 INSERT INTO refresh_token_revocations (id, token_hash, user_id, expires_at)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (token_hash) DO UPDATE SET
-    id = EXCLUDED.id,
-    user_id = EXCLUDED.user_id,
-    expires_at = EXCLUDED.expires_at,
-    revoked_at = NULL
+    expires_at = CASE
+        WHEN refresh_token_revocations.revoked_at IS NULL THEN GREATEST(refresh_token_revocations.expires_at, EXCLUDED.expires_at)
+        ELSE refresh_token_revocations.expires_at
+    END
+WHERE refresh_token_revocations.user_id = EXCLUDED.user_id
+  AND refresh_token_revocations.revoked_at IS NULL
 `
 
 type UpsertRefreshTokenParams struct {

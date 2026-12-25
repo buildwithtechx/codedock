@@ -102,7 +102,7 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 }
 
 func (e *DeployEngineAdapter) ResolveContainerImage(ctx context.Context, containerID string) string {
-	if e.Deployer == nil {
+	if e == nil || e.Deployer == nil || e.Deployer.DockerClient() == nil {
 		return ""
 	}
 	return e.Deployer.ResolveContainerImage(ctx, containerID)
@@ -200,6 +200,15 @@ func (a *AppLifecycleDeployerAdapter) RedeployAppService(ctx context.Context, ap
 	}
 	depID, err := a.Ds.TriggerDeployment(ctx, app.ID, app.EnvironmentID, app.ProjectID, app.Branch, "redeploy", "")
 	return map[string]string{"deploymentId": depID}, err
+}
+
+func (a *AppLifecycleDeployerAdapter) TriggerRemediation(ctx context.Context, serviceID string) error {
+	app, err := a.AppService.GetAppService(ctx, serviceID)
+	if err != nil || app == nil {
+		return fmt.Errorf("app not found: %w", err)
+	}
+	_, err = a.Ds.TriggerDeployment(ctx, app.ID, app.EnvironmentID, app.ProjectID, app.Branch, "security_remediation", "Triggered by security advisory remediation\n")
+	return err
 }
 
 func (a *AppLifecycleDeployerAdapter) ApplyProjectUpdates(ctx context.Context, projectID string) (any, error) {

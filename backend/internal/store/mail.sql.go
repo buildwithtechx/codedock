@@ -66,8 +66,8 @@ func (q *Queries) DeleteMailServer(ctx context.Context, id string) (int64, error
 const getDefaultOrgIDForUser = `-- name: GetDefaultOrgIDForUser :one
 SELECT organization_id
 FROM organization_members
-WHERE user_id = $1 AND status = 'active'
-ORDER BY (role = 'owner') DESC, invited_at ASC
+WHERE user_id = $1 AND status IN ('active', 'accepted')
+ORDER BY (permission = 'owner') DESC, invited_at ASC
 LIMIT 1
 `
 

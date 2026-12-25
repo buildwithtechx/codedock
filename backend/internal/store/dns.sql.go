@@ -486,8 +486,7 @@ func (q *Queries) UpsertIngressConnection(ctx context.Context, arg UpsertIngress
 const upsertIngressHostname = `-- name: UpsertIngressHostname :exec
 INSERT INTO ingress_hostnames (id, domain_id, connection_id, hostname, access_policy_id, status, phase, error, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-ON CONFLICT (id) DO UPDATE SET
-    domain_id = EXCLUDED.domain_id,
+ON CONFLICT (domain_id) WHERE domain_id IS NOT NULL DO UPDATE SET
     connection_id = EXCLUDED.connection_id,
     hostname = EXCLUDED.hostname,
     access_policy_id = EXCLUDED.access_policy_id,

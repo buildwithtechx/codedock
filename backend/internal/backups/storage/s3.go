@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -25,50 +26,192 @@ var metadataCIDRs = []string{
 	"fd20:ce::254/128",
 }
 
-// ValidateS3Endpoint rejects cloud metadata, link-local, and unspecified targets across
-// all resolved IPs to guard S3 uploads, checks, and deletes against SSRF.
+var parsedMetadataNetworks = func() []*net.IPNet {
+	nets := make([]*net.IPNet, 0, len(metadataCIDRs))
+	for _, cidr := range metadataCIDRs {
+		if _, network, err := net.ParseCIDR(cidr); err == nil {
+			nets = append(nets, network)
+		}
+	}
+	return nets
+}()
+
+type ipAddrLookupFunc func(ctx context.Context, host string) ([]net.IPAddr, error)
+
+// ValidateS3Endpoint rejects cloud metadata, link-local, unspecified targets, and userinfo
+// across all resolved IPs to guard S3 uploads, checks, and deletes against SSRF.
 func ValidateS3Endpoint(hostOrIP string) error {
 	return validateOutboundTarget(hostOrIP)
 }
 
-func validateOutboundTarget(hostOrIP string) error {
-	clean := strings.TrimSpace(hostOrIP)
+// ParseAndValidateS3Endpoint parses an S3 endpoint URL with net/url, rejects unsupported
+// schemes or embedded userinfo, validates URL.Hostname() (including bracketed IPv6 literals),
+// and rejects restricted/metadata destinations.
+func ParseAndValidateS3Endpoint(rawEndpoint string) (*url.URL, error) {
+	return parseAndValidateS3Endpoint(context.Background(), rawEndpoint, net.DefaultResolver.LookupIPAddr)
+}
+
+func parseAndValidateS3Endpoint(ctx context.Context, rawEndpoint string, lookup ipAddrLookupFunc) (*url.URL, error) {
+	clean := strings.TrimSpace(rawEndpoint)
 	if clean == "" {
-		return nil
+		return nil, fmt.Errorf("S3 endpoint is required")
 	}
-	clean = strings.TrimPrefix(clean, "https://")
-	clean = strings.TrimPrefix(clean, "http://")
-	if idx := strings.Index(clean, "/"); idx != -1 {
-		clean = clean[:idx]
+	if net.ParseIP(clean) != nil {
+		clean = "https://" + net.JoinHostPort(clean, "")
+		clean = strings.TrimSuffix(clean, ":")
+	} else if !strings.Contains(clean, "://") {
+		clean = "https://" + clean
 	}
-	if h, _, err := net.SplitHostPort(clean); err == nil {
-		clean = h
+	u, err := url.Parse(clean)
+	if err != nil {
+		return nil, fmt.Errorf("invalid S3 endpoint %q: %w", rawEndpoint, err)
 	}
-	var ips []net.IP
-	if parsed := net.ParseIP(clean); parsed != nil {
-		ips = []net.IP{parsed}
-	} else if resolved, err := net.LookupIP(clean); err == nil {
-		ips = resolved
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil, fmt.Errorf("unsupported S3 endpoint scheme %q", u.Scheme)
 	}
-	for _, ip := range ips {
-		if ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
-			return fmt.Errorf("outbound target %s resolves to restricted address %s", hostOrIP, ip)
-		}
-		for _, cidr := range metadataCIDRs {
-			if _, network, err := net.ParseCIDR(cidr); err == nil && network.Contains(ip) {
-				return fmt.Errorf("outbound target %s resolves to restricted cloud metadata destination %s", hostOrIP, cidr)
-			}
+	if u.User != nil {
+		return nil, fmt.Errorf("S3 endpoint %q must not contain userinfo", rawEndpoint)
+	}
+	hostname := u.Hostname()
+	if hostname == "" {
+		return nil, fmt.Errorf("invalid S3 endpoint %q: missing host", rawEndpoint)
+	}
+	if _, err := resolveAndValidateOutboundIPs(ctx, hostname, lookup); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func parseTargetHostname(raw string) (string, error) {
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return "", nil
+	}
+	if net.ParseIP(clean) != nil {
+		return clean, nil
+	}
+	toParse := clean
+	if !strings.Contains(toParse, "://") {
+		toParse = "https://" + toParse
+	}
+	u, err := url.Parse(toParse)
+	if err != nil {
+		return "", fmt.Errorf("invalid outbound target %q: %w", raw, err)
+	}
+	if u.User != nil {
+		return "", fmt.Errorf("outbound target %q must not contain userinfo", raw)
+	}
+	hostname := u.Hostname()
+	if hostname == "" {
+		return "", fmt.Errorf("invalid outbound target %q: missing host", raw)
+	}
+	return hostname, nil
+}
+
+func validateOutboundIP(target string, ip net.IP) error {
+	if ip == nil {
+		return fmt.Errorf("outbound target %s resolved to invalid address", target)
+	}
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+	}
+	if ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+		return fmt.Errorf("outbound target %s resolves to restricted address %s", target, ip)
+	}
+	for _, network := range parsedMetadataNetworks {
+		if network.Contains(ip) {
+			return fmt.Errorf("outbound target %s resolves to restricted cloud metadata destination %s", target, network)
 		}
 	}
 	return nil
 }
 
-var s3HTTPClient = &http.Client{
-	Timeout: 30 * time.Second,
-	CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
+func resolveAndValidateOutboundIPs(ctx context.Context, target string, lookup ipAddrLookupFunc) ([]net.IP, error) {
+	hostname, err := parseTargetHostname(target)
+	if err != nil {
+		return nil, err
+	}
+	if hostname == "" {
+		return nil, nil
+	}
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	var ips []net.IP
+	if parsed := net.ParseIP(hostname); parsed != nil {
+		ips = []net.IP{parsed}
+	} else {
+		resolved, err := lookup(ctx, hostname)
+		if err != nil {
+			return nil, fmt.Errorf("failed to resolve outbound target %s: %w", target, err)
+		}
+		if len(resolved) == 0 {
+			return nil, fmt.Errorf("outbound target %s resolved to no addresses", target)
+		}
+		ips = make([]net.IP, 0, len(resolved))
+		for _, r := range resolved {
+			ips = append(ips, r.IP)
+		}
+	}
+	for _, ip := range ips {
+		if err := validateOutboundIP(target, ip); err != nil {
+			return nil, err
+		}
+	}
+	return ips, nil
 }
+
+func validateOutboundTarget(hostOrIP string) error {
+	_, err := resolveAndValidateOutboundIPs(context.Background(), hostOrIP, net.DefaultResolver.LookupIPAddr)
+	return err
+}
+
+// SafeOutboundDialContext resolves hostnames once per connection, rejects restricted/metadata
+// IPs (failing closed on DNS errors), and dials the pinned validated IP to prevent DNS rebinding.
+func SafeOutboundDialContext(dialer *net.Dialer) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return safeOutboundDialContextWithLookup(dialer, net.DefaultResolver.LookupIPAddr)
+}
+
+func safeOutboundDialContextWithLookup(dialer *net.Dialer, lookup ipAddrLookupFunc) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	if dialer == nil {
+		dialer = &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid outbound address %q: %w", addr, err)
+		}
+		ips, err := resolveAndValidateOutboundIPs(ctx, host, lookup)
+		if err != nil {
+			return nil, err
+		}
+		var lastErr error
+		for _, ip := range ips {
+			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if err == nil {
+				return conn, nil
+			}
+			lastErr = err
+		}
+		return nil, lastErr
+	}
+}
+
+// NewSafeS3HTTPClient returns an HTTP client that blocks redirects and validates/pins
+// resolved destination IPs inside DialContext to prevent DNS rebinding and SSRF.
+func NewSafeS3HTTPClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = SafeOutboundDialContext(nil)
+	return &http.Client{
+		Timeout:   30 * time.Second,
+		Transport: transport,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+var s3HTTPClient = NewSafeS3HTTPClient()
 
 type S3Error struct {
 	Status  int
@@ -160,11 +303,8 @@ func signedS3Request(ctx context.Context, dest *S3Destination, method, key strin
 	amzDateFull := now.Format("20060102T150405Z")
 	amzDateShort := now.Format("20060102")
 
-	endpoint := strings.TrimPrefix(dest.Endpoint, "https://")
-	endpoint = strings.TrimPrefix(endpoint, "http://")
-	endpoint = strings.TrimRight(endpoint, "/")
-
-	if err := validateOutboundTarget(endpoint); err != nil {
+	parsedEndpoint, err := parseAndValidateS3Endpoint(ctx, dest.Endpoint, net.DefaultResolver.LookupIPAddr)
+	if err != nil {
 		return nil, err
 	}
 
@@ -173,7 +313,7 @@ func signedS3Request(ctx context.Context, dest *S3Destination, method, key strin
 		region = "auto"
 	}
 
-	host := endpoint
+	host := parsedEndpoint.Host
 	pathStr := canonicalPath(dest.Bucket, key)
 
 	signedHeaders := "content-type;host;x-amz-content-sha256;x-amz-date"
@@ -187,11 +327,7 @@ func signedS3Request(ctx context.Context, dest *S3Destination, method, key strin
 	signingKey := getSigningKey(dest.SecretAccessKey, amzDateShort, region, "s3")
 	signature := hmacHex(signingKey, stringToSign)
 
-	urlStr := dest.Endpoint
-	if !strings.HasPrefix(urlStr, "http") {
-		urlStr = "https://" + urlStr
-	}
-	urlStr = strings.TrimRight(urlStr, "/") + pathStr
+	urlStr := parsedEndpoint.Scheme + "://" + parsedEndpoint.Host + strings.TrimRight(parsedEndpoint.Path, "/") + pathStr
 
 	req, err := http.NewRequestWithContext(ctx, method, urlStr, bytes.NewReader(body))
 	if err != nil {
@@ -209,9 +345,9 @@ func signedS3Request(ctx context.Context, dest *S3Destination, method, key strin
 		return nil, err
 	}
 
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, &S3Error{Status: resp.StatusCode, Message: string(b)}
 	}
 

@@ -129,6 +129,24 @@ func (r *ComposeStackRepo) Observe(ctx context.Context, id, status, message, res
 	})
 }
 
+func (r *ComposeStackRepo) ObserveRevision(ctx context.Context, id string, revision int, status, message, results string) error {
+	affected, err := r.q.ObserveComposeStackAtRevision(ctx, store.ObserveComposeStackAtRevisionParams{
+		Status:    status,
+		Error:     message,
+		Results:   results,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ID:        id,
+		Revision:  int32(revision),
+	})
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return fmt.Errorf("stack observation rejected: stale revision or terminal state")
+	}
+	return nil
+}
+
 func (r *ComposeStackRepo) Recover(ctx context.Context) error {
 	return r.q.RecoverInterruptedComposeStacks(ctx)
 }
