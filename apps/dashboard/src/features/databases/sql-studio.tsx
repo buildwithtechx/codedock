@@ -1,5 +1,4 @@
 import MonacoEditor from '@monaco-editor/react';
-import { useMutation } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { Loader2, Play } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -8,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@codedock/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
-import { apiClient } from '#/lib/api-client';
+import { useQueryDatabase } from '#/hooks/use-databases';
 
 interface SqlStudioProps {
   databaseId: string;
@@ -19,28 +18,31 @@ export function SqlStudio({ databaseId }: SqlStudioProps) {
   const [results, setResults] = useState<Record<string, unknown>[] | null>(null);
   const [columns, setColumns] = useState<string[]>([]);
 
-  const executeQuery = useMutation({
-    mutationFn: async (sql: string) => {
-      return apiClient.post<{ rows: Record<string, unknown>[]; columns: string[] }>(
-        `/databases/${databaseId}/query`,
-        {
-          query: sql,
-        }
-      );
-    },
-    onSuccess: (data) => {
-      setResults(data.rows || []);
-      setColumns(data.columns || []);
-      toast.success('Query executed successfully');
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to execute query');
-    },
-  });
+  const executeQuery = useQueryDatabase();
 
   const handleRun = () => {
     if (!query.trim()) return;
-    executeQuery.mutate(query);
+    executeQuery.mutate(
+      { id: databaseId, payload: { query } },
+      {
+        onSuccess: (res) => {
+          const data =
+            (
+              res as {
+                data?: { rows?: Record<string, unknown>[]; columns?: string[] };
+                rows?: Record<string, unknown>[];
+                columns?: string[];
+              }
+            )?.data ?? (res as { rows?: Record<string, unknown>[]; columns?: string[] });
+          setResults(data?.rows || []);
+          setColumns(data?.columns || []);
+          toast.success('Query executed successfully');
+        },
+        onError: (error: Error) => {
+          toast.error(error.message || 'Failed to execute query');
+        },
+      }
+    );
   };
 
   const tableColumns = useMemo(

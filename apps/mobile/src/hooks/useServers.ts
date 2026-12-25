@@ -7,7 +7,7 @@ export function useServersQuery() {
   const connection = useAppStore((state) => state.connection);
 
   return useQuery<CodedockServer[], Error>({
-    queryKey: ['servers', connection?.url],
+    queryKey: ['servers', connection?.url, connection?.userEmail ?? 'anonymous'],
     queryFn: async () => {
       if (!connection?.url || !connection?.token) {
         return [];

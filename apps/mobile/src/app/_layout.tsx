@@ -1,14 +1,17 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import Toast from 'react-native-toast-message';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Toaster } from 'sonner-native';
 import 'react-native-reanimated';
 
-import { MobileStorage } from '@/services/storage';
 import { registerForPushNotificationsAsync } from '@/services/notifications';
+import { queryClient, queryPersister, shouldDehydrateQuery } from '@/services/queryClient';
+import { MobileStorage } from '@/services/storage';
 import { useAppStore } from '@/store/useAppStore';
 
 export { ErrorBoundary } from 'expo-router';
@@ -18,15 +21,6 @@ export const unstable_settings = {
 };
 
 SplashScreen.preventAutoHideAsync();
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 2,
-      staleTime: 5000,
-    },
-  },
-});
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -57,9 +51,22 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <RootLayoutNav />
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{
+          persister: queryPersister,
+          maxAge: 24 * 60 * 60 * 1000,
+          dehydrateOptions: {
+            shouldDehydrateQuery,
+          },
+        }}
+      >
+        <BottomSheetModalProvider>
+          <RootLayoutNav />
+        </BottomSheetModalProvider>
+      </PersistQueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -105,7 +112,7 @@ function RootLayoutNav() {
           }}
         />
       </Stack>
-      <Toast />
+      <Toaster position="top-center" />
     </ThemeProvider>
   );
 }

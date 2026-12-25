@@ -1,4 +1,5 @@
 ---
+
 title: Templates and Recipes
 description: Choose a supported database workflow or configure a Docker or Compose recipe.
 ---

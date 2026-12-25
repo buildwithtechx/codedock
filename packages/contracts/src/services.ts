@@ -1,11 +1,6 @@
 export type RuntimeMode = 'web' | 'worker' | 'static';
 export type BuildEngine =
-  | 'nixpacks'
-  | 'dockerfile'
-  | 'buildpacks'
-  | 'static'
-  | 'railpack'
-  | 'serverless';
+  'nixpacks' | 'dockerfile' | 'buildpacks' | 'static' | 'railpack' | 'serverless';
 export type ServiceStatus = 'created' | 'building' | 'running' | 'stopped' | 'error';
 export type JobStatus = 'active' | 'inactive' | 'running' | 'completed' | 'failed' | 'error';
 
@@ -51,6 +46,7 @@ export interface AppService {
   deployToken?: string;
   appId?: string;
   replicas?: number;
+  spaFallback?: boolean;
 }
 
 export interface Variable {
@@ -101,6 +97,7 @@ export interface CreateAppServiceRequest {
   memoryLimit?: number;
   swapDisabled?: boolean;
   stack?: string;
+  spaFallback?: boolean;
 }
 
 export interface UpdateAppServiceRequest {
@@ -131,6 +128,7 @@ export interface UpdateAppServiceRequest {
   optimize?: boolean;
   stack?: string;
   stopGracePeriodSeconds?: number;
+  spaFallback?: boolean;
 }
 
 export interface CreateServiceVarRequest {

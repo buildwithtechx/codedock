@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { Clock, Database, Search, Trash } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -9,7 +8,7 @@ import { Button } from '@codedock/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@codedock/ui/card';
 import { Input } from '@codedock/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
-import { apiClient } from '#/lib/api-client';
+import { useDeleteRedisKey, useListRedisKeys } from '#/hooks/use-databases';
 
 interface RedisKeyBrowserProps {
   databaseId: string;
@@ -24,27 +23,16 @@ interface RedisKey {
 
 export function RedisKeyBrowser({ databaseId }: RedisKeyBrowserProps) {
   const [search, setSearch] = useState('*');
-  const queryClient = useQueryClient();
-
-  const { data: keys, isLoading } = useQuery({
-    queryKey: ['redis-keys', databaseId, search],
-    queryFn: () =>
-      apiClient.get<RedisKey[]>(
-        `/databases/${databaseId}/redis/keys?pattern=${encodeURIComponent(search)}`
-      ),
-  });
-
-  const deleteKey = useMutation({
-    mutationFn: (key: string) =>
-      apiClient.delete(`/databases/${databaseId}/redis/keys/${encodeURIComponent(key)}`),
-    onSuccess: () => {
-      toast.success('Key deleted successfully');
-      queryClient.invalidateQueries({ queryKey: ['redis-keys', databaseId] });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete key');
-    },
-  });
+  const { data: keys, isLoading } = useListRedisKeys<RedisKey>(databaseId, search);
+  const deleteKeyMutation = useDeleteRedisKey(databaseId);
+  const deleteKey = {
+    ...deleteKeyMutation,
+    mutate: (key: string) =>
+      deleteKeyMutation.mutate(key, {
+        onSuccess: () => toast.success('Key deleted successfully'),
+        onError: (error: Error) => toast.error(error.message || 'Failed to delete key'),
+      }),
+  };
 
   const getTypeColor = (type: string) => {
     switch (type) {

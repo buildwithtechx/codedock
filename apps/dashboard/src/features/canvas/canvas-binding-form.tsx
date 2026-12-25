@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
@@ -81,6 +80,7 @@ export function CanvasBindingForm({ canvas }: { canvas: OperationalCanvas }) {
   const [sourceKey, setSourceKey] = useState('DATABASE_URL');
   const [review, setReview] = useState(false);
   const [reviewedRevision, setReviewedRevision] = useState('');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const source = canvas.databases.find((database) => database.id === sourceId);
   const engineKeys = source
     ? (ENGINE_EXPORTED_KEYS[source.engine] ?? ['DATABASE_URL'])
@@ -97,21 +97,27 @@ export function CanvasBindingForm({ canvas }: { canvas: OperationalCanvas }) {
     setSourceKey(defaultKey);
   };
 
-  const save = useMutation({
-    mutationFn: async () => {
-      if (reviewedRevision !== canvas.revision)
-        throw new Error('The environment changed. Review this binding again.');
-      if (
-        !source ||
-        !target ||
-        !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ||
-        !/^[A-Za-z_][A-Za-z0-9_]*$/.test(sourceKey)
-      )
-        throw new Error('Select a database and application and enter valid variable keys.');
-      if (source && !engineKeys.includes(sourceKey)) {
-        throw new Error(`Select a valid database variable key for ${source.engine}.`);
-      }
-      await createServiceVarMutation.mutateAsync({
+  const handleSave = () => {
+    setSaveError(null);
+    if (reviewedRevision !== canvas.revision) {
+      setSaveError('The environment changed. Review this binding again.');
+      return;
+    }
+    if (
+      !source ||
+      !target ||
+      !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ||
+      !/^[A-Za-z_][A-Za-z0-9_]*$/.test(sourceKey)
+    ) {
+      setSaveError('Select a database and application and enter valid variable keys.');
+      return;
+    }
+    if (!engineKeys.includes(sourceKey)) {
+      setSaveError(`Select a valid database variable key for ${source.engine}.`);
+      return;
+    }
+    createServiceVarMutation.mutate(
+      {
         serviceId: target,
         payload: {
           key,
@@ -119,17 +125,22 @@ export function CanvasBindingForm({ canvas }: { canvas: OperationalCanvas }) {
           isSecret: true,
           expectedTopologyRevision: reviewedRevision,
         },
-      });
-    },
-    onSuccess: () => {
-      setReview(false);
-    },
-  });
+      },
+      {
+        onSuccess: () => {
+          setReview(false);
+        },
+        onError: (err) => {
+          setSaveError(err instanceof Error ? err.message : 'Failed to save binding.');
+        },
+      }
+    );
+  };
   return (
     <details className="border-b p-3 text-sm">
       <summary className="cursor-pointer">Bind a database variable to an application</summary>
       <fieldset
-        disabled={save.isPending}
+        disabled={createServiceVarMutation.isPending}
         onChange={() => setReview(false)}
         className="mt-3 grid gap-3 sm:grid-cols-4"
       >
@@ -194,7 +205,7 @@ export function CanvasBindingForm({ canvas }: { canvas: OperationalCanvas }) {
             <span>
               This replaces the application's variable and takes effect on its next deployment.
             </span>
-            <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>
+            <Button size="sm" disabled={createServiceVarMutation.isPending} onClick={handleSave}>
               Apply binding
             </Button>
           </>
@@ -212,9 +223,9 @@ export function CanvasBindingForm({ canvas }: { canvas: OperationalCanvas }) {
           </Button>
         )}
       </div>
-      {save.isError && (
+      {saveError && (
         <p role="alert" className="mt-2 text-destructive">
-          {save.error.message}
+          {saveError}
         </p>
       )}
     </details>

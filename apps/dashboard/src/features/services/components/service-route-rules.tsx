@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Shield, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -16,7 +15,7 @@ import {
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
-import { apiClient } from '#/lib/api-client';
+import { useCreateRouteRule, useDeleteRouteRule, useListRouteRules } from '#/hooks/use-apps';
 
 export interface RouteRule {
   id: string;
@@ -29,7 +28,6 @@ export interface RouteRule {
 }
 
 export function ServiceRouteRules({ serviceId }: { serviceId: string }) {
-  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [ruleType, setRuleType] = useState<'rate_limit' | 'ip_allowlist' | 'headers'>('rate_limit');
@@ -39,65 +37,56 @@ export function ServiceRouteRules({ serviceId }: { serviceId: string }) {
   const [headerKey, setHeaderKey] = useState('X-Custom-Header');
   const [headerVal, setHeaderVal] = useState('value');
 
-  const { data: rules = [], isLoading } = useQuery({
-    queryKey: ['route-rules', serviceId],
-    queryFn: async () => {
-      const res = await apiClient.get<{ data: RouteRule[] }>(`/services/${serviceId}/route-rules`);
-      return res.data || [];
-    },
-  });
+  const { data: rules = [], isLoading } = useListRouteRules<RouteRule>(serviceId);
+  const createMutation = useCreateRouteRule(serviceId);
+  const deleteMutation = useDeleteRouteRule(serviceId);
 
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      let spec: Record<string, unknown> = {};
-      if (ruleType === 'rate_limit') {
-        const avg = Number.parseInt(rateLimitAvg, 10);
-        const bst = Number.parseInt(rateLimitBurst, 10);
-        if (Number.isNaN(avg) || avg <= 0 || Number.isNaN(bst) || bst <= 0) {
-          throw new Error('Rate limit average and burst must be positive integers');
-        }
-        spec = {
-          average: avg,
-          burst: bst,
-        };
-      } else if (ruleType === 'ip_allowlist') {
-        spec = {
-          cidrs: ipList
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        };
-      } else if (ruleType === 'headers') {
-        spec = { set: { [headerKey]: headerVal }, remove: [] };
+  const handleCreate = () => {
+    let spec: Record<string, unknown> = {};
+    if (ruleType === 'rate_limit') {
+      const avg = Number.parseInt(rateLimitAvg, 10);
+      const bst = Number.parseInt(rateLimitBurst, 10);
+      if (Number.isNaN(avg) || avg <= 0 || Number.isNaN(bst) || bst <= 0) {
+        toast.error('Rate limit average and burst must be positive integers');
+        return;
       }
+      spec = {
+        average: avg,
+        burst: bst,
+      };
+    } else if (ruleType === 'ip_allowlist') {
+      spec = {
+        cidrs: ipList
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+    } else if (ruleType === 'headers') {
+      spec = { set: { [headerKey]: headerVal }, remove: [] };
+    }
 
-      return apiClient.post(`/services/${serviceId}/route-rules`, {
-        name,
-        ruleType,
-        spec,
-        enabled: true,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Route rule created');
-      setOpen(false);
-      setName('');
-      queryClient.invalidateQueries({ queryKey: ['route-rules', serviceId] });
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Failed to create route rule');
-    },
-  });
+    createMutation.mutate(
+      { name, ruleType, spec, enabled: true },
+      {
+        onSuccess: () => {
+          toast.success('Route rule created');
+          setOpen(false);
+          setName('');
+        },
+        onError: (err: Error) => {
+          toast.error(err.message || 'Failed to create route rule');
+        },
+      }
+    );
+  };
 
-  const deleteMutation = useMutation({
-    mutationFn: async (ruleId: string) => {
-      return apiClient.delete(`/services/${serviceId}/route-rules/${ruleId}`);
-    },
-    onSuccess: () => {
-      toast.success('Route rule deleted');
-      queryClient.invalidateQueries({ queryKey: ['route-rules', serviceId] });
-    },
-  });
+  const handleDelete = (ruleId: string) => {
+    deleteMutation.mutate(ruleId, {
+      onSuccess: () => {
+        toast.success('Route rule deleted');
+      },
+    });
+  };
 
   return (
     <Card className="border-border/50">
@@ -195,10 +184,7 @@ export function ServiceRouteRules({ serviceId }: { serviceId: string }) {
                 </div>
               )}
 
-              <Button
-                onClick={() => createMutation.mutate()}
-                disabled={!name || createMutation.isPending}
-              >
+              <Button onClick={handleCreate} disabled={!name || createMutation.isPending}>
                 {createMutation.isPending ? 'Saving...' : 'Save Rule'}
               </Button>
             </div>
@@ -234,7 +220,7 @@ export function ServiceRouteRules({ serviceId }: { serviceId: string }) {
                   variant="ghost"
                   size="icon"
                   className="text-destructive hover:text-destructive"
-                  onClick={() => deleteMutation.mutate(r.id)}
+                  onClick={() => handleDelete(r.id)}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>

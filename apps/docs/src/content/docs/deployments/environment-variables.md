@@ -1,4 +1,5 @@
 ---
+
 title: Environment Variables
 description: Add variables, use database suggestions, and understand how Codedock keeps secrets scoped to services.
 ---
@@ -31,7 +32,6 @@ That makes app configuration easier to keep correct after database recreation, o
 ## `.env.example` Suggestions
 
 For GitHub repository services, Codedock can inspect `.env.example` variables from the selected branch and root directory. These suggestions help you remember required app variables without copying real secrets into source control.
-
 
 ## Secret Handling
 

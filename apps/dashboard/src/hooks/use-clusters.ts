@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Cluster } from '#/interfaces/clusters';
+import type { ClusterDatabaseSpec, DatabaseAction } from '#/interfaces/databases';
 import { clustersService } from '#/services/clusters';
 
 export function useComputeClusters(projectId: string) {
@@ -6,6 +8,133 @@ export function useComputeClusters(projectId: string) {
     queryKey: ['projects', projectId, 'clusters'],
     queryFn: () => clustersService.list(projectId),
     enabled: Boolean(projectId),
+  });
+}
+
+export function useProjectClusters(projectId: string) {
+  return useQuery({
+    queryKey: ['clusters', projectId],
+    queryFn: () => clustersService.listClusters(projectId),
+    enabled: Boolean(projectId),
+    refetchInterval: 5000,
+  });
+}
+
+export function useRuntimeClusters(projectId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['runtime-clusters', projectId],
+    queryFn: () => clustersService.listRuntimeClusters(projectId),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useReviewCluster(projectId: string) {
+  return useMutation({
+    mutationFn: (payload: {
+      cluster: Cluster;
+      action: 'install' | 'join' | 'upgrade' | 'remove' | 'recover';
+    }) => clustersService.reviewCluster(projectId, payload),
+  });
+}
+
+export function useClusterOperation(operationId?: string) {
+  return useQuery({
+    queryKey: ['cluster-operation', operationId],
+    queryFn: () => clustersService.getClusterOperation(operationId ?? ''),
+    enabled: Boolean(operationId),
+    refetchInterval: 1500,
+  });
+}
+
+export function useApplyClusterOperation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ operationId, confirmation }: { operationId: string; confirmation?: string }) =>
+      clustersService.applyClusterOperation(operationId, confirmation),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['cluster-operation'] }),
+  });
+}
+
+export function useCancelClusterOperation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (operationId: string) => clustersService.cancelClusterOperation(operationId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['cluster-operation'] }),
+  });
+}
+
+export function useClusterDatabases(projectId: string, clusterId: string) {
+  return useQuery({
+    queryKey: ['cluster-databases', clusterId],
+    queryFn: () => clustersService.listClusterDatabases(projectId, clusterId),
+    enabled: Boolean(projectId) && Boolean(clusterId),
+    refetchInterval: 5000,
+  });
+}
+
+export function useReviewClusterDatabase(projectId: string, clusterId: string) {
+  return useMutation({
+    mutationFn: (payload: {
+      action: DatabaseAction;
+      spec: ClusterDatabaseSpec;
+      operatorVersion: string;
+      barmanVersion: string;
+      certManagerVersion: string;
+      sourceId?: string;
+      restoreTime: string;
+    }) => clustersService.reviewClusterDatabase(projectId, clusterId, payload),
+  });
+}
+
+export function useClusterDatabaseOperation(operationId?: string) {
+  return useQuery({
+    queryKey: ['cluster-data-operation', operationId],
+    queryFn: () => clustersService.getClusterDatabaseOperation(operationId ?? ''),
+    enabled: Boolean(operationId),
+    refetchInterval: 1500,
+  });
+}
+
+export function useApplyClusterDatabaseOperation(operationId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (confirmation?: string) =>
+      clustersService.applyClusterDatabaseOperation(operationId ?? '', confirmation),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['cluster-data-operation', operationId] }),
+  });
+}
+
+export function useCancelClusterDatabaseOperation(operationId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => clustersService.cancelClusterDatabaseOperation(operationId ?? ''),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['cluster-data-operation', operationId] }),
+  });
+}
+
+export function useClusterDatabaseCredentials(
+  projectId: string,
+  clusterId: string,
+  recordId: string
+) {
+  return useMutation({
+    mutationFn: () => clustersService.getClusterDatabaseCredentials(projectId, clusterId, recordId),
+  });
+}
+
+export function useClusterDatabaseBackups(
+  projectId: string,
+  clusterId: string,
+  recordId: string,
+  enabled: boolean
+) {
+  return useQuery({
+    queryKey: ['cluster-database-backups', recordId],
+    queryFn: () => clustersService.listClusterDatabaseBackups(projectId, clusterId, recordId),
+    enabled: enabled && Boolean(projectId) && Boolean(clusterId) && Boolean(recordId),
+    refetchInterval: enabled ? 5000 : false,
   });
 }
 

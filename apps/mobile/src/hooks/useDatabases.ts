@@ -7,7 +7,7 @@ export function useDatabasesQuery() {
   const connection = useAppStore((state) => state.connection);
 
   return useQuery<CodedockDatabase[], Error>({
-    queryKey: ['databases', connection?.url],
+    queryKey: ['databases', connection?.url, connection?.userEmail ?? 'anonymous'],
     queryFn: async () => {
       if (!connection?.url || !connection?.token) {
         return [];

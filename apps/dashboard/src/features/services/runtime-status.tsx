@@ -1,36 +1,29 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import { useExecRuntime, useObserveRuntime, useRuntimeLogs } from '#/hooks/use-apps';
 import type { WorkloadObservation } from './runtime-types';
 
 export function RuntimeStatus({ serviceId }: { serviceId: string }) {
   const [command, setCommand] = useState('');
   const [showLogs, setShowLogs] = useState(false);
-  const status = useQuery({
-    queryKey: ['runtime-observation', serviceId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<WorkloadObservation>>(`/apps/${serviceId}/runtime/observe`),
-    refetchInterval: 5000,
-  });
-  const logs = useQuery({
-    queryKey: ['runtime-logs', serviceId],
-    queryFn: () => apiClient.get<BaseResponse<string>>(`/apps/${serviceId}/runtime/logs`),
-    enabled: showLogs,
-    refetchInterval: 5000,
-  });
-  const exec = useMutation({
-    mutationFn: () => {
+  const [parseError, setParseError] = useState<string | null>(null);
+  const status = useObserveRuntime<WorkloadObservation>(serviceId);
+  const logs = useRuntimeLogs(serviceId, showLogs);
+  const exec = useExecRuntime(serviceId);
+  const handleExec = () => {
+    setParseError(null);
+    try {
       const args: unknown = JSON.parse(command);
-      if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string'))
-        throw new Error('Enter a JSON array of command arguments');
-      return apiClient.post<BaseResponse<string>>(`/apps/${serviceId}/runtime/exec`, {
-        command: args,
-      });
-    },
-  });
+      if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string')) {
+        setParseError('Enter a JSON array of command arguments');
+        return;
+      }
+      exec.mutate(args);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Enter a JSON array of command arguments');
+    }
+  };
   const observed = status.data?.data;
   const native = observed?.kind === 'bare';
   return (
@@ -72,10 +65,10 @@ export function RuntimeStatus({ serviceId }: { serviceId: string }) {
         value={command}
         onChange={(event) => setCommand(event.target.value)}
       />
-      <Button variant="outline" disabled={exec.isPending || !command} onClick={() => exec.mutate()}>
+      <Button variant="outline" disabled={exec.isPending || !command} onClick={handleExec}>
         {native ? 'Run as service user' : 'Run in a ready pod'}
       </Button>
-      {exec.error && <p role="alert">{exec.error.message}</p>}
+      {(parseError || exec.error) && <p role="alert">{parseError || exec.error?.message}</p>}
       {exec.data && (
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{exec.data.data}</pre>
       )}

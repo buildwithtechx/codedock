@@ -1,14 +1,18 @@
+import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { toast } from 'sonner-native';
+import { AppSheet } from '@/components/AppSheet';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import { useDeploymentsQuery } from '@/hooks/useDeployments';
 import { MobileApi } from '@/services/api';
 import { useAppStore } from '@/store/useAppStore';
@@ -18,8 +22,16 @@ import { formatDuration, formatStatus } from '@/utils';
 export default function DeploymentsScreen() {
   const { colors } = useAppTheme();
   const { connection } = useAppStore();
-  const { data: deployments = [], isLoading, isRefetching, refetch } = useDeploymentsQuery();
+  const {
+    data: deployments = [],
+    isLoading,
+    isError,
+    error,
+    isRefetching,
+    refetch,
+  } = useDeploymentsQuery();
   const [diagnosingId, setDiagnosingId] = useState<string | null>(null);
+  const [copilotReply, setCopilotReply] = useState<string | null>(null);
 
   const handleAskCopilot = async (deploymentId: string, serviceName?: string) => {
     if (!connection) return;
@@ -30,10 +42,10 @@ export default function DeploymentsScreen() {
         connection.token,
         `Inspect deployment ${deploymentId}${serviceName ? ` for service ${serviceName}` : ''} and summarize its status or any failure logs.`
       );
-      Alert.alert('Codedock Copilot', reply);
+      setCopilotReply(reply);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      Alert.alert('Copilot Error', msg);
+      toast.error('Copilot Error', { description: msg });
     } finally {
       setDiagnosingId(null);
     }
@@ -54,23 +66,30 @@ export default function DeploymentsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} />
+      ) : isError && deployments.length === 0 ? (
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Could not load deployments.'}
+          onRetry={() => void refetch()}
+        />
       ) : (
-        <FlatList
+        <FlashList
           data={deployments}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => {
+                void refetch();
+              }}
               tintColor={colors.primary}
             />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                No deployment history found.
-              </Text>
-            </View>
+            <EmptyState
+              icon="rocket-launch-outline"
+              title="No deployments yet"
+              description="Deployment history will appear here once you ship a service."
+            />
           }
           renderItem={({ item }) => {
             const status = formatStatus(item.status);
@@ -134,6 +153,18 @@ export default function DeploymentsScreen() {
           }}
         />
       )}
+
+      <AppSheet
+        visible={copilotReply !== null}
+        onClose={() => setCopilotReply(null)}
+        title="Codedock Copilot"
+        icon="robot-outline"
+        showClose
+      >
+        <ScrollView style={{ maxHeight: 340 }}>
+          <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21 }}>{copilotReply}</Text>
+        </ScrollView>
+      </AppSheet>
     </View>
   );
 }

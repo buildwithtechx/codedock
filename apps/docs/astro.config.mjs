@@ -1,10 +1,16 @@
 // @ts-check
 
+import cloudflare from "@astrojs/cloudflare";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
   site: "https://docs.codedock.run",
+  session: false,
+  adapter: cloudflare({
+    prerenderEnvironment: "node",
+    imageService: "passthrough",
+  }),
   redirects: {
     "/tutorial": "/getting-started/tutorial",
     "/admin": "/operations/admin",

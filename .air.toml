@@ -2,9 +2,9 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/main.exe ./cmd/codedockd"
+  cmd = "go build -o ./tmp/main.exe ./backend/cmd/codedockd"
   entrypoint = ["./tmp/main.exe"]
-  include_dir = ["cmd", "internal"]
+  include_dir = ["backend", "types"]
   include_ext = ["go", "tpl", "tmpl", "html"]
   exclude_dir = ["tmp", "bin", "data", "dist", "build", "node_modules", ".git"]
   exclude_file = []

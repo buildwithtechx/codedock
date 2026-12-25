@@ -1,4 +1,7 @@
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import { useServersQuery } from '@/hooks/useServers';
 import { useAppStore } from '@/store/useAppStore';
 import { useAppTheme } from '@/theme';
@@ -7,7 +10,14 @@ import { formatStatus } from '@/utils';
 export default function ServersScreen() {
   const { colors } = useAppTheme();
   const { connection } = useAppStore();
-  const { data: servers = [], isLoading, isRefetching, refetch } = useServersQuery();
+  const {
+    data: servers = [],
+    isLoading,
+    isError,
+    error,
+    isRefetching,
+    refetch,
+  } = useServersQuery();
 
   if (!connection) {
     return (
@@ -24,23 +34,30 @@ export default function ServersScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} />
+      ) : isError && servers.length === 0 ? (
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Could not load servers.'}
+          onRetry={() => void refetch()}
+        />
       ) : (
-        <FlatList
+        <FlashList
           data={servers}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => {
+                void refetch();
+              }}
               tintColor={colors.primary}
             />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                No servers connected to this instance.
-              </Text>
-            </View>
+            <EmptyState
+              icon="server-network-off"
+              title="No servers connected"
+              description="Connect a server from your Codedock dashboard to monitor it here."
+            />
           }
           renderItem={({ item }) => {
             const status = formatStatus(item.status);

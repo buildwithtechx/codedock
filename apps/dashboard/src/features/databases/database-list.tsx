@@ -1,15 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { Database } from 'lucide-react';
 import { Badge } from '@codedock/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@codedock/ui/card';
-import type { GetDatabasesResponse } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
+import { useListDatabases } from '#/hooks/use-databases';
 
 export function DatabaseList() {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['databases'],
-    queryFn: () => apiClient.get<GetDatabasesResponse>('/databases'),
-  });
+  const { data, isLoading, error } = useListDatabases();
 
   if (isLoading) {
     return <div className="animate-pulse p-4 text-muted-foreground">Loading databases...</div>;

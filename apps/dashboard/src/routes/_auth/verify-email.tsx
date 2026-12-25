@@ -1,11 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { CheckCircle, Loader2, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { AuthPageFrame } from '#/features/auth';
-import { apiClient } from '#/lib/api-client';
+import { useVerifyEmail } from '#/hooks/use-auth';
 
 export const Route = createFileRoute('/_auth/verify-email')({
   component: VerifyEmailPage,
@@ -17,31 +16,28 @@ function VerifyEmailPage() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'idle'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
-  const verifyMutation = useMutation({
-    mutationFn: async (t: string) => {
-      return apiClient.post('/auth/email/verify', { token: t });
-    },
-    onSuccess: () => {
-      setStatus('success');
-      toast.success('Email verified successfully!');
-      setTimeout(() => {
-        navigate({ to: '/' });
-      }, 2000);
-    },
-    onError: (error: any) => {
-      setStatus('error');
-      setErrorMessage(
-        error.response?.data?.error || 'Verification failed. The token may be invalid or expired.'
-      );
-    },
-  });
+  const verifyMutation = useVerifyEmail();
 
   useEffect(() => {
     if (token && status === 'idle') {
       setStatus('loading');
-      verifyMutation.mutate(token);
+      verifyMutation.mutate(token, {
+        onSuccess: () => {
+          setStatus('success');
+          toast.success('Email verified successfully!');
+          setTimeout(() => {
+            navigate({ to: '/' });
+          }, 2000);
+        },
+        onError: (error: Error) => {
+          setStatus('error');
+          setErrorMessage(
+            error.message || 'Verification failed. The token may be invalid or expired.'
+          );
+        },
+      });
     }
-  }, [token, status, verifyMutation]);
+  }, [token, status, verifyMutation, navigate]);
 
   if (!token) {
     return (

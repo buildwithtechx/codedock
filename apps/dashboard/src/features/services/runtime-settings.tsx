@@ -1,11 +1,15 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import type { BaseResponse } from '#/interfaces/base';
-import type { Cluster } from '#/interfaces/clusters';
-import { apiClient } from '#/lib/api-client';
+import {
+  useApplyRuntime,
+  useReviewRuntime,
+  useRuntimeOperation,
+  useServiceRuntime,
+} from '#/hooks/use-apps';
+import { useRuntimeClusters } from '#/hooks/use-clusters';
+import { useListRegistries } from '#/hooks/use-registries';
 import { BareRuntimeFields } from './bare-runtime-fields';
 import { RuntimeStatus } from './runtime-status';
 import type { RuntimeReview, RuntimeTarget, ServiceRuntime } from './runtime-types';
@@ -18,59 +22,20 @@ export function RuntimeSettings({
   serviceId: string;
   projectId: string;
 }) {
-  const runtime = useQuery({
-    queryKey: ['service-runtime', serviceId],
-    queryFn: () => apiClient.get<BaseResponse<ServiceRuntime>>(`/apps/${serviceId}/runtime`),
-    refetchInterval: 3000,
-  });
-  const clusters = useQuery({
-    queryKey: ['runtime-clusters', projectId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<Cluster[]>>(`/projects/${projectId}/runtime-clusters`),
-  });
+  const runtime = useServiceRuntime<ServiceRuntime>(serviceId, 3000);
+  const clusters = useRuntimeClusters(projectId);
   const [draft, setDraft] = useState<RuntimeTarget>();
-  const registries = useQuery({
-    queryKey: ['runtime-registries', projectId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<{ id: string; registryUrl: string }[]>>(
-        `/projects/${projectId}/registries`
-      ),
-  });
+  const registries = useListRegistries(projectId);
   const [review, setReview] = useState<RuntimeReview>();
   const target = draft ?? runtime.data?.data.target ?? { kind: 'docker', nodeIds: [], volumes: [] };
   const update = (changes: Partial<RuntimeTarget>) => {
     setDraft({ ...target, ...changes });
     setReview(undefined);
   };
-  const prepare = useMutation({
-    mutationFn: () =>
-      apiClient.post<BaseResponse<RuntimeReview>>(`/apps/${serviceId}/runtime/review`, {
-        target,
-        revision: runtime.data?.data.revision,
-      }),
-    onSuccess: (result) => setReview(result.data),
-  });
-  const operation = useQuery({
-    queryKey: ['runtime-operation', serviceId, review?.operation.id],
-    queryFn: () =>
-      apiClient.get<BaseResponse<{ status: string; error: string }>>(
-        `/apps/${serviceId}/runtime/operation?operationId=${review?.operation.id}`
-      ),
-    enabled: !!review,
-    refetchInterval: 1500,
-  });
+  const prepare = useReviewRuntime<RuntimeReview>(serviceId);
+  const operation = useRuntimeOperation(serviceId, review?.operation.id);
   const current = operation.data?.data;
-  const apply = useMutation({
-    mutationFn: () =>
-      apiClient.post(`/apps/${serviceId}/runtime/apply`, {
-        operationId: review?.operation.id,
-        confirmation: review?.confirmation,
-      }),
-    onSuccess: () => {
-      void runtime.refetch();
-      void operation.refetch();
-    },
-  });
+  const apply = useApplyRuntime(serviceId);
   const error =
     runtime.error ??
     clusters.error ??
@@ -143,7 +108,7 @@ export function RuntimeSettings({
             onChange={(event) => update({ registryId: event.target.value })}
           >
             <option value="">Use application's existing registry</option>
-            {registries.data?.data.map((registry) => (
+            {registries.data?.map((registry) => (
               <option key={registry.id} value={registry.id}>
                 {registry.registryUrl}
               </option>
@@ -188,7 +153,12 @@ export function RuntimeSettings({
       )}
       <Button
         disabled={!runtime.data || prepare.isPending || apply.isPending}
-        onClick={() => prepare.mutate()}
+        onClick={() =>
+          prepare.mutate(
+            { target, revision: runtime.data?.data.revision },
+            { onSuccess: (result) => setReview(result.data) }
+          )
+        }
       >
         Review destination
       </Button>
@@ -203,7 +173,12 @@ export function RuntimeSettings({
               (current?.status !== undefined && current.status !== 'REVIEWED') ||
               Date.now() / 1000 >= review.operation.expiresAt
             }
-            onClick={() => apply.mutate()}
+            onClick={() =>
+              apply.mutate({
+                operationId: review.operation.id,
+                confirmation: review.confirmation,
+              })
+            }
           >
             Apply reviewed destination
           </Button>

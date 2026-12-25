@@ -1,15 +1,10 @@
+import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { AppCard } from '@/components/AppCard';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { ProjectCard } from '@/components/ProjectCard';
 import { useProjectsQuery } from '@/hooks/useProjects';
@@ -28,6 +23,8 @@ export default function WorkloadsScreen() {
   const {
     data: projects = [],
     isLoading: loadingProjects,
+    isError: errorProjects,
+    error: projectsError,
     isRefetching: refetchingProjects,
     refetch: refetchProjects,
   } = useProjectsQuery();
@@ -35,6 +32,8 @@ export default function WorkloadsScreen() {
   const {
     data: allApps = [],
     isLoading: loadingApps,
+    isError: errorApps,
+    error: appsError,
     isRefetching: refetchingApps,
     refetch: refetchApps,
   } = useAppsQuery();
@@ -144,8 +143,15 @@ export default function WorkloadsScreen() {
       {activeTab === 'projects' ? (
         loadingProjects ? (
           <ActivityIndicator style={{ marginTop: 32 }} color={colors.primary} />
+        ) : errorProjects && projects.length === 0 ? (
+          <ErrorState
+            message={
+              projectsError instanceof Error ? projectsError.message : 'Could not load projects.'
+            }
+            onRetry={() => void refetchProjects()}
+          />
         ) : (
-          <FlatList
+          <FlashList
             data={projects}
             keyExtractor={(item) => item.id}
             refreshControl={
@@ -156,11 +162,11 @@ export default function WorkloadsScreen() {
               />
             }
             ListEmptyComponent={
-              <View style={styles.center}>
-                <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                  No projects found on this instance.
-                </Text>
-              </View>
+              <EmptyState
+                icon="folder-outline"
+                title="No projects yet"
+                description="No projects were found on this Codedock instance."
+              />
             }
             renderItem={({ item }) => (
               <ProjectCard project={item} onPress={() => onSelectProject(item)} />
@@ -169,8 +175,13 @@ export default function WorkloadsScreen() {
         )
       ) : loadingApps ? (
         <ActivityIndicator style={{ marginTop: 32 }} color={colors.primary} />
+      ) : errorApps && displayedApps.length === 0 ? (
+        <ErrorState
+          message={appsError instanceof Error ? appsError.message : 'Could not load apps.'}
+          onRetry={() => void refetchApps()}
+        />
       ) : (
-        <FlatList
+        <FlashList
           data={displayedApps}
           keyExtractor={(item) => item.id}
           refreshControl={
@@ -181,9 +192,17 @@ export default function WorkloadsScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>No apps found.</Text>
-            </View>
+            <EmptyState
+              icon="cube-outline"
+              title="No apps found"
+              description={
+                selectedProject
+                  ? `No applications in ${selectedProject.name}.`
+                  : 'Deploy an app from your Codedock dashboard to see it here.'
+              }
+              actionLabel={selectedProject ? 'Show all apps' : undefined}
+              onAction={selectedProject ? () => setSelectedProject(null) : undefined}
+            />
           }
           renderItem={({ item }) => <AppCard app={item} onPress={() => onSelectApp(item)} />}
         />

@@ -1,4 +1,5 @@
 ---
+
 title: Configuration
 description: Server settings, environment variables, custom domains, notifications, and email configuration.
 ---

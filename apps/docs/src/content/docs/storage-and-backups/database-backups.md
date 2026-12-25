@@ -1,4 +1,5 @@
 ---
+
 title: Database Backups
 description: Configure backup schedules, S3 destinations and recovery checks.
 ---
@@ -15,14 +16,14 @@ Destination creation is separate from provisioning an object-storage server. The
 
 Select the target database or volume. Set `backupEnabled`, a cron `schedule`, timeout and retention settings. Set `timezone` to an IANA location such as `Africa/Lagos`; the scheduler applies it to five-field, six-field and descriptor schedules. Without a configured zone or an inline `CRON_TZ` or `TZ`, the control plane time zone applies. An inline `CRON_TZ` or `TZ` must match the configured zone when both are supplied. To upload off-server, enable `s3Enabled` and choose `s3DestinationId`. Keep local copies unless you intentionally enable `disableLocal` and have verified the remote recovery path.
 
-| Field | Purpose |
-| --- | --- |
-| `schedule` | Cron expression, for example `0 2 * * *` |
-| `timezone` | IANA time zone applied to scheduling |
-| `timeout` | Execution timeout |
-| `retentionDays` | Retention window |
-| `maxBackups` | Maximum retained record count |
-| `maxStorageGb` | Storage limit in the create configuration payload |
+| Field           | Purpose                                           |
+| --------------- | ------------------------------------------------- |
+| `schedule`      | Cron expression, for example `0 2 * * *`          |
+| `timezone`      | IANA time zone applied to scheduling              |
+| `timeout`       | Execution timeout                                 |
+| `retentionDays` | Retention window                                  |
+| `maxBackups`    | Maximum retained record count                     |
+| `maxStorageGb`  | Storage limit in the create configuration payload |
 
 The scheduler uses the configured cron expression. Daily, weekly and monthly presets are not separate fixed retention guarantees.
 
@@ -43,6 +44,7 @@ Database backups and volume archives do not replace a backup of Codedock's Postg
 ## Dashboard layout and management
 
 The Backups dashboard uses a summary-first stacked layout:
+
 - A compact storage summary header leads the view with total volume, snapshot count, and active destination metrics.
 - Below the summary, full-width destination history and destination cards display recent executions and configurations.
 - On smaller viewports, history entries stack gracefully while preserving dates, file sizes, payload indicators, and restore/detail actions.

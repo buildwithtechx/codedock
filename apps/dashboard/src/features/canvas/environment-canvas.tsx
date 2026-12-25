@@ -1,10 +1,9 @@
 import {
-  applyNodeChanges,
   Background,
   Controls,
-  type EdgeChange,
+  type EdgeChangeset,
   type Node,
-  type NodeChange,
+  type NodeChangeset,
   ReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -38,10 +37,8 @@ export function EnvironmentCanvas({ envData }: { envData: OperationalCanvas }) {
     },
     animated: edge.kind === 'routing',
   }));
-  const onEdgesChange = (changes: EdgeChange[]) => {
-    const removed = new Set(
-      changes.filter((change) => change.type === 'remove').map((change) => change.id)
-    );
+  const onEdgesChange = (changes: EdgeChangeset) => {
+    const removed = new Set(changes.getByType('remove').map((change) => change.id));
     if (removed.size) edit.remove(removed);
   };
   return (
@@ -99,8 +96,8 @@ export function EnvironmentCanvas({ envData }: { envData: OperationalCanvas }) {
           <ReactFlow
             nodes={nodes}
             edges={edges}
-            onNodesChange={(changes: NodeChange<Node>[]) =>
-              setNodes((previous) => applyNodeChanges(changes, previous))
+            onNodesChange={(changes: NodeChangeset<Node>) =>
+              setNodes((previous) => changes.applyTo(previous))
             }
             onEdgesChange={onEdgesChange}
             onConnect={edit.connect}

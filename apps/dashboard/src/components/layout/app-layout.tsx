@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { AlertCircle, ArrowUp } from 'lucide-react';
 import type * as React from 'react';
@@ -6,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { OrganizationOnboarding } from '#/features/organizations';
-import { apiClient } from '#/lib/api-client';
+import { useResendVerificationEmail } from '#/hooks/use-auth';
 import { useAiSidebarStore } from '#/stores/ai-sidebar-store';
 import { useAuthStore } from '#/stores/auth-store';
 import { AskAiSidebar } from '../ai/ask-ai-sidebar';
@@ -15,6 +14,7 @@ import { BottomDock } from './bottom-dock';
 import { CommandPalette } from './command-palette';
 import { TopHeader } from './top-header';
 import { UpdateCenter } from './update-center';
+import { SecurityBanner } from '#/components/security/security-banner';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({
@@ -48,24 +48,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
   const [isResending, setIsResending] = useState(false);
 
-  const resendMutation = useMutation({
-    mutationFn: async () => {
-      return apiClient.post('/auth/email/resend', { email: user?.email });
-    },
-    onSuccess: () => {
-      toast.success('Verification email sent! Please check your inbox.');
-    },
-    onError: () => {
-      toast.error('Failed to send verification email. Please try again later.');
-    },
-    onSettled: () => {
-      setIsResending(false);
-    },
-  });
+  const resendMutation = useResendVerificationEmail();
 
   const handleResend = () => {
     setIsResending(true);
-    resendMutation.mutate();
+    resendMutation.mutate(user?.email, {
+      onSuccess: () => {
+        toast.success('Verification email sent! Please check your inbox.');
+      },
+      onError: () => {
+        toast.error('Failed to send verification email. Please try again later.');
+      },
+      onSettled: () => {
+        setIsResending(false);
+      },
+    });
   };
 
   return (
@@ -108,6 +105,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </Button>
               </div>
             )}
+            <SecurityBanner />
             {children}
             <div className="mt-8 flex justify-center pb-8">
               <button

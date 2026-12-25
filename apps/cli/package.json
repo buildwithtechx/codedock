@@ -55,7 +55,7 @@
   "scripts": {
     "prepack": "node scripts/stage-sdk.mjs",
     "postinstall": "node ./install.js",
-    "test": "node --test lib.test.js"
+    "test": "node --test tests/lib.test.js"
   },
   "keywords": [
     "codedock",

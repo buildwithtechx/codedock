@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { canvasService } from '#/services/canvas';
 import { useOrganizationStore } from '#/stores/organization-store';
 
-export const useListCanvasSummaries = () => {
+export const useListCanvasSummaries = (enabled = true) => {
   const activeOrganizationId = useOrganizationStore((state) => state.activeOrganizationId);
 
   return useQuery({
     queryKey: ['canvas', 'listCanvasSummaries', activeOrganizationId],
     queryFn: () => canvasService.listCanvasSummaries(activeOrganizationId),
-    enabled: Boolean(activeOrganizationId),
+    enabled: Boolean(activeOrganizationId) && enabled,
   });
 };
 
@@ -47,6 +47,25 @@ export const useExecuteResourceAction = () => {
   return useMutation({
     mutationFn: ({ path, operation }: { path: string; operation: string }) =>
       canvasService.executeAction(path, operation),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['canvas'] });
+    },
+  });
+};
+
+export const useGetCanvasResourceDetails = (nodeId: string, path: string) => {
+  return useQuery({
+    queryKey: ['canvas-resource', nodeId],
+    queryFn: () => canvasService.getResourceDetails(path),
+    enabled: Boolean(path),
+  });
+};
+
+export const useUpdateCanvasDependencies = (envId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { revision?: string; dependencies?: unknown[] }) =>
+      canvasService.updateDependencies(envId, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['canvas'] });
     },

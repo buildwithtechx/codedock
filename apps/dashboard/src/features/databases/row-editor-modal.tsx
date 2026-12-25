@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -14,7 +13,7 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { apiClient } from '#/lib/api-client';
+import { useInsertTableRow, useUpdateTableRow } from '#/hooks/use-databases';
 
 interface RowEditorModalProps {
   isOpen: boolean;
@@ -34,8 +33,10 @@ export function RowEditorModal({
   initialData,
 }: RowEditorModalProps) {
   const [formData, setFormData] = useState<Record<string, string>>({});
-  const queryClient = useQueryClient();
+  const insertRow = useInsertTableRow();
+  const updateRow = useUpdateTableRow();
   const isEditing = !!initialData;
+  const isPending = insertRow.isPending || updateRow.isPending;
 
   useEffect(() => {
     if (isOpen) {
@@ -47,29 +48,25 @@ export function RowEditorModal({
     }
   }, [isOpen, initialData, columns]);
 
-  const saveRow = useMutation({
-    mutationFn: async (data: Record<string, string>) => {
-      if (isEditing && initialData) {
-        return apiClient.put(`/databases/${databaseId}/data/${tableName}`, {
-          keys: initialData,
-          data: data,
-        });
-      }
-      return apiClient.post(`/databases/${databaseId}/data/${tableName}`, data);
-    },
-    onSuccess: () => {
-      toast.success(isEditing ? 'Row updated successfully' : 'Row added successfully');
-      queryClient.invalidateQueries({ queryKey: ['table-data', databaseId, tableName] });
-      onClose();
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to save row');
-    },
-  });
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    saveRow.mutate(formData);
+    const callbacks = {
+      onSuccess: () => {
+        toast.success(isEditing ? 'Row updated successfully' : 'Row added successfully');
+        onClose();
+      },
+      onError: (error: Error) => {
+        toast.error(error.message || 'Failed to save row');
+      },
+    };
+    if (isEditing && initialData) {
+      updateRow.mutate(
+        { id: databaseId, table: tableName, payload: { keys: initialData, data: formData } },
+        callbacks
+      );
+      return;
+    }
+    insertRow.mutate({ id: databaseId, table: tableName, payload: formData }, callbacks);
   };
 
   return (
@@ -103,8 +100,8 @@ export function RowEditorModal({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saveRow.isPending}>
-              {saveRow.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save changes
             </Button>
           </DialogFooter>

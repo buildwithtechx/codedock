@@ -12,13 +12,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 export type ChannelKind =
-  | 'email'
-  | 'webhook'
-  | 'slack'
-  | 'discord'
-  | 'msteams'
-  | 'telegram'
-  | 'expo';
+  'email' | 'webhook' | 'slack' | 'discord' | 'msteams' | 'telegram' | 'expo';
 
 interface ChannelChoice {
   id: ChannelKind;

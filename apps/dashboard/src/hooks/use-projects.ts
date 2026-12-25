@@ -13,11 +13,11 @@ export const useListProjects = (params?: { page?: number; limit?: number }) => {
   });
 };
 
-export const useGetProject = (id: string) => {
+export const useGetProject = (id: string, enabled = true) => {
   return useQuery({
     queryKey: ['projects', 'getProject', id].filter(Boolean),
     queryFn: () => projectsService.getProject(id),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && enabled,
   });
 };
 
@@ -207,5 +207,32 @@ export const useUpdateRollbackSettings = () => {
       });
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
     },
+  });
+};
+
+export const useMigrateCommandEnv = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      projectId: string;
+      environment: string;
+      serviceId?: string;
+      commands: Record<string, string>;
+    }) =>
+      projectSettingsService.migrateCommandEnv(payload.projectId, {
+        environment: payload.environment,
+        serviceId: payload.serviceId,
+        commands: payload.commands,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+};
+
+export const useInspectRepository = <T>(projectId: string) => {
+  return useMutation({
+    mutationFn: (payload: { repositoryUrl: string; branch?: string; rootDirectory?: string }) =>
+      projectSettingsService.inspectRepository<T>(projectId, payload),
   });
 };

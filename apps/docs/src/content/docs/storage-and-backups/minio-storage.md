@@ -1,4 +1,5 @@
 ---
+
 title: MinIO Destinations
 description: Connect an existing MinIO bucket as an S3-compatible backup destination.
 ---
@@ -15,15 +16,15 @@ The S3 endpoint must be reachable from the control plane. A Docker service name 
 
 In backup destination settings, provide:
 
-| Setting | Value |
-| --- | --- |
-| Name | A recognizable label |
-| Provider | MinIO / S3-compatible |
-| Endpoint | Your reachable S3 API endpoint, including scheme |
-| Bucket | The existing backup bucket |
-| Region | The region configured for your instance |
-| Access key and secret | Credentials authorized for backup objects |
-| Path prefix | Optional object-key folder, applied to new uploads |
+| Setting               | Value                                              |
+| --------------------- | -------------------------------------------------- |
+| Name                  | A recognizable label                               |
+| Provider              | MinIO / S3-compatible                              |
+| Endpoint              | Your reachable S3 API endpoint, including scheme   |
+| Bucket                | The existing backup bucket                         |
+| Region                | The region configured for your instance            |
+| Access key and secret | Credentials authorized for backup objects          |
+| Path prefix           | Optional object-key folder, applied to new uploads |
 
 Verify the destination, select it in a backup configuration, enable S3 uploads and trigger a test. Download and restore a record before relying on it.
 

@@ -1,4 +1,5 @@
 ---
+
 title: CLI Reference
 description: Separate the remote client, daemon commands and installer host wrapper.
 ---
@@ -18,22 +19,22 @@ codedock apps secrets set PORT=3000 --project PROJECT_ID
 codedock db create --project PROJECT_ID --environment ENVIRONMENT_ID --name primary --engine postgres
 ```
 
-| Command | Registered subcommands / argument |
-| --- | --- |
-| `login`, `logout`, `me` | Account and saved client configuration (`whoami` aliases `me`) |
-| `status` | Service ID |
-| `servers` | `list`, `create`, `delete` |
-| `projects` | `list`, `create`, `destroy`, `routing protection` (`list`, `protect`, `unlock`, `revoke`, `retry`) |
-| `environments`, `env` | `list`, `create`, `destroy`; the `env` alias manages environments, not variables |
-| `apps` | `list`, `create`, `destroy`, plus `secrets`, `domains`, `deployments` and `logs` |
-| `apps secrets` | `list`, `set`; project variable operations |
-| `db` | `list`, `create`, `destroy`, `import`, `backups` |
-| `db backups` | `list`, `create`, `trigger`, `history` |
-| `compose` | `analyze`, `deploy` |
-| `deploy` | Local path or existing service ID |
-| `mcp` | `serve`, `status`, `tools`; stdio JSON-RPC 2.0 MCP bridge and tool catalogue |
-| `ai` | `ask`, `confirm`; query the instance-aware Codedock AI Copilot and approve pending actions |
-| `version` | Binary version |
+| Command                 | Registered subcommands / argument                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `login`, `logout`, `me` | Account and saved client configuration (`whoami` aliases `me`)                                     |
+| `status`                | Service ID                                                                                         |
+| `servers`               | `list`, `create`, `delete`                                                                         |
+| `projects`              | `list`, `create`, `destroy`, `routing protection` (`list`, `protect`, `unlock`, `revoke`, `retry`) |
+| `environments`, `env`   | `list`, `create`, `destroy`; the `env` alias manages environments, not variables                   |
+| `apps`                  | `list`, `create`, `destroy`, plus `secrets`, `domains`, `deployments` and `logs`                   |
+| `apps secrets`          | `list`, `set`; project variable operations                                                         |
+| `db`                    | `list`, `create`, `destroy`, `import`, `backups`                                                   |
+| `db backups`            | `list`, `create`, `trigger`, `history`                                                             |
+| `compose`               | `analyze`, `deploy`                                                                                |
+| `deploy`                | Local path or existing service ID                                                                  |
+| `mcp`                   | `serve`, `status`, `tools`; stdio JSON-RPC 2.0 MCP bridge and tool catalogue                       |
+| `ai`                    | `ask`, `confirm`; query the instance-aware Codedock AI Copilot and approve pending actions         |
+| `version`               | Binary version                                                                                     |
 
 Use `codedock COMMAND --help` for resource flags. See [Compose import](/deployments/compose/) before using the Compose commands.
 
@@ -41,19 +42,19 @@ Use `codedock COMMAND --help` for resource flags. See [Compose import](/deployme
 
 The daemon binary starts the server with no command or with `serve`. It also provides direct server-side management using the configured data directory and Docker access.
 
-| Command | Purpose |
-| --- | --- |
-| `serve` | Start the server |
-| `setup` | Interactive setup |
-| `reset-password` | Reset administrator credentials |
-| `config` | Configuration workflow |
-| `deploy` | Git URL, `--image`, `--template` or `--archive` workflow |
-| `restart` | Restart the control-plane container |
-| `backup` | Create a control-plane data archive |
-| `restore FILE` | Restore a control-plane archive |
-| `diagnostics` | Server diagnostics |
-| `mcp` | MCP stdio integration |
-| `version` | Binary version |
+| Command          | Purpose                                                  |
+| ---------------- | -------------------------------------------------------- |
+| `serve`          | Start the server                                         |
+| `setup`          | Interactive setup                                        |
+| `reset-password` | Reset administrator credentials                          |
+| `config`         | Configuration workflow                                   |
+| `deploy`         | Git URL, `--image`, `--template` or `--archive` workflow |
+| `restart`        | Restart the control-plane container                      |
+| `backup`         | Create a control-plane data archive                      |
+| `restore FILE`   | Restore a control-plane archive                          |
+| `diagnostics`    | Server diagnostics                                       |
+| `mcp`            | MCP stdio integration                                    |
+| `version`        | Binary version                                           |
 
 Direct resource commands use a colon, not the remote client's space-separated syntax:
 

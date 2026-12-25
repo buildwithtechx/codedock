@@ -23,17 +23,21 @@ WORKDIR /src
 
 RUN apk add --no-cache git ca-certificates tzdata
 
-COPY go.mod go.sum ./
-RUN go mod download
+COPY go.work ./
+COPY apps/dashboard/go.mod ./apps/dashboard/
+COPY types/go.mod ./types/
+COPY cli/go.mod cli/go.sum ./cli/
+COPY backend/go.mod backend/go.sum ./backend/
+RUN cd backend && go mod download
 
-COPY db/ ./db/
-COPY cmd/ ./cmd/
-COPY internal/ ./internal/
-COPY apps/dashboard/*.go ./apps/dashboard/
+COPY .codedock.json ./
+COPY types/ ./types/
+COPY backend/ ./backend/
+COPY apps/dashboard/embed.go ./apps/dashboard/
 COPY --from=dashboard-builder /app/apps/dashboard/dist ./apps/dashboard/dist
 
 ARG VERSION=dev
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s -X main.codedockVersion=${VERSION}" -o /codedockd ./cmd/codedockd
+RUN cd backend && CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s -X codedock/backend/internal/version.Version=${VERSION}" -o /codedockd ./cmd/codedockd
 
 FROM alpine:3.21 AS production
 WORKDIR /codedock

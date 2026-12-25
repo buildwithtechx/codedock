@@ -12,7 +12,7 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { apiClient } from '#/lib/api-client';
+import { useEmptyServiceVolume } from '#/hooks/use-apps';
 
 export interface EmptyVolumeDialogProps {
   serviceId: string;
@@ -36,27 +36,27 @@ export function EmptyVolumeDialog({
   onSuccess,
 }: EmptyVolumeDialogProps) {
   const [confirmation, setConfirmation] = useState('');
-  const [busy, setBusy] = useState(false);
+  const emptyVolume = useEmptyServiceVolume(serviceId);
   const inputId = useId();
+  const busy = emptyVolume.isPending;
 
   const isConfirmed = confirmation.trim() === serviceName.trim();
 
-  const handleReset = async (e: React.FormEvent) => {
+  const handleReset = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isConfirmed || busy) return;
 
-    setBusy(true);
-    try {
-      await apiClient.post(`/apps/${serviceId}/volumes/${volumeId}/empty`);
-      toast.success('Volume reset to fresh storage. Previous volume retained safely.');
-      onOpenChange(false);
-      setConfirmation('');
-      onSuccess?.();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to empty storage volume');
-    } finally {
-      setBusy(false);
-    }
+    emptyVolume.mutate(volumeId, {
+      onSuccess: () => {
+        toast.success('Volume reset to fresh storage. Previous volume retained safely.');
+        onOpenChange(false);
+        setConfirmation('');
+        onSuccess?.();
+      },
+      onError: (err: Error) => {
+        toast.error(err?.message || 'Failed to empty storage volume');
+      },
+    });
   };
 
   return (

@@ -1,4 +1,5 @@
 ---
+
 title: Projects API
 description: Current project and environment routes and request fields.
 ---
@@ -18,24 +19,24 @@ curl "$CODEDOCK_URL/api/projects?organizationId=$ORGANIZATION_ID"   -H "Authoriz
 `POST /api/projects` accepts the project request, including `name`, optional `description`, `organizationId`, `serverId`, `environmentName` and `environmentType`. Other source-related fields are defined in the current [project DTO](https://github.com/buildwithtechx/codedock/blob/main/internal/models/project.go).
 
 ```json
-{"name":"My API","description":"Application stack","organizationId":"ORG_ID"}
+{ "name": "My API", "description": "Application stack", "organizationId": "ORG_ID" }
 ```
 
 If omitted for an authenticated user, the organization can be resolved to their default organization. Account limits can affect creation.
 
 ## Project operations
 
-| Method | Path | Requirement |
-| --- | --- | --- |
-| GET | `/api/projects/:id` | Project access |
-| DELETE | `/api/projects/:id` | Project owner |
-| GET | `/api/projects/:id/environments` | Project access |
-| POST | `/api/projects/:id/environments` | Project administrator |
-| GET | `/api/projects/:id/apps` | Project access |
-| GET | `/api/projects/:id/services` | Alias for app listing |
-| GET | `/api/projects/:id/deployments` | Project access |
-| POST | `/api/projects/:id/deploy` | Project administrator |
-| GET | `/api/projects/:id/summary` | Canvas summary |
+| Method | Path                             | Requirement           |
+| ------ | -------------------------------- | --------------------- |
+| GET    | `/api/projects/:id`              | Project access        |
+| DELETE | `/api/projects/:id`              | Project owner         |
+| GET    | `/api/projects/:id/environments` | Project access        |
+| POST   | `/api/projects/:id/environments` | Project administrator |
+| GET    | `/api/projects/:id/apps`         | Project access        |
+| GET    | `/api/projects/:id/services`     | Alias for app listing |
+| GET    | `/api/projects/:id/deployments`  | Project access        |
+| POST   | `/api/projects/:id/deploy`       | Project administrator |
+| GET    | `/api/projects/:id/summary`      | Canvas summary        |
 
 Environment creation fields are defined by the [environment handler](https://github.com/buildwithtechx/codedock/blob/main/internal/handlers/projects/environment.go). Delete an environment with `DELETE /api/environments/:id` after reviewing its resources.
 

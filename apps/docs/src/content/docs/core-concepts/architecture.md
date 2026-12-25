@@ -1,4 +1,5 @@
 ---
+
 title: Architecture
 description: How Codedock coordinates the control plane, Docker, Traefik, BuildKit, services, databases, backups, and migrations.
 ---

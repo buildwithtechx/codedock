@@ -49,7 +49,14 @@ export const databasesService = {
     }
   },
 
-  createDatabase: async (payload: CreateDatabaseRequest): Promise<CreateDatabaseResponse> => {
+  createDatabase: async (
+    payload: CreateDatabaseRequest & {
+      port?: number;
+      volumePath?: string;
+      customArgs?: string;
+      logicalReplication?: boolean;
+    }
+  ): Promise<CreateDatabaseResponse> => {
     try {
       return await apiClient.post<CreateDatabaseResponse>('/databases', payload);
     } catch (error) {
@@ -191,6 +198,85 @@ export const databasesService = {
   ): Promise<BaseResponse<void>> => {
     try {
       return await apiClient.post<BaseResponse<void>>(`/databases/${id}/import`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  updateDatabase: async (id: string, payload: Record<string, unknown>): Promise<void> => {
+    try {
+      await apiClient.put(`/databases/${id}`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  listRedisKeys: async <T = unknown>(id: string, pattern = '*'): Promise<T[]> => {
+    try {
+      const response = await apiClient.get<BaseResponse<T[]>>(
+        `/databases/${id}/redis/keys?pattern=${encodeURIComponent(pattern)}`
+      );
+      return response.data ?? [];
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  deleteRedisKey: async (id: string, key: string): Promise<void> => {
+    try {
+      await apiClient.delete(`/databases/${id}/redis/keys/${encodeURIComponent(key)}`);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  importFromUrl: async (
+    id: string,
+    payload: { sourceUrl: string }
+  ): Promise<BaseResponse<void>> => {
+    try {
+      return await apiClient.post<BaseResponse<void>>(`/databases/${id}/import`, payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getSchemaNames: async (id: string): Promise<{ tables: string[] }> => {
+    try {
+      const response = await apiClient.get<BaseResponse<Array<{ name: string }>>>(
+        `/databases/${id}/schemas`
+      );
+      return { tables: (response.data ?? []).map((schema) => schema.name) };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  getTableDataPage: async (
+    id: string,
+    table: string,
+    page: number,
+    limit = 50
+  ): Promise<{ rows: Record<string, unknown>[]; columns: string[]; rowCount: number }> => {
+    try {
+      const safePage = Math.max(1, page);
+      const offset = (safePage - 1) * limit;
+      const params = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+      });
+      const response = await apiClient.get<
+        BaseResponse<{
+          rows?: Record<string, unknown>[];
+          columns?: string[];
+          rowCount?: number;
+        }>
+      >(`/databases/${id}/data/${encodeURIComponent(table)}?${params.toString()}`);
+      const payload = response.data;
+      const rows = payload?.rows ?? [];
+      const columns = payload?.columns ?? [];
+      const rowCount = payload?.rowCount ?? rows.length;
+      return { rows, columns, rowCount };
     } catch (error) {
       throw handleApiError(error);
     }

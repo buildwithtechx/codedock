@@ -192,6 +192,14 @@ export const systemService = {
     }
   },
 
+  importSystemDuringSetup: async (payload: FormData): Promise<void> => {
+    try {
+      await apiClient.post('/system/setup/import', payload);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
   restartSystem: async (): Promise<void> => {
     try {
       await apiClient.post('/system/restart');

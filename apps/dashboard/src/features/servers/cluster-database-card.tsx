@@ -1,9 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
+import { useClusterDatabaseBackups, useClusterDatabaseCredentials } from '#/hooks/use-clusters';
 import type { ClusterDatabase, DatabaseAction } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
 export function ClusterDatabaseCard({
   projectId,
   record,
@@ -14,24 +12,8 @@ export function ClusterDatabaseCard({
   onAction: (action: DatabaseAction) => void;
 }) {
   const [showBackups, setShowBackups] = useState(false);
-  const endpoint = `/projects/${projectId}/clusters/${record.clusterId}/databases/${record.id}`;
-  const credentials = useMutation({
-    mutationFn: () =>
-      apiClient.get<
-        BaseResponse<{ username: string; password: string; host: string; port: number }>
-      >(`${endpoint}/credentials`),
-  });
-  const backups = useQuery({
-    queryKey: ['cluster-database-backups', record.id],
-    queryFn: () =>
-      apiClient.get<
-        BaseResponse<
-          { name: string; phase: string; startedAt: string; stoppedAt: string; error: string }[]
-        >
-      >(`${endpoint}/backups`),
-    enabled: showBackups,
-    refetchInterval: showBackups ? 5000 : false,
-  });
+  const credentials = useClusterDatabaseCredentials(projectId, record.clusterId, record.id);
+  const backups = useClusterDatabaseBackups(projectId, record.clusterId, record.id, showBackups);
   return (
     <article className="space-y-2 rounded border p-3">
       <div className="flex justify-between">

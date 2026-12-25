@@ -164,3 +164,15 @@ export const useAuthorizeDevice = () => {
       authService.authorizeDevice(userCode, action),
   });
 };
+
+export const useResendVerificationEmail = () => {
+  return useMutation({
+    mutationFn: (email?: string) => authService.resendVerificationEmail(email),
+  });
+};
+
+export const useVerifyEmail = () => {
+  return useMutation({
+    mutationFn: (token: string) => authService.verifyEmail(token),
+  });
+};

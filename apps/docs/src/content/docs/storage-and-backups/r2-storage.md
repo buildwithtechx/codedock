@@ -1,4 +1,5 @@
 ---
+
 title: Cloudflare R2 Destinations
 description: Connect an R2 bucket through the S3-compatible backup destination workflow.
 ---
@@ -7,14 +8,14 @@ Create an R2 bucket and credentials with access to the required object operation
 
 ## Destination settings
 
-| Setting | Value |
-| --- | --- |
-| Endpoint | `https://ACCOUNT_ID.r2.cloudflarestorage.com` |
-| Bucket | The existing R2 bucket name |
-| Region | `auto` |
-| Access key ID | R2 S3 access key ID |
-| Secret access key | Matching R2 S3 secret |
-| Path prefix | Optional object-key folder, applied to new uploads |
+| Setting           | Value                                              |
+| ----------------- | -------------------------------------------------- |
+| Endpoint          | `https://ACCOUNT_ID.r2.cloudflarestorage.com`      |
+| Bucket            | The existing R2 bucket name                        |
+| Region            | `auto`                                             |
+| Access key ID     | R2 S3 access key ID                                |
+| Secret access key | Matching R2 S3 secret                              |
+| Path prefix       | Optional object-key folder, applied to new uploads |
 
 Use a dedicated bucket for backups. A path prefix is an object naming convention, not an access-isolation boundary; bucket policies and credentials control access.
 

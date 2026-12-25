@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { toast } from 'sonner-native';
 import { Icon } from '@/components/Icon';
 import { MobileApi } from '@/services/api';
 import { useAppStore } from '@/store/useAppStore';
@@ -27,10 +27,8 @@ export default function AppDetailsModal() {
 
   const handleAction = async (action: 'redeploy' | 'restart' | 'stop') => {
     if (!connection) {
-      Toast.show({
-        type: 'error',
-        text1: 'Authentication Error',
-        text2: 'Not connected to Codedock instance',
+      toast.error('Authentication Error', {
+        description: 'Not connected to Codedock instance',
       });
       return;
     }
@@ -39,34 +37,24 @@ export default function AppDetailsModal() {
     try {
       if (action === 'redeploy') {
         await MobileApi.redeployApp(connection.url, connection.token, selectedApp.id);
-        Toast.show({
-          type: 'success',
-          text1: 'Redeploy Triggered',
-          text2: `Queued rebuild for ${selectedApp.name}`,
+        toast.success('Redeploy Triggered', {
+          description: `Queued rebuild for ${selectedApp.name}`,
         });
       } else if (action === 'restart') {
         await MobileApi.restartApp(connection.url, connection.token, selectedApp.id);
-        Toast.show({
-          type: 'success',
-          text1: 'Restart Triggered',
-          text2: `Restarting container for ${selectedApp.name}`,
+        toast.success('Restart Triggered', {
+          description: `Restarting container for ${selectedApp.name}`,
         });
       } else if (action === 'stop') {
         await MobileApi.stopApp(connection.url, connection.token, selectedApp.id);
-        Toast.show({
-          type: 'info',
-          text1: 'Service Stopped',
-          text2: `${selectedApp.name} has been stopped`,
+        toast.info('Service Stopped', {
+          description: `${selectedApp.name} has been stopped`,
         });
       }
       router.back();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      Toast.show({
-        type: 'error',
-        text1: 'Action Failed',
-        text2: msg,
-      });
+      toast.error('Action Failed', { description: msg });
     } finally {
       setBusyAction(null);
     }

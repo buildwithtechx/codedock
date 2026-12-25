@@ -1,0 +1,8 @@
+{
+  "name": "codedock",
+  "version": "0.1.0",
+  "revision": "",
+  "buildTime": "",
+  "channel": "alpha",
+  "minGoVersion": "1.26.0"
+}

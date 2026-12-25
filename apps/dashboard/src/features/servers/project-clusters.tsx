@@ -1,18 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
+import { useProjectClusters } from '#/hooks/use-clusters';
 import type { Cluster } from '#/interfaces/clusters';
-import { apiClient } from '#/lib/api-client';
 import { ClusterDatabasePanel } from './cluster-database-panel';
 import { ClusterReviewDialog } from './cluster-review-dialog';
 
 export function ProjectClusters({ projectId }: { projectId: string }) {
-  const clusters = useQuery({
-    queryKey: ['clusters', projectId],
-    queryFn: () => apiClient.get<BaseResponse<Cluster[]>>(`/projects/${projectId}/clusters`),
-    refetchInterval: 5000,
-  });
+  const clusters = useProjectClusters(projectId);
   const [selected, setSelected] = useState<{
     cluster?: Cluster;
     action: 'install' | 'join' | 'upgrade' | 'remove' | 'recover';

@@ -115,7 +115,101 @@ export const serverService = {
   getMonitorStreamUrl: (serverId: string, options?: ServerMonitorOptions): string => {
     return getServerMonitorStreamUrl(serverId, options);
   },
+
+  scanTakeover: async (payload: TakeoverScanPayload): Promise<TakeoverScanResult> => {
+    try {
+      const fingerprint = payload.sshFingerprint.trim();
+      if (!fingerprint) {
+        throw new Error('SSH host key fingerprint is required.');
+      }
+      const res = await apiClient.post<BaseResponse<TakeoverScanResult>>('/system/takeover/scan', {
+        host: formatTakeoverHost(payload.host, payload.port),
+        sshUser: payload.sshUser,
+        sshKey: payload.sshKey,
+        sshFingerprint: fingerprint,
+        ...(payload.platform ? { platform: payload.platform } : {}),
+      });
+      const rawStack = res.data?.stack;
+      const containers = (rawStack?.containers ?? []).map((container) => ({
+        ...container,
+        ports: container.ports ?? [],
+        env: container.env ?? {},
+        volumes: container.volumes ?? [],
+        labels: container.labels ?? {},
+      }));
+      return {
+        runId: res.data?.runId ?? '',
+        stack: {
+          containers,
+          composeProjects: rawStack?.composeProjects ?? [],
+          platform: rawStack?.platform ?? 'docker',
+          host: rawStack?.host ?? '',
+        },
+      };
+    } catch (err) {
+      throw handleApiError(err);
+    }
+  },
+
+  adoptTakeover: async (payload: TakeoverAdoptPayload): Promise<void> => {
+    try {
+      await apiClient.post('/system/takeover/adopt', payload);
+    } catch (err) {
+      throw handleApiError(err);
+    }
+  },
 };
+
+export interface TakeoverScanPayload {
+  host: string;
+  port?: number;
+  sshUser: string;
+  sshKey: string;
+  sshFingerprint: string;
+  platform?: string;
+}
+
+export interface TakeoverDiscoveredContainer {
+  name: string;
+  image: string;
+  ports: string[];
+  env: Record<string, string>;
+  volumes: string[];
+  labels: Record<string, string>;
+  status: string;
+  composeProject?: string;
+}
+
+export interface TakeoverScanResult {
+  runId: string;
+  stack: {
+    containers: TakeoverDiscoveredContainer[];
+    composeProjects: string[];
+    platform: string;
+    host: string;
+  };
+}
+
+export interface TakeoverAdoptPayload {
+  runId: string;
+  projectName: string;
+  serviceNames: string[];
+  importEnv?: boolean;
+}
+
+function formatTakeoverHost(host: string, port?: number): string {
+  const trimmed = host.trim();
+  if (!trimmed || !port) return trimmed;
+  if (/^\[.+\]:\d+$/.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    return `${trimmed}:${port}`;
+  }
+  if (trimmed.includes(':') && trimmed.indexOf(':') !== trimmed.lastIndexOf(':')) {
+    return `[${trimmed}]:${port}`;
+  }
+  if (/:\d+$/.test(trimmed)) return trimmed;
+  return `${trimmed}:${port}`;
+}
 
 export interface ServerMonitorOptions {
   format?: 'stats' | 'usage';

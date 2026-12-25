@@ -16,21 +16,6 @@ interface DatabaseNetworkingProps {
 }
 
 export function DatabaseNetworking({ database }: DatabaseNetworkingProps) {
-  /*
-  const togglePublicAccess = useMutation({
-    mutationFn: async (isPublic: boolean) => {
-      return apiClient.put(`/databases/${database.id}`, { isPublic });
-    },
-    onSuccess: () => {
-      toast.success('Networking settings updated');
-      onUpdate();
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update networking settings');
-    },
-  });
-*/
-
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
     toast.success('Copied to clipboard');

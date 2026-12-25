@@ -13,7 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { toast } from 'sonner-native';
 import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { AuthModeSelector } from '@/components/AuthModeSelector';
 import { CloudNoticeCard } from '@/components/CloudNoticeCard';
@@ -21,6 +21,7 @@ import { Icon } from '@/components/Icon';
 import { ManualTokenSection } from '@/components/ManualTokenSection';
 import { DEFAULT_CLOUD_URL, MobileApi } from '@/services/api';
 import { registerForPushNotificationsAsync } from '@/services/notifications';
+import { clearQueryCache } from '@/services/queryClient';
 import { MobileStorage } from '@/services/storage';
 import { useAppStore } from '@/store/useAppStore';
 import { useAppTheme } from '@/theme';
@@ -94,6 +95,7 @@ export default function IndexAuthScreen() {
       const me = await MobileApi.getMe(targetUrl, authToken);
       const userEmail = email || me.email;
 
+      await clearQueryCache();
       await MobileStorage.saveConnection(targetUrl, authToken, userEmail, authMode);
       setConnection({
         url: targetUrl,
@@ -106,15 +108,13 @@ export default function IndexAuthScreen() {
 
       if (pushEnabled) await registerForPushNotificationsAsync(targetUrl, authToken);
 
-      Toast.show({
-        type: 'success',
-        text1: `Connected to ${authMode === 'cloud' ? 'Codedock Cloud' : 'Instance'}`,
-        text2: `Signed in as ${userEmail}`,
+      toast.success(`Connected to ${authMode === 'cloud' ? 'Codedock Cloud' : 'Instance'}`, {
+        description: `Signed in as ${userEmail}`,
       });
       router.replace('/(tabs)');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Connection failed';
-      Toast.show({ type: 'error', text1: 'Authentication Failed', text2: msg });
+      toast.error('Authentication Failed', { description: msg });
     } finally {
       setLoading(false);
     }
@@ -150,7 +150,7 @@ export default function IndexAuthScreen() {
             if (pollTimerRef.current) clearInterval(pollTimerRef.current);
             setAuthorizingDevice(false);
             WebBrowser.dismissAuthSession();
-            Toast.show({ type: 'error', text1: 'Authorization Declined' });
+            toast.error('Authorization Declined');
           }
         } catch {
           // Continue polling until timeout or success
@@ -159,7 +159,7 @@ export default function IndexAuthScreen() {
     } catch (err: unknown) {
       setAuthorizingDevice(false);
       const msg = err instanceof Error ? err.message : 'Failed to launch cloud login';
-      Toast.show({ type: 'error', text1: 'Login Error', text2: msg });
+      toast.error('Login Error', { description: msg });
     }
   };
 
@@ -167,10 +167,8 @@ export default function IndexAuthScreen() {
     const targetUrl = mode === 'cloud' ? url || DEFAULT_CLOUD_URL : url.trim();
     const cleanToken = token.trim();
     if (!targetUrl || !cleanToken) {
-      Toast.show({
-        type: 'error',
-        text1: 'Validation Error',
-        text2: !targetUrl ? 'Instance URL is required' : 'Token is required',
+      toast.error('Validation Error', {
+        description: !targetUrl ? 'Instance URL is required' : 'Token is required',
       });
       return;
     }

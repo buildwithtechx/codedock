@@ -1,4 +1,5 @@
 ---
+
 title: Data Imports
 description: Import PostgreSQL-compatible or Redis data from URLs.
 ---
@@ -7,11 +8,11 @@ Codedock data imports move data into an existing database service. Deploy the ta
 
 ## Supported Imports
 
-| Target engine | Source options | Notes |
-| --- | --- | --- |
-| PostgreSQL | Postgres URL | Uses `pg_dump` custom format and `pg_restore`. |
-| TimescaleDB | Postgres URL | Requires compatible PostgreSQL and TimescaleDB versions. |
-| Redis | Redis URL | Uses `redis-cli --rdb` and loads the RDB into Redis. |
+| Target engine | Source options | Notes                                                    |
+| ------------- | -------------- | -------------------------------------------------------- |
+| PostgreSQL    | Postgres URL   | Uses `pg_dump` custom format and `pg_restore`.           |
+| TimescaleDB   | Postgres URL   | Requires compatible PostgreSQL and TimescaleDB versions. |
+| Redis         | Redis URL      | Uses `redis-cli --rdb` and loads the RDB into Redis.     |
 
 MySQL, MongoDB, and ClickHouse data imports are not available yet.
 

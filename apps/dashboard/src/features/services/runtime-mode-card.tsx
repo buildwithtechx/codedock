@@ -1,45 +1,44 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { toast } from 'sonner';
 import { Badge } from '@codedock/ui/badge';
 import { Button } from '@codedock/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@codedock/ui/card';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { apiClient } from '#/lib/api-client';
+import { Switch } from '@codedock/ui/switch';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { useUpdateRuntimeMode } from '#/hooks/use-apps';
 
 interface RuntimeModeCardProps {
   serviceId: string;
   initialData?: {
     runtimeMode?: 'web' | 'worker' | 'static';
     internalPort?: number;
+    spaFallback?: boolean;
   };
 }
 
 export function RuntimeModeCard({ serviceId, initialData }: RuntimeModeCardProps) {
-  const queryClient = useQueryClient();
   const [runtimeMode, setRuntimeMode] = useState<'web' | 'worker' | 'static'>(
     initialData?.runtimeMode || 'web'
   );
   const [internalPort, setInternalPort] = useState(initialData?.internalPort || 3000);
+  const [spaFallback, setSpaFallback] = useState(initialData?.spaFallback !== false);
 
-  const updateMutation = useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
-      const appRes = await apiClient.get<any>(`/apps/${serviceId}`);
-      const app = appRes.data?.data || appRes.data;
-      return apiClient.put(`/apps/${serviceId}`, { ...app, ...data });
-    },
-    onSuccess: () => {
-      toast.success('Runtime mode updated');
-      queryClient.invalidateQueries({ queryKey: ['service', serviceId] });
-    },
-  });
+  const updateMutation = useUpdateRuntimeMode(serviceId);
 
   const handleSave = () => {
-    updateMutation.mutate({
-      runtimeMode,
-      internalPort: runtimeMode === 'web' ? internalPort : undefined,
-    });
+    updateMutation.mutate(
+      {
+        runtimeMode,
+        internalPort: runtimeMode === 'web' ? internalPort : undefined,
+        spaFallback: runtimeMode === 'static' ? spaFallback : undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success('Runtime mode updated');
+        },
+      }
+    );
   };
 
   return (
@@ -119,6 +118,21 @@ export function RuntimeModeCard({ serviceId, initialData }: RuntimeModeCardProps
             <p className="text-xs text-zinc-500">
               The port your application server listens on (e.g., 3000, 8080).
             </p>
+          </div>
+        )}
+
+        {runtimeMode === 'static' && (
+          <div className="flex items-center justify-between rounded-md border bg-muted/20 p-4">
+            <div className="space-y-0.5 pr-4">
+              <Label htmlFor="spaFallback" className="font-medium text-sm">
+                SPA fallback
+              </Label>
+              <p className="text-muted-foreground text-xs">
+                Static sites: serve index.html for missing paths. Turn off for a real 404, using
+                404.html when available. Redeploy container-hosted sites to apply changes.
+              </p>
+            </div>
+            <Switch id="spaFallback" checked={spaFallback} onCheckedChange={setSpaFallback} />
           </div>
         )}
 

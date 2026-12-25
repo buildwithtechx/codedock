@@ -1,4 +1,5 @@
 ---
+
 title: REST API
 description: Authentication, response formats and current endpoint references.
 ---
@@ -28,20 +29,20 @@ For sign-in, send `email` and `password` to `POST /api/auth/signin`; retain toke
 Most JSON handlers use:
 
 ```json
-{"status":"success","message":"Operation successful","data":{},"path":"/api/example"}
+{ "status": "success", "message": "Operation successful", "data": {}, "path": "/api/example" }
 ```
 
 Errors use `status: "error"` and a message. Middleware errors can use a different shape. Paginated `data` contains `records`, `total`, `page` and `totalPages`. Some responses are raw JSON, downloads, WebSocket upgrades or `204` without a body; check the endpoint rather than always assuming an envelope.
 
-| Status | Typical meaning |
-| --- | --- |
-| 400 | Invalid fields or missing parameters |
-| 401 | Missing or invalid authentication |
-| 403 | Insufficient permission, scope or CSRF token |
-| 404 | Missing resource or disabled capability |
-| 409 | Resource conflict |
-| 429 | Rate limit exceeded |
-| 500 | Operation failed on the server |
+| Status | Typical meaning                              |
+| ------ | -------------------------------------------- |
+| 400    | Invalid fields or missing parameters         |
+| 401    | Missing or invalid authentication            |
+| 403    | Insufficient permission, scope or CSRF token |
+| 404    | Missing resource or disabled capability      |
+| 409    | Resource conflict                            |
+| 429    | Rate limit exceeded                          |
+| 500    | Operation failed on the server               |
 
 ## References
 

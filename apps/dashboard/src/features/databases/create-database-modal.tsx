@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Database } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -16,8 +15,8 @@ import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
 import { Switch } from '@codedock/ui/switch';
-import type { CreateDatabaseResponse, DatabaseEngine } from '#/interfaces/databases';
-import { apiClient } from '#/lib/api-client';
+import type { DatabaseEngine } from '#/interfaces/databases';
+import { useCreateDatabase } from '#/hooks/use-databases';
 
 const engines: { label: string; value: DatabaseEngine }[] = [
   { label: 'PostgreSQL', value: 'postgres' },
@@ -62,7 +61,7 @@ export function CreateDatabaseModal({
   projectId = '',
   environmentId = '',
 }: Props) {
-  const queryClient = useQueryClient();
+  const createMutation = useCreateDatabase();
   const {
     register,
     handleSubmit,
@@ -88,23 +87,23 @@ export function CreateDatabaseModal({
   const engineValue = watch('engine');
   const logicalReplicationValue = watch('logicalReplication');
 
-  const createMutation = useMutation({
-    mutationFn: (data: FormData) => {
-      return apiClient.post<CreateDatabaseResponse>('/databases', {
-        ...data,
-        projectId,
-        environmentId,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Database created successfully');
-      queryClient.invalidateQueries({ queryKey: ['databases'] });
-      onOpenChange(false);
-    },
-  });
-
   const onSubmit = (data: FormData) => {
-    createMutation.mutate(data);
+    createMutation.mutate(
+      {
+        payload: {
+          ...data,
+          engine: data.engine as DatabaseEngine,
+          projectId,
+          environmentId,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success('Database created successfully');
+          onOpenChange(false);
+        },
+      }
+    );
   };
 
   return (

@@ -1,0 +1,17 @@
+// Codedock Go workspace.
+//
+// Each module has its own go.mod and can be built independently with GOWORK=off
+// so the remote CLI and shared types never inherit heavy backend dependencies.
+//
+//   ./apps/dashboard  Zero-dependency embedded SPA assets (embed.FS only)
+//   ./backend         Control-plane daemon (codedockd), HTTP API, DB, Docker/SSH
+//   ./cli             Remote CLI client (codedock) — Cobra + UUID + x/term only
+//   ./types           Zero-dependency shared manifest types (codedock.json)
+go 1.26.0
+
+use (
+	./apps/dashboard
+	./backend
+	./cli
+	./types
+)

@@ -1,4 +1,5 @@
 ---
+
 title: Canvas Topology
 description: Explore the services and relationships in an environment.
 ---
@@ -16,11 +17,11 @@ Connections are drawn manually in the Canvas UI. Codedock does not discover serv
 
 ## Data endpoints
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/canvas/projects` | Project summaries for Canvas |
-| `GET /api/projects/:id/summary` | A project's Canvas summary |
-| `GET /api/environments/:id/canvas` | Environment topology data |
+| Endpoint                           | Purpose                      |
+| ---------------------------------- | ---------------------------- |
+| `GET /api/canvas/projects`         | Project summaries for Canvas |
+| `GET /api/projects/:id/summary`    | A project's Canvas summary   |
+| `GET /api/environments/:id/canvas` | Environment topology data    |
 
 These requests require authentication and access to the underlying project resources. Refresh after changing a deployment or resource configuration.
 

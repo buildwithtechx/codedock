@@ -1,10 +1,11 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@codedock/ui/button';
-import type { BaseResponse } from '#/interfaces/base';
-import { apiClient } from '#/lib/api-client';
+import {
+  TERMINAL_DEPLOYMENT_STATUSES,
+  useCancelDeployment,
+  useDeploymentProgress,
+} from '#/hooks/use-deployments';
 
-const finished = new Set(['READY', 'FAILED', 'CANCELLED']);
 const phases = [
   'PREPARING',
   'CLONING',
@@ -17,19 +18,10 @@ const phases = [
 ];
 
 export function DeploymentProgress({ deploymentId }: { deploymentId: string }) {
-  const progress = useQuery({
-    queryKey: ['deployment-progress', deploymentId],
-    queryFn: () =>
-      apiClient.get<BaseResponse<{ status: string; buildLogs: string }>>(
-        `/deployments/${deploymentId}/logs`
-      ),
-    refetchInterval: (query) => (finished.has(query.state.data?.data.status ?? '') ? false : 1500),
-  });
-  const cancel = useMutation({
-    mutationFn: () => apiClient.post(`/deployments/${deploymentId}/cancel`),
-    onSuccess: () => progress.refetch(),
-  });
-  const status = progress.data?.data.status ?? 'PREPARING';
+  const progress = useDeploymentProgress(deploymentId);
+  const cancel = useCancelDeployment();
+  const status = progress.data?.status ?? 'PREPARING';
+  const buildLogs = progress.data?.buildLogs || 'Waiting for deployment…';
   return (
     <div className="space-y-4">
       <p aria-live="polite">Deployment: {status}</p>
@@ -52,14 +44,21 @@ export function DeploymentProgress({ deploymentId }: { deploymentId: string }) {
           </Button>
         </p>
       )}
-      <pre className="max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">
-        {progress.data?.data.buildLogs ?? 'Waiting for deployment…'}
-      </pre>
-      {!finished.has(status) && (
+      <pre className="max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">{buildLogs}</pre>
+      {!TERMINAL_DEPLOYMENT_STATUSES.has(status) && (
         <Button
           variant="destructive"
           disabled={cancel.isPending || cancel.isSuccess}
-          onClick={() => cancel.mutate()}
+          onClick={() =>
+            cancel.mutate(
+              { deploymentId },
+              {
+                onSuccess: () => {
+                  void progress.refetch();
+                },
+              }
+            )
+          }
         >
           {cancel.isSuccess ? 'Cancellation requested' : 'Cancel deployment'}
         </Button>

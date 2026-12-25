@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { DatabaseBackup, HardDrive, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -10,8 +10,12 @@ import { Label } from '@codedock/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
 import { EmptyVolumeDialog } from '#/features/services/empty-volume-dialog';
 import { VolumeBackupModal } from '#/features/services/volume-backup-modal';
-import { useGetApp } from '#/hooks/use-apps';
-import { apiClient } from '#/lib/api-client';
+import {
+  useCreateServiceVolume,
+  useDeleteServiceVolume,
+  useGetApp,
+  useListServiceVolumes,
+} from '#/hooks/use-apps';
 
 export const Route = createFileRoute('/_dashboard/services/$serviceId/volumes')({
   component: ServiceVolumesRoute,
@@ -29,54 +33,32 @@ function ServiceVolumesRoute() {
   const [backupVolume, setBackupVolume] = useState<string | null>(null);
   const [emptyVolumeTarget, setEmptyVolumeTarget] = useState<any | null>(null);
 
-  const { data: volumesResponse, isLoading: isLoadingVolumes } = useQuery({
-    queryKey: ['volumes', 'service', serviceId],
-    queryFn: async () => {
-      const res: any = await apiClient.get(`/apps/${serviceId}/volumes`);
-      return res.data;
-    },
-  });
+  const { data: volumesResponse, isLoading: isLoadingVolumes } = useListServiceVolumes(serviceId);
 
   const volumes = volumesResponse?.data || [];
 
-  const createMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return apiClient.post(`/apps/${serviceId}/volumes`, data);
-    },
-    onSuccess: () => {
-      toast.success('Volume mapped successfully');
-      queryClient.invalidateQueries({ queryKey: ['volumes', 'service', serviceId] });
-      setIsCreating(false);
-      setHostPath('');
-      setContainerPath('');
-    },
-    onError: () => {
-      toast.error('Failed to map volume');
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (volumeId: string) => {
-      return apiClient.delete(`/apps/${serviceId}/volumes/${volumeId}`);
-    },
-    onSuccess: () => {
-      toast.success('Volume unmapped successfully');
-      queryClient.invalidateQueries({ queryKey: ['volumes', 'service', serviceId] });
-    },
-    onError: () => {
-      toast.error('Failed to unmap volume');
-    },
-  });
+  const createMutation = useCreateServiceVolume(serviceId);
+  const deleteMutation = useDeleteServiceVolume(serviceId);
 
   const handleCreate = () => {
     if (!hostPath || !containerPath) {
       toast.error('Please fill all fields');
       return;
     }
-    createMutation.mutate({
-      hostPath,
-      containerPath,
-    });
+    createMutation.mutate(
+      { hostPath, containerPath },
+      {
+        onSuccess: () => {
+          toast.success('Volume mapped successfully');
+          setIsCreating(false);
+          setHostPath('');
+          setContainerPath('');
+        },
+        onError: () => {
+          toast.error('Failed to map volume');
+        },
+      }
+    );
   };
 
   if (!app) return null;
@@ -185,7 +167,12 @@ function ServiceVolumesRoute() {
                           variant="destructive"
                           size="icon"
                           title="Delete"
-                          onClick={() => deleteMutation.mutate(vol.id)}
+                          onClick={() =>
+                            deleteMutation.mutate(vol.id, {
+                              onSuccess: () => toast.success('Volume unmapped successfully'),
+                              onError: () => toast.error('Failed to unmap volume'),
+                            })
+                          }
                           disabled={deleteMutation.isPending}
                         >
                           <Trash2 className="h-4 w-4" />

@@ -24,7 +24,7 @@ jobs:
       - name: Setup BiomeJS
         uses: biomejs/setup-biome@v2
         with:
-          version: "2.5.15"
+          version: "2.6.12"
 
       - name: Run Biome formatter on Apps
         run: biome format --write apps packages

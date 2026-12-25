@@ -1,10 +1,10 @@
-import { ArrowRight, FolderPlus, FolderUp, Loader2, Package, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
+import { ArrowRight, FolderPlus, FolderUp, Loader2, Package, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useDeployLibraryArchive } from '#/hooks/use-library';
 import { useListOrganizations } from '#/hooks/use-organizations';
 import { useCreateProject, useListAllProjects } from '#/hooks/use-projects';
@@ -230,8 +230,8 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
               )}
             </div>
 
-            <div className={fixedProjectId ? 'space-y-2' : 'grid gap-4 sm:grid-cols-2'}>
-              <div className="space-y-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="folder-name">Application name *</Label>
                 <Input
                   id="folder-name"
@@ -242,7 +242,7 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
                 />
               </div>
               {!fixedProjectId && (
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="folder-project">Destination project</Label>
                   <Select value={projectId} onValueChange={setProjectId} disabled={busy}>
                     <SelectTrigger id="folder-project" className="w-full">
