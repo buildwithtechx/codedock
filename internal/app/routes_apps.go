@@ -5,20 +5,20 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/internal/actions"
 	"codedock/internal/adapters"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/apps/tasks"
+	"codedock/internal/audit"
+	deploymentsmod "codedock/internal/deployments"
+	"codedock/internal/dns"
+	"codedock/internal/dns/ingress"
+	gitmod "codedock/internal/git"
 	cdkhttp "codedock/internal/http"
-	"codedock/internal/modules/actions"
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/apps/tasks"
-	"codedock/internal/modules/audit"
-	deploymentsmod "codedock/internal/modules/deployments"
-	"codedock/internal/modules/dns"
-	"codedock/internal/modules/dns/ingress"
-	gitmod "codedock/internal/modules/git"
-	"codedock/internal/modules/notifications/chatapps"
-	"codedock/internal/modules/organizations"
-	"codedock/internal/modules/security"
-	"codedock/internal/modules/support"
+	"codedock/internal/notifications/chatapps"
+	"codedock/internal/organizations"
+	"codedock/internal/security"
+	"codedock/internal/support"
 )
 
 func (a *App) registerAppRoutes(apiGroup, authGroup *echo.Group, s *appServices) {

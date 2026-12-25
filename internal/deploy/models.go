@@ -1,7 +1,7 @@
 package deploy
 
 import (
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 )
 
 type RoleHandoverPhase string

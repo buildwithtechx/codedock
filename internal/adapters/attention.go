@@ -3,10 +3,10 @@ package adapters
 import (
 	"context"
 
-	"codedock/internal/modules/monitoring"
-	"codedock/internal/modules/servers"
-	"codedock/internal/modules/servers/managed"
-	"codedock/internal/platform/observability"
+	"codedock/internal/monitoring"
+	"codedock/internal/monitoring/observability"
+	"codedock/internal/servers"
+	"codedock/internal/servers/managed"
 )
 
 type StatsHealthAdapter struct {

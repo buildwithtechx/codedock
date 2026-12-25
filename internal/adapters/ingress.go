@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"codedock/internal/modules/dns/ingress"
+	"codedock/internal/dns/ingress"
 )
 
 type IngressServiceAdapter struct {

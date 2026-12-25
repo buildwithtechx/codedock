@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"codedock/internal/modules/users"
+	"codedock/internal/users"
 )
 
 func TestE2ESetupStatusAndFirstUserSignup(t *testing.T) {

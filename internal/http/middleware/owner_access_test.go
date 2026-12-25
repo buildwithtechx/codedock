@@ -7,8 +7,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"codedock/internal/modules/organizations"
-	"codedock/internal/modules/users"
+	"codedock/internal/organizations"
+	"codedock/internal/users"
 )
 
 func TestOwnerBypassesOrgMemberLookup(t *testing.T) {

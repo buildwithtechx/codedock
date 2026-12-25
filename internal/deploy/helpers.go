@@ -10,9 +10,9 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
+	appsmod "codedock/internal/apps"
+	"codedock/internal/build"
 	"codedock/internal/config"
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/platform/build"
 )
 
 func ApplyCustomDNS(hostCfg *container.HostConfig, customDNS string) {

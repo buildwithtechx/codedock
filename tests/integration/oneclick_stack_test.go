@@ -8,12 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
+	composemod "codedock/internal/compose"
 	cdkdb "codedock/internal/db"
-	composemod "codedock/internal/modules/compose"
-	"codedock/internal/modules/environments"
-	"codedock/internal/modules/projects"
-	templatesmod "codedock/internal/modules/templates"
-	compose "codedock/internal/platform/docker"
+	compose "codedock/internal/docker"
+	"codedock/internal/environments"
+	"codedock/internal/projects"
+	templatesmod "codedock/internal/templates"
 	"codedock/internal/testdb"
 	"codedock/internal/utils"
 )

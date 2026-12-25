@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"codedock/internal/config"
-	"codedock/internal/modules/notifications"
-	"codedock/internal/modules/settings"
+	"codedock/internal/notifications"
+	"codedock/internal/settings"
 )
 
 func runConfig() {

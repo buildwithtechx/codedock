@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/internal/modules/deployments"
-	"codedock/internal/modules/domains"
+	"codedock/internal/deployments"
+	"codedock/internal/domains"
 )
 
 func runDeployments(args []string) {

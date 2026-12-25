@@ -7,8 +7,8 @@ import (
 
 	"github.com/docker/docker/client"
 
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/databases"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/databases"
 )
 
 func TestVolumeGateFencesDatabaseStartup(t *testing.T) {

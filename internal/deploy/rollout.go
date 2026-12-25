@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 	"codedock/internal/utils"
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"

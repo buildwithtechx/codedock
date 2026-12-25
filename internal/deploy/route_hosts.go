@@ -3,7 +3,7 @@ package deploy
 import (
 	"strings"
 
-	domainsmod "codedock/internal/modules/domains"
+	domainsmod "codedock/internal/domains"
 )
 
 type RouteHost struct {

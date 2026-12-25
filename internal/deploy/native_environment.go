@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 )
 
 func (d *Deployer) NativeEnvironment(ctx context.Context, app *appsmod.AppService, logs io.Writer) (map[string]string, error) {

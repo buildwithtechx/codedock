@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/internal/modules/databases"
+	"codedock/internal/databases"
 )
 
 func runDatabases(args []string) {

@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	composemod "codedock/internal/modules/compose"
-	"codedock/internal/modules/environments"
-	"codedock/internal/modules/projects/canvas"
-	docker "codedock/internal/platform/docker"
-	"codedock/internal/platform/observability"
+	composemod "codedock/internal/compose"
+	docker "codedock/internal/docker"
+	"codedock/internal/environments"
+	"codedock/internal/monitoring/observability"
+	"codedock/internal/projects/canvas"
 )
 
 type CanvasRuntimeAdapter struct {

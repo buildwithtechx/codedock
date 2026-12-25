@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
-	"codedock/internal/platform/storage"
+	"codedock/internal/backups/storage"
 	pkgclient "codedock/pkg/client"
 )
 

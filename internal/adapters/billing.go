@@ -3,8 +3,8 @@ package adapters
 import (
 	"context"
 
-	"codedock/internal/modules/billing"
-	"codedock/internal/modules/users"
+	"codedock/internal/billing"
+	"codedock/internal/users"
 )
 
 type BillingUserAdapter struct {

@@ -3,7 +3,7 @@ package deploy
 import (
 	"testing"
 
-	domainsmod "codedock/internal/modules/domains"
+	domainsmod "codedock/internal/domains"
 )
 
 func TestNormalizeRouteHostsKeepsAliasesSharingAPort(t *testing.T) {

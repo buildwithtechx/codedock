@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	"codedock/internal/platform/database"
+	"codedock/internal/databases/supervisor"
 )
 
 //go:embed migrations/*.sql

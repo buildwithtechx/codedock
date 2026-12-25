@@ -10,9 +10,9 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/platform/networking"
-	"codedock/internal/platform/observability"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/monitoring/observability"
+	"codedock/internal/networking"
 	"codedock/internal/utils"
 )
 

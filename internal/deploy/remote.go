@@ -1,7 +1,7 @@
 package deploy
 
 import (
-	"codedock/internal/platform/build"
+	"codedock/internal/build"
 	"context"
 	"github.com/docker/docker/client"
 	"github.com/google/uuid"

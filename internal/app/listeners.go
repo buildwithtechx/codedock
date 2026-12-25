@@ -9,9 +9,9 @@ import (
 	"codedock/internal/adapters"
 	"codedock/internal/config"
 	"codedock/internal/deploy"
-	"codedock/internal/platform/notifications"
-	"codedock/internal/platform/observability"
-	"codedock/internal/platform/ssh"
+	"codedock/internal/monitoring/observability"
+	"codedock/internal/notifications/dispatch"
+	"codedock/internal/ssh"
 )
 
 func configureListeners(s *appServices, deployer *deploy.Deployer, accessLogPath string) {

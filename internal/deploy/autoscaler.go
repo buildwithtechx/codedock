@@ -1,9 +1,9 @@
 package deploy
 
 import (
-	appsmod "codedock/internal/modules/apps"
-	deploymentsmod "codedock/internal/modules/deployments"
-	"codedock/internal/platform/observability"
+	appsmod "codedock/internal/apps"
+	deploymentsmod "codedock/internal/deployments"
+	"codedock/internal/monitoring/observability"
 	"context"
 	"fmt"
 	"log/slog"

@@ -3,8 +3,8 @@ package adapters
 import (
 	"context"
 
-	modmigrations "codedock/internal/modules/migrations"
-	"codedock/internal/modules/users"
+	modmigrations "codedock/internal/migrations"
+	"codedock/internal/users"
 )
 
 type MigrationLifecycleAdapter struct {

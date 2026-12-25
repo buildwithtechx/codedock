@@ -9,14 +9,14 @@ import (
 
 	"github.com/docker/docker/client"
 
+	"codedock/internal/apps"
 	"codedock/internal/config"
+	systemdb "codedock/internal/databases/supervisor"
 	cdkdb "codedock/internal/db"
-	"codedock/internal/modules/apps"
-	"codedock/internal/modules/deployments"
-	"codedock/internal/modules/projects"
-	"codedock/internal/modules/settings"
-	systemdb "codedock/internal/platform/database"
-	"codedock/internal/platform/vault"
+	"codedock/internal/deployments"
+	"codedock/internal/projects"
+	"codedock/internal/settings"
+	"codedock/internal/vault"
 )
 
 type DBDeployerStore struct {

@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"codedock/internal/modules/apps"
-	"codedock/internal/modules/apps/tasks"
-	"codedock/internal/modules/projects"
-	"codedock/internal/modules/users"
+	"codedock/internal/apps"
+	"codedock/internal/apps/tasks"
+	"codedock/internal/projects"
+	"codedock/internal/users"
 )
 
 type ScheduledTaskServiceAdapter struct {

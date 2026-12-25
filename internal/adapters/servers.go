@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"codedock/internal/modules/apps"
-	"codedock/internal/modules/auth"
-	"codedock/internal/modules/projects"
-	"codedock/internal/modules/servers"
-	"codedock/internal/modules/users"
-	"codedock/internal/platform/ssh"
+	"codedock/internal/apps"
+	"codedock/internal/auth"
+	"codedock/internal/projects"
+	"codedock/internal/servers"
+	"codedock/internal/ssh"
+	"codedock/internal/users"
 )
 
 type SSHServerRepoAdapter struct {

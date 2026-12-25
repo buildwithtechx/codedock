@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/platform/build"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/build"
 )
 
 // Regex to detect Docker Compose required variable syntax:

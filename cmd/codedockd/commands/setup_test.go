@@ -9,10 +9,10 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"codedock/internal/auth"
 	"codedock/internal/config"
-	"codedock/internal/modules/auth"
-	"codedock/internal/modules/settings"
-	"codedock/internal/modules/users"
+	"codedock/internal/settings"
+	"codedock/internal/users"
 )
 
 func setupTestDatabaseURL(t *testing.T) string {

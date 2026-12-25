@@ -1,6 +1,6 @@
 package utils
 
-import "codedock/internal/platform/vault"
+import "codedock/internal/vault"
 
 type Vault = vault.Vault
 

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"codedock/internal/modules/backups"
-	"codedock/internal/platform/storage"
+	"codedock/internal/backups"
+	"codedock/internal/backups/storage"
 	"codedock/internal/utils"
 )
 

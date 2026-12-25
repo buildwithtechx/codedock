@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/internal/modules/apps"
-	"codedock/internal/modules/environments"
-	"codedock/internal/modules/projects"
+	"codedock/internal/apps"
+	"codedock/internal/environments"
+	"codedock/internal/projects"
 )
 
 func runApps(args []string) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"codedock/internal/modules/audit/operations"
-	modclusters "codedock/internal/modules/clusters"
+	"codedock/internal/audit/operations"
+	modclusters "codedock/internal/clusters"
 )
 
 type ClusterServiceAdapter struct {

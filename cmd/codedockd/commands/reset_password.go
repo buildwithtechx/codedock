@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"codedock/internal/modules/users"
+	"codedock/internal/users"
 	"codedock/internal/utils"
 )
 

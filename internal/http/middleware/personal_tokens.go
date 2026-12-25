@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"codedock/internal/modules/users"
+	"codedock/internal/users"
 	"github.com/labstack/echo/v4"
 )
 

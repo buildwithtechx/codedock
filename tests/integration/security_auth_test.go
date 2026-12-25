@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	"codedock/internal/app"
+	authservices "codedock/internal/auth"
 	cdkdb "codedock/internal/db"
-	authservices "codedock/internal/modules/auth"
-	"codedock/internal/modules/servers"
-	"codedock/internal/modules/users"
+	"codedock/internal/servers"
 	"codedock/internal/testdb"
+	"codedock/internal/users"
 	"codedock/internal/utils"
 	"github.com/docker/docker/client"
 )

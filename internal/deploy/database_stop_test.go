@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"codedock/internal/modules/databases"
+	"codedock/internal/databases"
 )
 
 type stoppedDatabaseStore struct {

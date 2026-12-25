@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"io"
 
+	appsmod "codedock/internal/apps"
+	"codedock/internal/audit"
 	"codedock/internal/deploy"
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/audit"
-	deploymentsmod "codedock/internal/modules/deployments"
-	"codedock/internal/modules/environments"
-	gitmod "codedock/internal/modules/git"
-	"codedock/internal/modules/organizations"
-	projectsmod "codedock/internal/modules/projects"
-	"codedock/internal/modules/users"
+	deploymentsmod "codedock/internal/deployments"
+	"codedock/internal/environments"
+	gitmod "codedock/internal/git"
+	"codedock/internal/organizations"
+	projectsmod "codedock/internal/projects"
+	"codedock/internal/users"
 )
 
 type AppLookupAdapter struct {

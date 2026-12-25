@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 
-	backupmodule "codedock/internal/modules/backups"
-	domainsmod "codedock/internal/modules/domains"
-	"codedock/internal/platform/networking"
+	backupmodule "codedock/internal/backups"
+	domainsmod "codedock/internal/domains"
+	"codedock/internal/networking"
 )
 
 func configureBindings(a *App, s *appServices) {

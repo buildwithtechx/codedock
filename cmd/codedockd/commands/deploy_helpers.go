@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"codedock/internal/modules/settings"
+	"codedock/internal/settings"
 	"codedock/internal/utils"
 )
 

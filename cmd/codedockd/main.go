@@ -19,8 +19,8 @@ import (
 	"codedock/internal/app"
 	"codedock/internal/config"
 	"codedock/internal/deploy"
-	"codedock/internal/platform/networking"
-	"codedock/internal/platform/observability"
+	"codedock/internal/monitoring/observability"
+	"codedock/internal/networking"
 
 	"codedock/internal/telemetry"
 	"codedock/internal/version"

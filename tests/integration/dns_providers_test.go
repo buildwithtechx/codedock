@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	dnsproviders "codedock/internal/modules/dns/providers"
-	settingsmodule "codedock/internal/modules/settings"
+	dnsproviders "codedock/internal/dns/providers"
+	settingsmodule "codedock/internal/settings"
 )
 
 type providerSettingsRepo struct {

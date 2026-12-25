@@ -3,13 +3,13 @@ package adapters
 import (
 	"context"
 
-	appsmod "codedock/internal/modules/apps"
-	deploymentsmod "codedock/internal/modules/deployments"
-	domainsmod "codedock/internal/modules/domains"
-	"codedock/internal/modules/monitoring"
-	"codedock/internal/modules/organizations"
-	projectsmod "codedock/internal/modules/projects"
-	"codedock/internal/modules/users"
+	appsmod "codedock/internal/apps"
+	deploymentsmod "codedock/internal/deployments"
+	domainsmod "codedock/internal/domains"
+	"codedock/internal/monitoring"
+	"codedock/internal/organizations"
+	projectsmod "codedock/internal/projects"
+	"codedock/internal/users"
 )
 
 type AnalyticsDeployRepoAdapter struct {

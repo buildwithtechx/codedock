@@ -11,8 +11,8 @@ import (
 
 	"github.com/docker/docker/client"
 
-	appsmod "codedock/internal/modules/apps"
-	settingsmodule "codedock/internal/modules/settings"
+	appsmod "codedock/internal/apps"
+	settingsmodule "codedock/internal/settings"
 )
 
 type rolloutTestStore struct {

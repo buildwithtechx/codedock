@@ -1,10 +1,10 @@
 package deploy
 
 import (
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/databases"
-	deploymentsmod "codedock/internal/modules/deployments"
-	settingsmodule "codedock/internal/modules/settings"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/databases"
+	deploymentsmod "codedock/internal/deployments"
+	settingsmodule "codedock/internal/settings"
 )
 
 type DeployerStore interface {

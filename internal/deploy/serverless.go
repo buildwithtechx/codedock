@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 )
 
 func (d *Deployer) prepareServerlessCode(app *appsmod.AppService, sourceDir string, logWriter io.Writer) error {

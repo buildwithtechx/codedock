@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	appsmod "codedock/internal/modules/apps"
-	modclusters "codedock/internal/modules/clusters"
-	"codedock/internal/modules/databases"
+	appsmod "codedock/internal/apps"
+	modclusters "codedock/internal/clusters"
+	"codedock/internal/databases"
 )
 
 type AppDatabaseAdapter struct {

@@ -9,11 +9,11 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"codedock/internal/modules/auth"
-	"codedock/internal/modules/organizations"
-	"codedock/internal/modules/projects"
-	"codedock/internal/modules/settings"
-	"codedock/internal/modules/users"
+	"codedock/internal/auth"
+	"codedock/internal/organizations"
+	"codedock/internal/projects"
+	"codedock/internal/settings"
+	"codedock/internal/users"
 )
 
 type contextKey string

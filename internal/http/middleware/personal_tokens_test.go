@@ -13,7 +13,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"codedock/internal/modules/users"
+	"codedock/internal/users"
 )
 
 type personalTestStore struct {

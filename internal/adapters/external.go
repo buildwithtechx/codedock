@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/audit"
-	deploymentsmod "codedock/internal/modules/deployments"
-	dnsproviders "codedock/internal/modules/dns/providers"
-	gitmod "codedock/internal/modules/git"
-	"codedock/internal/modules/monitoring"
-	settingsmodule "codedock/internal/modules/settings"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/audit"
+	deploymentsmod "codedock/internal/deployments"
+	dnsproviders "codedock/internal/dns/providers"
+	gitmod "codedock/internal/git"
+	"codedock/internal/monitoring"
+	settingsmodule "codedock/internal/settings"
 )
 
 type DNSSettingsAdapter struct {

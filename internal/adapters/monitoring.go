@@ -5,12 +5,12 @@ import (
 	"errors"
 	"time"
 
-	"codedock/internal/modules/audit/operations"
-	authservices "codedock/internal/modules/auth"
-	"codedock/internal/modules/monitoring"
-	settingsmodule "codedock/internal/modules/settings"
-	"codedock/internal/modules/system"
-	"codedock/internal/modules/users"
+	"codedock/internal/audit/operations"
+	authservices "codedock/internal/auth"
+	"codedock/internal/monitoring"
+	settingsmodule "codedock/internal/settings"
+	"codedock/internal/system"
+	"codedock/internal/users"
 )
 
 type OperationsServiceAdapter struct {

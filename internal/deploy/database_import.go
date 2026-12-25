@@ -8,7 +8,7 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
-	"codedock/internal/modules/databases"
+	"codedock/internal/databases"
 	"codedock/internal/utils"
 )
 

@@ -14,9 +14,9 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/google/uuid"
 
-	appsmod "codedock/internal/modules/apps"
-	domainsmod "codedock/internal/modules/domains"
-	"codedock/internal/platform/build"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/build"
+	domainsmod "codedock/internal/domains"
 	"codedock/internal/utils"
 )
 

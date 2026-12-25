@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 
 	"codedock/internal/config"
-	"codedock/internal/modules/settings"
-	"codedock/internal/modules/users"
-	"codedock/internal/platform/vault"
+	"codedock/internal/settings"
+	"codedock/internal/users"
 	"codedock/internal/utils"
+	"codedock/internal/vault"
 )
 
 func runSetup() {

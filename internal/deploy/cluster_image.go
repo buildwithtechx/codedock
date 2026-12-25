@@ -1,8 +1,8 @@
 package deploy
 
 import (
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/platform/build"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/build"
 	"context"
 	"encoding/base64"
 	"encoding/json"

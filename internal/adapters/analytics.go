@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"codedock/internal/modules/monitoring"
+	"codedock/internal/monitoring"
 )
 
 type AnalyticsServiceAdapter struct {

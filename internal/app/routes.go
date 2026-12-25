@@ -4,9 +4,9 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"codedock/internal/adapters"
+	"codedock/internal/environments"
 	cdkhttp "codedock/internal/http"
-	"codedock/internal/modules/environments"
-	"codedock/internal/modules/settings"
+	"codedock/internal/settings"
 )
 
 func (a *App) wireRoutes(s *appServices) {

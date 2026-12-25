@@ -5,13 +5,13 @@ import (
 	"strings"
 	"time"
 
-	"codedock/internal/modules/apps"
-	notifsmod "codedock/internal/modules/notifications"
-	"codedock/internal/modules/organizations"
-	"codedock/internal/modules/projects"
-	settingsmodule "codedock/internal/modules/settings"
-	"codedock/internal/modules/users"
-	"codedock/internal/platform/notifications"
+	"codedock/internal/apps"
+	notifsmod "codedock/internal/notifications"
+	"codedock/internal/notifications/dispatch"
+	"codedock/internal/organizations"
+	"codedock/internal/projects"
+	settingsmodule "codedock/internal/settings"
+	"codedock/internal/users"
 )
 
 type NotifSettingsAdapter struct {

@@ -13,11 +13,11 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/google/uuid"
 
+	"codedock/internal/apps"
 	"codedock/internal/deploy"
-	"codedock/internal/modules/apps"
-	"codedock/internal/modules/environments"
-	"codedock/internal/modules/projects"
-	"codedock/internal/modules/settings"
+	"codedock/internal/environments"
+	"codedock/internal/projects"
+	"codedock/internal/settings"
 	"codedock/internal/utils"
 )
 

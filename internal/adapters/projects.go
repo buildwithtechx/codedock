@@ -5,14 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 
-	modclusters "codedock/internal/modules/clusters"
-	composemod "codedock/internal/modules/compose"
-	"codedock/internal/modules/environments"
-	gitmod "codedock/internal/modules/git"
-	projectsmod "codedock/internal/modules/projects"
-	"codedock/internal/modules/projects/canvas"
-	templatesmod "codedock/internal/modules/templates"
-	docker "codedock/internal/platform/docker"
+	modclusters "codedock/internal/clusters"
+	composemod "codedock/internal/compose"
+	docker "codedock/internal/docker"
+	"codedock/internal/environments"
+	gitmod "codedock/internal/git"
+	projectsmod "codedock/internal/projects"
+	"codedock/internal/projects/canvas"
+	templatesmod "codedock/internal/templates"
 )
 
 type EnvGitProviderAdapter struct {

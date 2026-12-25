@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 )
 
 func TestAssertRoleInventorySettled(t *testing.T) {

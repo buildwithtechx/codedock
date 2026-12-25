@@ -10,7 +10,7 @@ import (
 	"github.com/docker/docker/errdefs"
 	"github.com/google/uuid"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 	"codedock/internal/utils"
 )
 

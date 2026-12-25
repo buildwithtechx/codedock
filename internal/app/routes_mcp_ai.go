@@ -5,10 +5,10 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"codedock/internal/ai"
 	"codedock/internal/config"
 	"codedock/internal/http/middleware"
-	"codedock/internal/modules/ai"
-	"codedock/internal/modules/mcp"
+	"codedock/internal/mcp"
 	"codedock/internal/utils"
 	"codedock/internal/version"
 )

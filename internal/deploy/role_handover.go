@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	appsmod "codedock/internal/modules/apps"
+	appsmod "codedock/internal/apps"
 )
 
 var (

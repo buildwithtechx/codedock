@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	appsmod "codedock/internal/modules/apps"
-	"codedock/internal/modules/git/stacks"
+	appsmod "codedock/internal/apps"
+	"codedock/internal/git/stacks"
 	"codedock/internal/utils"
 )
 
