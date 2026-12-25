@@ -114,3 +114,66 @@ func TestProxyAppliesCertificateSettingsOnRestart(t *testing.T) {
 		})
 	}
 }
+
+func TestProxyReplacesStaleDashboardEntrypointLabel(t *testing.T) {
+	var actions []string
+	docker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/v1.45")
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case path == "/networks/codedock-network":
+			_ = json.NewEncoder(w).Encode(map[string]string{"Id": "network"})
+		case path == "/containers/codedock-traefik/json":
+			desiredCmd := NewTraefikManager(nil, "").buildTraefikCmdArgs()
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Id": "proxy",
+				"Config": map[string]any{
+					"Cmd": desiredCmd,
+					"Labels": map[string]string{
+						"traefik.http.routers.traefik.entrypoints": "http",
+					},
+				},
+				"State": map[string]any{"Running": true},
+			})
+		case path == "/containers/codedock-traefik/stop":
+			actions = append(actions, "stop")
+			w.WriteHeader(204)
+		case path == "/containers/codedock-traefik" && r.Method == http.MethodDelete:
+			actions = append(actions, "remove")
+			w.WriteHeader(204)
+		case path == "/images/create":
+			_ = json.NewEncoder(w).Encode(map[string]string{"status": "pulled"})
+		case path == "/containers/create":
+			actions = append(actions, "create")
+			var cfg container.Config
+			if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+				t.Error(err)
+			}
+			if got := cfg.Labels["traefik.http.routers.traefik.entrypoints"]; got != "web" {
+				t.Errorf("expected traefik router entrypoint label %q, got %q", "web", got)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"Id": "proxy"})
+		case path == "/containers/codedock-traefik/start":
+			actions = append(actions, "start")
+			w.WriteHeader(204)
+		default:
+			t.Errorf("unexpected Docker request: %s %s", r.Method, path)
+			w.WriteHeader(500)
+		}
+	}))
+	defer docker.Close()
+
+	cli, err := client.NewClientWithOpts(client.WithHost(docker.URL), client.WithVersion("1.45"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+
+	if err := NewTraefikManager(cli, "").EnsureTraefikRunning(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	expected := []string{"stop", "remove", "create", "start"}
+	if !slices.Equal(actions, expected) {
+		t.Fatalf("expected proxy actions %v, got %v", expected, actions)
+	}
+}
