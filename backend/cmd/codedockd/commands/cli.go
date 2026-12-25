@@ -1,11 +1,14 @@
 package commands
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/docker/docker/client"
 )
 
 func Execute(ver string, startServerFunc func(), runMCPFunc func()) {
@@ -128,4 +131,23 @@ func parseUint(s string) (int, error) {
 		v = v*10 + int(c-'0')
 	}
 	return v, nil
+}
+
+func shortID(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}
+
+func connectDocker(ctx context.Context) (*client.Client, error) {
+	dockerClient, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to Docker: %w", err)
+	}
+	if _, err := dockerClient.Ping(ctx); err != nil {
+		_ = dockerClient.Close()
+		return nil, fmt.Errorf("docker daemon is unavailable: %w", err)
+	}
+	return dockerClient, nil
 }

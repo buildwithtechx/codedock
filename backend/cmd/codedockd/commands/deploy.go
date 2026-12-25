@@ -76,7 +76,7 @@ func selectOrCreateProject(projectRepo *projects.ProjectRepo, projectID string) 
 		fmt.Println("📁 Select a project for this deployment:")
 		fmt.Println("  [0] Create a new project")
 		for i, p := range projList {
-			fmt.Printf("  [%d] %s (%s)\n", i+1, p.Name, p.ID[:8])
+			fmt.Printf("  [%d] %s (%s)\n", i+1, p.Name, shortID(p.ID))
 		}
 		for {
 			fmt.Printf("Enter choice [0-%d]: ", len(projList))
@@ -87,7 +87,7 @@ func selectOrCreateProject(projectRepo *projects.ProjectRepo, projectID string) 
 				continue
 			}
 			if choice > 0 {
-				fmt.Printf("📁 Using project: %s (%s)\n", projList[choice-1].Name, projList[choice-1].ID[:8])
+				fmt.Printf("📁 Using project: %s (%s)\n", projList[choice-1].Name, shortID(projList[choice-1].ID))
 				return projList[choice-1].ID
 			} else {
 				break
@@ -112,7 +112,7 @@ func selectOrCreateProject(projectRepo *projects.ProjectRepo, projectID string) 
 	if err := projectRepo.Create(context.Background(), p); err != nil {
 		exitError("Failed to create project: %v", err)
 	}
-	fmt.Printf("📁 Created project: %s (%s)\n", p.Name, p.ID[:8])
+	fmt.Printf("📁 Created project: %s (%s)\n", p.Name, shortID(p.ID))
 	return p.ID
 }
 
@@ -139,7 +139,7 @@ func setupAppService(appRepo *apps.AppServiceRepo, projectID, envID, appName str
 	appList, _ := appRepo.ListByProject(context.Background(), projectID)
 	for _, a := range appList {
 		if a.Name == appName {
-			fmt.Printf("📦 Using existing app: %s (%s)\n", appName, a.ID[:8])
+			fmt.Printf("📦 Using existing app: %s (%s)\n", appName, shortID(a.ID))
 			return a
 		}
 	}
@@ -163,7 +163,7 @@ func setupAppService(appRepo *apps.AppServiceRepo, projectID, envID, appName str
 	if err := appRepo.Create(context.Background(), svc); err != nil {
 		exitError("Failed to create app: %v", err)
 	}
-	fmt.Printf("📦 Created app: %s (%s)\n", appName, svc.ID[:8])
+	fmt.Printf("📦 Created app: %s (%s)\n", appName, shortID(svc.ID))
 	return svc
 }
 
@@ -224,5 +224,5 @@ func performDeployment(deployer *deploy.Deployer, dockerClient *client.Client, s
 		fmt.Printf("\n✅ Deployed! Container: %s\n", containerID)
 	}
 
-	fmt.Printf("   App: %s (%s)\n", svc.Name, svc.ID[:8])
+	fmt.Printf("   App: %s (%s)\n", svc.Name, shortID(svc.ID))
 }

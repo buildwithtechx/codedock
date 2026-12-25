@@ -12,11 +12,11 @@ import {
 } from '@codedock/ui/dialog';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
-import { useGetSetupStatus, useImportSystem } from '#/hooks/use-settings';
+import { useGetSetupStatus, useImportSystemDuringSetup } from '#/hooks/use-settings';
 
 export function OnboardingImport({ triggerClassName }: { triggerClassName?: string } = {}) {
   const { data: setupStatus } = useGetSetupStatus();
-  const importSystem = useImportSystem();
+  const importSystem = useImportSystemDuringSetup();
   const [open, setOpen] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const isImporting = importSystem.isPending;
@@ -107,7 +107,7 @@ export function OnboardingImport({ triggerClassName }: { triggerClassName?: stri
                     {fileName || 'Choose bundle file'}
                   </span>
                   <span className="mt-1 text-muted-foreground text-xs">
-                    .codedock bundle, up to 500 MB
+                    .codedock bundle, up to 32 MB
                   </span>
                 </label>
               </div>

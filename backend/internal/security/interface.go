@@ -31,3 +31,8 @@ type AppServiceProvider interface {
 type DeploymentProvider interface {
 	GetDeployment(ctx context.Context, id string) (*SecurityDeployment, error)
 }
+
+// AccessChecker verifies whether an authenticated actor has access to a project.
+type AccessChecker interface {
+	HasPermission(ctx context.Context, projectID, userID, role, permission string) bool
+}

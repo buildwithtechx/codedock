@@ -112,7 +112,9 @@ func (a *App) registerMiscRoutes(apiGroup, authGroup *echo.Group, s *appServices
 		slog.Error("failed to initialize security verifier", "error", err)
 	}
 	securityService := security.NewSecurityService(a.db, security.NewFeedManager(a.db, securityVerifier, ""), nil, nil, nil, nil)
-	security.RegisterRoutes(authGroup, security.NewHandler(securityService))
+	securityHandler := security.NewHandler(securityService)
+	securityHandler.SetAccessChecker(&adapters.ProjectLookupAdapter{ProjectService: s.projectService})
+	security.RegisterRoutes(authGroup, securityHandler)
 
 	chatAppService := chatapps.NewService(chatapps.NewRepository(a.db), a.vault)
 	chatapps.RegisterRoutes(apiGroup, authGroup, chatapps.NewHandler(chatAppService, chatapps.NewDispatcher(chatAppService, nil)))

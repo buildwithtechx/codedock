@@ -49,8 +49,27 @@ func (c *CanvasServiceAdapter) GetEnvironmentCanvas(ctx context.Context, id stri
 }
 
 func (c *CanvasServiceAdapter) ApplyTopology(ctx context.Context, envID string, req any) error {
-	r, _ := req.(canvas.TopologyApplyRequest)
-	return c.Cs.ApplyTopology(ctx, envID, r)
+	switch r := req.(type) {
+	case canvas.TopologyApplyRequest:
+		return c.Cs.ApplyTopology(ctx, envID, r)
+	case *canvas.TopologyApplyRequest:
+		if r == nil {
+			return fmt.Errorf("invalid topology request")
+		}
+		return c.Cs.ApplyTopology(ctx, envID, *r)
+	case map[string]any:
+		data, err := json.Marshal(r)
+		if err != nil {
+			return fmt.Errorf("invalid topology request: %w", err)
+		}
+		var parsed canvas.TopologyApplyRequest
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			return fmt.Errorf("invalid topology request: %w", err)
+		}
+		return c.Cs.ApplyTopology(ctx, envID, parsed)
+	default:
+		return fmt.Errorf("invalid topology request")
+	}
 }
 
 func (c *CanvasServiceAdapter) ReadObservation(ctx context.Context, canv any, node string) (any, error) {
@@ -67,7 +86,11 @@ func (c *ComposeStackAdapter) List(ctx context.Context, projectID string) (any, 
 }
 
 func (c *ComposeStackAdapter) Config(ctx context.Context, projectID, stackID string) (any, error) {
-	return c.Cs.Get(ctx, projectID, stackID)
+	stack, err := c.Cs.Get(ctx, projectID, stackID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"stack": stack, "content": stack.Config}, nil
 }
 
 func (c *ComposeStackAdapter) Review(ctx context.Context, projectID string, req any) (any, error) {

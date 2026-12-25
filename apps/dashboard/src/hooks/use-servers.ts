@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateServerRequest, TestSSHRequest, UpdateServerRequest } from '@codedock/contracts';
 import type { ServerRateLimitConfig } from '#/interfaces/server';
-import { serverService } from '#/services/servers';
+import {
+  serverService,
+  type TakeoverAdoptPayload,
+  type TakeoverScanPayload,
+} from '#/services/servers';
 
 export const useListServers = () =>
   useQuery({ queryKey: ['servers'], queryFn: () => serverService.list() });
@@ -81,20 +85,13 @@ export const useScanServerPorts = () =>
 
 export const useScanTakeover = () =>
   useMutation({
-    mutationFn: (payload: {
-      host: string;
-      port: number;
-      user: string;
-      key: string;
-      password: string;
-    }) => serverService.scanTakeover(payload),
+    mutationFn: (payload: TakeoverScanPayload) => serverService.scanTakeover(payload),
   });
 
 export const useAdoptTakeover = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { runId: string; projectID: string; containerIDs: string[] }) =>
-      serverService.adoptTakeover(payload),
+    mutationFn: (payload: TakeoverAdoptPayload) => serverService.adoptTakeover(payload),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
   });
 };

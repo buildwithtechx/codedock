@@ -213,9 +213,10 @@ export const databasesService = {
 
   listRedisKeys: async <T = unknown>(id: string, pattern = '*'): Promise<T[]> => {
     try {
-      return await apiClient.get<T[]>(
+      const response = await apiClient.get<BaseResponse<T[]>>(
         `/databases/${id}/redis/keys?pattern=${encodeURIComponent(pattern)}`
       );
+      return response.data ?? [];
     } catch (error) {
       throw handleApiError(error);
     }
@@ -242,7 +243,10 @@ export const databasesService = {
 
   getSchemaNames: async (id: string): Promise<{ tables: string[] }> => {
     try {
-      return await apiClient.get<{ tables: string[] }>(`/databases/${id}/schemas`);
+      const response = await apiClient.get<BaseResponse<Array<{ name: string }>>>(
+        `/databases/${id}/schemas`
+      );
+      return { tables: (response.data ?? []).map((schema) => schema.name) };
     } catch (error) {
       throw handleApiError(error);
     }
@@ -252,17 +256,27 @@ export const databasesService = {
     id: string,
     table: string,
     page: number,
-    filter: string,
     limit = 50
-  ): Promise<{ rows: Record<string, unknown>[]; columns: string[]; totalCount: number }> => {
+  ): Promise<{ rows: Record<string, unknown>[]; columns: string[]; rowCount: number }> => {
     try {
-      return await apiClient.get<{
-        rows: Record<string, unknown>[];
-        columns: string[];
-        totalCount: number;
-      }>(
-        `/databases/${id}/data/${table}?page=${page}&limit=${limit}&filter=${encodeURIComponent(filter)}`
-      );
+      const safePage = Math.max(1, page);
+      const offset = (safePage - 1) * limit;
+      const params = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+      });
+      const response = await apiClient.get<
+        BaseResponse<{
+          rows?: Record<string, unknown>[];
+          columns?: string[];
+          rowCount?: number;
+        }>
+      >(`/databases/${id}/data/${encodeURIComponent(table)}?${params.toString()}`);
+      const payload = response.data;
+      const rows = payload?.rows ?? [];
+      const columns = payload?.columns ?? [];
+      const rowCount = payload?.rowCount ?? rows.length;
+      return { rows, columns, rowCount };
     } catch (error) {
       throw handleApiError(error);
     }

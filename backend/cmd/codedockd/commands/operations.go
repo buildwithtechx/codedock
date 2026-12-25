@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
+	"codedock/backend/internal/adapters"
 	"codedock/backend/internal/deployments"
+	"codedock/backend/internal/dns"
 	"codedock/backend/internal/domains"
+	"codedock/backend/internal/settings"
 )
 
 func runDeployments(args []string) {
@@ -46,13 +47,10 @@ func runDeployments(args []string) {
 		if err != nil {
 			exitError("Failed to list deployments: %v", err)
 		}
-		fmt.Printf("  %d deployments for service %s:\n", total, serviceID[:8])
+		fmt.Printf("  %d deployments for service %s:\n", total, shortID(serviceID))
 		for _, d := range deps {
-			sha := d.CommitHash
-			if len(sha) > 8 {
-				sha = sha[:8]
-			}
-			fmt.Printf("  %s  %-10s  %s  %s  %s\n", d.ID[:8], d.Status, d.CreatedAt.Format("2006-01-02 15:04"), d.Branch, sha)
+			sha := shortID(d.CommitHash)
+			fmt.Printf("  %s  %-10s  %s  %s  %s\n", shortID(d.ID), d.Status, d.CreatedAt.Format("2006-01-02 15:04"), d.Branch, sha)
 		}
 
 	case "show":
@@ -71,7 +69,7 @@ func runDeployments(args []string) {
 		fmt.Printf("  Message:    %s\n", d.CommitMessage)
 		fmt.Printf("  Created:    %s\n", d.CreatedAt.Format("2006-01-02 15:04:05"))
 		if d.BuildLogs != "" {
-			fmt.Printf("  Build Logs: (use 'logs %s' to view)\n", d.ID[:8])
+			fmt.Printf("  Build Logs: (use 'logs %s' to view)\n", shortID(d.ID))
 		}
 
 	case "logs":
@@ -108,10 +106,13 @@ func runDomains(args []string) {
 		return
 	}
 
-	_, db, _ := InitDataDir()
+	_, db, vlt := InitDataDir()
 	defer db.Close()
 
 	domainRepo := domains.NewDomainRepo(db)
+	settingsRepo := settings.NewSettingsRepo(db, vlt)
+	dnsProviderService := dns.NewProviderService(&adapters.DNSSettingsAdapter{Repo: settingsRepo})
+	domainService := domains.NewDomainService(domainRepo, dnsProviderService)
 
 	cmd := args[0]
 
@@ -126,7 +127,7 @@ func runDomains(args []string) {
 		if serviceID == "" {
 			exitError("--service <id> is required")
 		}
-		domains, err := domainRepo.ListByService(context.Background(), serviceID)
+		domains, err := domainService.ListDomainsByService(context.Background(), serviceID)
 		if err != nil {
 			exitError("Failed to list domains: %v", err)
 		}
@@ -135,7 +136,7 @@ func runDomains(args []string) {
 			return
 		}
 		for _, d := range domains {
-			fmt.Printf("  %s  %s\n", d.ID[:8], d.DomainName)
+			fmt.Printf("  %s  %s\n", shortID(d.ID), d.DomainName)
 		}
 
 	case "add":
@@ -153,22 +154,30 @@ func runDomains(args []string) {
 			exitError("--service <id> is required")
 		}
 		cfg := &domains.DomainConfig{
-			ID:         uuid.New().String(),
 			ServiceID:  serviceID,
 			DomainName: domain,
-			CreatedAt:  time.Now(),
-			UpdatedAt:  time.Now(),
 		}
-		if err := domainRepo.Create(context.Background(), cfg); err != nil {
+		created, err := domainService.CreateDomain(context.Background(), cfg)
+		if err != nil {
 			exitError("Failed to add domain: %v", err)
 		}
-		fmt.Printf("✅ Domain added: %s (%s)\n", cfg.DomainName, cfg.ID[:8])
+		if current := waitForDomainDNS(context.Background(), domainService, created.ID, 35*time.Second); current != nil {
+			created = current
+		}
+		fmt.Printf("✅ Domain added: %s (%s, dns=%s)\n", created.DomainName, shortID(created.ID), created.DNSProvisionStatus)
 
 	case "remove":
 		if len(args) < 2 {
 			exitError("Usage: codedockd domain:remove <id>")
 		}
-		if err := domainRepo.Delete(context.Background(), args[1]); err != nil {
+		domain, err := domainService.GetDomain(context.Background(), args[1])
+		if err != nil {
+			exitError("Failed to look up domain: %v", err)
+		}
+		if domain == nil {
+			exitError("Domain not found: %s", args[1])
+		}
+		if err := domainService.DeleteDomain(context.Background(), args[1]); err != nil {
 			exitError("Failed to remove domain: %v", err)
 		}
 		fmt.Printf("✅ Domain %s removed.\n", args[1])
@@ -176,5 +185,19 @@ func runDomains(args []string) {
 	default:
 		fmt.Printf("Unknown domain command: %s\n", cmd)
 		fmt.Println("Try: list, add <domain>, remove <id>")
+	}
+}
+
+func waitForDomainDNS(ctx context.Context, svc *domains.DomainService, id string, timeout time.Duration) *domains.DomainConfig {
+	deadline := time.Now().Add(timeout)
+	for {
+		current, err := svc.GetDomain(ctx, id)
+		if err != nil || current == nil || current.DNSProvisionStatus != domains.DNSProvisionStatusPending {
+			return current
+		}
+		if time.Now().After(deadline) {
+			return current
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }

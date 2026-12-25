@@ -57,9 +57,27 @@ export const composeService = {
     stackId: string
   ): Promise<BaseResponse<{ stack: ComposeStack; content: string }>> => {
     try {
-      return await apiClient.get<BaseResponse<{ stack: ComposeStack; content: string }>>(
-        `/projects/${projectId}/stacks/${stackId}/config`
-      );
+      const response = await apiClient.get<
+        BaseResponse<
+          | { stack: ComposeStack; content?: string; config?: string }
+          | (ComposeStack & { content?: string; config?: string })
+        >
+      >(`/projects/${projectId}/stacks/${stackId}/config`);
+      const payload = response.data;
+      const stack = 'stack' in payload ? payload.stack : payload;
+      const content =
+        typeof payload.content === 'string'
+          ? payload.content
+          : typeof payload.config === 'string'
+            ? payload.config
+            : undefined;
+      if (content === undefined) {
+        throw new Error('Saved compose configuration was not returned by the server.');
+      }
+      return {
+        ...response,
+        data: { stack, content },
+      };
     } catch (error) {
       throw handleApiError(error);
     }

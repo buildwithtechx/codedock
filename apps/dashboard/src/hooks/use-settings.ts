@@ -133,6 +133,17 @@ export const useImportSystem = () => {
   });
 };
 
+export const useImportSystemDuringSetup = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: FormData) => systemService.importSystemDuringSetup(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['system'] });
+      await queryClient.invalidateQueries({ queryKey: ['settings', 'getSetupStatus'] });
+    },
+  });
+};
+
 export const useRestartSystem = () => {
   const queryClient = useQueryClient();
   return useMutation({

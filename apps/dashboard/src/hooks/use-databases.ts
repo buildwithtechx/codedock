@@ -243,11 +243,11 @@ export const useGetTableDataPage = (
   databaseId: string,
   tableName: string,
   page: number,
-  filter: string
+  limit = 50
 ) => {
   return useQuery({
-    queryKey: ['table-data', databaseId, tableName, page, filter],
-    queryFn: () => databasesService.getTableDataPage(databaseId, tableName, page, filter),
+    queryKey: ['table-data', databaseId, tableName, page, limit],
+    queryFn: () => databasesService.getTableDataPage(databaseId, tableName, page, limit),
     enabled: Boolean(databaseId) && Boolean(tableName),
   });
 };

@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
-
 	"codedock/backend/internal/databases"
+	"codedock/backend/internal/deploy"
 )
 
 func runDatabases(args []string) {
@@ -45,7 +44,7 @@ func runDatabases(args []string) {
 				status = "stopped"
 			}
 			fmt.Printf("  %s  %s  %s  port=%d  status=%s\n",
-				d.ID[:8], d.Name, d.Engine, d.Port, status)
+				shortID(d.ID), d.Name, d.Engine, d.Port, status)
 		}
 
 	case "show":
@@ -97,44 +96,71 @@ func runDatabases(args []string) {
 		engine = mapEngine(engine)
 		port := defaultPortForEngine(engine)
 
+		ctx := context.Background()
+		dockerClient, err := connectDocker(ctx)
+		if err != nil {
+			exitError("%v", err)
+		}
+		defer dockerClient.Close()
+
+		dbDeployer := databases.NewDockerDeployer(dockerClient, dbRepo, deploy.NewVolumeGate())
+		dbService := databases.NewService(dbRepo, nil)
+
 		database := &databases.Database{
-			ID:           uuid.New().String(),
 			ProjectID:    projectID,
 			Name:         name,
 			Engine:       databases.DatabaseEngine(engine),
 			Version:      version,
 			Port:         port,
-			Status:       databases.DatabaseStatusCreated,
 			Username:     "codedock",
 			DatabaseName: "codedock",
-			CreatedAt:    time.Now(),
-			UpdatedAt:    time.Now(),
 		}
-		database.Password = uuid.New().String()[:16]
-
-		if err := dbRepo.Create(context.Background(), database); err != nil {
+		created, err := dbService.CreateDatabase(ctx, database)
+		if err != nil {
 			exitError("Failed to create database: %v", err)
 		}
-		fmt.Printf("✅ Database created: %s (%s %s)\n", name, engine, version)
+		containerID, err := dbDeployer.SpinUp(ctx, created)
+		if err != nil {
+			created.Status = databases.DatabaseStatusError
+			created.UpdatedAt = time.Now()
+			_ = dbRepo.Update(ctx, created)
+			exitError("Failed to provision database container: %v", err)
+		}
+		created.ContainerID = containerID
+		created.Status = databases.DatabaseStatusRunning
+		created.UpdatedAt = time.Now()
+		if err := dbRepo.Update(ctx, created); err != nil {
+			fmt.Printf("  ⚠️  Database container started, but failed to update metadata: %v\n", err)
+		}
+		fmt.Printf("✅ Database created and running: %s (%s %s, %s)\n", created.Name, created.Engine, created.Version, shortID(created.ID))
 		fmt.Printf("   Connection: %s://%s:%s@%s:%d/%s\n",
-			engine, database.Username, database.Password, name, port, database.DatabaseName)
+			created.Engine, created.Username, created.Password, created.Name, created.Port, created.DatabaseName)
 
 	case "destroy":
 		if len(args) < 2 {
 			exitError("Usage: codedockd db:destroy <id>")
 		}
-		d, err := dbRepo.GetByID(context.Background(), args[1])
+		ctx := context.Background()
+		d, err := dbRepo.GetByID(ctx, args[1])
 		if err != nil {
 			exitError("Database not found: %v", err)
 		}
-		fmt.Printf("Are you sure you want to delete '%s' (%s %s)? (y/N): ", d.Name, d.Engine, d.ID[:8])
+		fmt.Printf("Are you sure you want to delete '%s' (%s %s)? (y/N): ", d.Name, d.Engine, shortID(d.ID))
 		var confirm string
 		fmt.Scanln(&confirm)
 		if !isYes(confirm) {
 			fmt.Println("Cancelled.")
 			return
 		}
-		if err := dbRepo.Delete(context.Background(), args[1]); err != nil {
+		dockerClient, err := connectDocker(ctx)
+		if err != nil {
+			exitError("%v", err)
+		}
+		defer dockerClient.Close()
+
+		dbDeployer := databases.NewDockerDeployer(dockerClient, dbRepo, deploy.NewVolumeGate())
+		dbService := databases.NewService(dbRepo, dbDeployer)
+		if err := dbService.DeleteDatabase(ctx, args[1]); err != nil {
 			exitError("Failed to delete database: %v", err)
 		}
 		fmt.Printf("✅ Database deleted: %s\n", d.Name)

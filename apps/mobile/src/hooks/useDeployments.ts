@@ -7,7 +7,7 @@ export function useDeploymentsQuery(limit: number = 25) {
   const connection = useAppStore((state) => state.connection);
 
   return useQuery<CodedockDeployment[], Error>({
-    queryKey: ['deployments', connection?.url, limit],
+    queryKey: ['deployments', connection?.url, connection?.userEmail ?? 'anonymous', limit],
     queryFn: async () => {
       if (!connection?.url || !connection?.token) {
         return [];
@@ -23,7 +23,12 @@ export function useDeploymentLogsQuery(deploymentId: string | null) {
   const connection = useAppStore((state) => state.connection);
 
   return useQuery<string, Error>({
-    queryKey: ['deploymentLogs', connection?.url, deploymentId],
+    queryKey: [
+      'deploymentLogs',
+      connection?.url,
+      connection?.userEmail ?? 'anonymous',
+      deploymentId,
+    ],
     queryFn: async () => {
       if (!connection?.url || !connection?.token || !deploymentId) {
         return '';

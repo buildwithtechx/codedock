@@ -17,12 +17,8 @@ const phases = [
 export function DeploymentProgress({ deploymentId }: { deploymentId: string }) {
   const progress = useDeploymentProgress(deploymentId);
   const cancel = useCancelDeployment();
-  const status =
-    (progress.data?.data as { status?: string; buildLogs?: string } | undefined)?.status ??
-    'PREPARING';
-  const buildLogs =
-    (progress.data?.data as { status?: string; buildLogs?: string } | undefined)?.buildLogs ??
-    'Waiting for deployment…';
+  const status = progress.data?.status ?? 'PREPARING';
+  const buildLogs = progress.data?.buildLogs || 'Waiting for deployment…';
   return (
     <div className="space-y-4">
       <p aria-live="polite">Deployment: {status}</p>

@@ -21,6 +21,7 @@ import { Icon } from '@/components/Icon';
 import { ManualTokenSection } from '@/components/ManualTokenSection';
 import { DEFAULT_CLOUD_URL, MobileApi } from '@/services/api';
 import { registerForPushNotificationsAsync } from '@/services/notifications';
+import { clearQueryCache } from '@/services/queryClient';
 import { MobileStorage } from '@/services/storage';
 import { useAppStore } from '@/store/useAppStore';
 import { useAppTheme } from '@/theme';
@@ -94,6 +95,7 @@ export default function IndexAuthScreen() {
       const me = await MobileApi.getMe(targetUrl, authToken);
       const userEmail = email || me.email;
 
+      await clearQueryCache();
       await MobileStorage.saveConnection(targetUrl, authToken, userEmail, authMode);
       setConnection({
         url: targetUrl,

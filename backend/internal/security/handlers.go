@@ -11,6 +11,7 @@ import (
 // Handler handles HTTP requests for platform and project security advisories
 type Handler struct {
 	service SecurityService
+	access  AccessChecker
 }
 
 // NewHandler creates a new security HTTP handler
@@ -18,10 +19,36 @@ func NewHandler(service SecurityService) *Handler {
 	return &Handler{service: service}
 }
 
+// SetAccessChecker configures project authorization checks for security endpoints.
+func (h *Handler) SetAccessChecker(access AccessChecker) {
+	h.access = access
+}
+
+func (h *Handler) hasAccess(c echo.Context, projectID string, adminOnly bool) bool {
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
+		return false
+	}
+	if selected, ok := c.Get("project_id").(string); ok && selected != "" && selected != projectID {
+		return false
+	}
+	if role == "admin" || role == "owner" {
+		return true
+	}
+	if projectID == "" || h.access == nil {
+		return false
+	}
+	perm := ""
+	if adminOnly {
+		perm = "admin"
+	}
+	return h.access.HasPermission(c.Request().Context(), projectID, userID, role, perm)
+}
+
 // GetAdvisories returns all platform security advisories and affected projects
 func (h *Handler) GetAdvisories(c echo.Context) error {
-	userID := utils.ExtractUserID(c)
-	if userID == "" {
+	userID, _, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
 
@@ -29,20 +56,35 @@ func (h *Handler) GetAdvisories(c echo.Context) error {
 	if err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
+	if resp == nil {
+		return utils.Success(c, "Advisories retrieved", nil)
+	}
 
-	return utils.Success(c, "Advisories retrieved", resp)
+	filtered := make([]ProjectSecurityResult, 0, len(resp.AffectedProjects))
+	for _, proj := range resp.AffectedProjects {
+		if h.hasAccess(c, proj.ProjectID, false) {
+			filtered = append(filtered, proj)
+		}
+	}
+	scoped := *resp
+	scoped.AffectedProjects = filtered
+
+	return utils.Success(c, "Advisories retrieved", &scoped)
 }
 
 // GetProjectSecurity returns findings and remediation options for a project
 func (h *Handler) GetProjectSecurity(c echo.Context) error {
-	userID := utils.ExtractUserID(c)
-	if userID == "" {
+	userID, _, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
 
 	projectID := c.Param("projectId")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "project id is required")
+	}
+	if !h.hasAccess(c, projectID, false) {
+		return utils.Error(c, http.StatusForbidden, "insufficient project permissions")
 	}
 
 	resp, err := h.service.GetProjectSecurity(c.Request().Context(), projectID)
@@ -55,14 +97,17 @@ func (h *Handler) GetProjectSecurity(c echo.Context) error {
 
 // CheckProject triggers an on-demand security scan for a project
 func (h *Handler) CheckProject(c echo.Context) error {
-	userID := utils.ExtractUserID(c)
-	if userID == "" {
+	userID, _, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
 
 	projectID := c.Param("projectId")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "project id is required")
+	}
+	if !h.hasAccess(c, projectID, false) {
+		return utils.Error(c, http.StatusForbidden, "insufficient project permissions")
 	}
 
 	resp, err := h.service.CheckProject(c.Request().Context(), projectID, true)
@@ -75,14 +120,17 @@ func (h *Handler) CheckProject(c echo.Context) error {
 
 // SetProjectPolicy updates automatic advisory remediation policy for a project
 func (h *Handler) SetProjectPolicy(c echo.Context) error {
-	userID := utils.ExtractUserID(c)
-	if userID == "" {
+	userID, _, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
 
 	projectID := c.Param("projectId")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "project id is required")
+	}
+	if !h.hasAccess(c, projectID, true) {
+		return utils.Error(c, http.StatusForbidden, "insufficient project permissions")
 	}
 
 	var req SetPolicyRequest
@@ -99,14 +147,17 @@ func (h *Handler) SetProjectPolicy(c echo.Context) error {
 
 // ApplyRemediation queues an automated image rebuild or runtime patch for an advisory
 func (h *Handler) ApplyRemediation(c echo.Context) error {
-	userID := utils.ExtractUserID(c)
-	if userID == "" {
+	userID, _, ok := utils.ExtractUser(c)
+	if !ok || userID == "" {
 		return utils.Error(c, http.StatusUnauthorized, "unauthorized")
 	}
 
 	projectID := c.Param("projectId")
 	if projectID == "" {
 		return utils.Error(c, http.StatusBadRequest, "project id is required")
+	}
+	if !h.hasAccess(c, projectID, true) {
+		return utils.Error(c, http.StatusForbidden, "insufficient project permissions")
 	}
 
 	var req ApplyRemediationRequest

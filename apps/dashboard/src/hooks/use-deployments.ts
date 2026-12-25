@@ -92,16 +92,30 @@ export const useCancelDeployment = () => {
   });
 };
 
+const TERMINAL_DEPLOYMENT_STATUSES = new Set(['READY', 'FAILED', 'CANCELLED']);
+
 export const useDeploymentProgress = (deploymentId: string) => {
-  const finished = new Set(['READY', 'FAILED', 'CANCELLED']);
   return useQuery({
     queryKey: ['deployment-progress', deploymentId],
-    queryFn: () => deploymentsService.getLogs(deploymentId),
+    queryFn: async () => {
+      const [deploymentResponse, logsResponse] = await Promise.all([
+        deploymentsService.get(deploymentId),
+        deploymentsService.getLogs(deploymentId),
+      ]);
+      const deployment = deploymentResponse.data;
+      const logsPayload = logsResponse.data;
+      const buildLogs =
+        typeof logsPayload === 'string'
+          ? logsPayload
+          : (logsPayload?.buildLogs ?? deployment?.buildLogs ?? '');
+      return {
+        status: deployment?.status ?? 'PREPARING',
+        buildLogs,
+      };
+    },
     enabled: Boolean(deploymentId),
     refetchInterval: (query) =>
-      finished.has((query.state.data?.data as { status?: string } | undefined)?.status ?? '')
-        ? false
-        : 1500,
+      TERMINAL_DEPLOYMENT_STATUSES.has(query.state.data?.status ?? '') ? false : 1500,
   });
 };
 

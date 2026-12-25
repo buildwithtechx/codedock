@@ -93,7 +93,7 @@ func (h *CanvasHandler) ApplyTopology(c echo.Context) error {
 	if h.canvas == nil {
 		return utils.Error(c, http.StatusNotFound, "environment not found")
 	}
-	var req any
+	var req TopologyApplyRequest
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid topology request")
 	}

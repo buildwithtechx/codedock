@@ -57,6 +57,14 @@ export default function SettingsScreen() {
       const meta = await MobileApi.getMeta(targetUrl);
       const me = await MobileApi.getMe(targetUrl, cleanToken);
 
+      if (
+        !connection ||
+        connection.url !== targetUrl ||
+        connection.token !== cleanToken ||
+        connection.userEmail !== me.email
+      ) {
+        await clearQueryCache();
+      }
       await MobileStorage.saveConnection(targetUrl, cleanToken, me.email, mode);
       setConnection({
         url: targetUrl,

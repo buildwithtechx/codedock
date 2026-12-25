@@ -262,7 +262,7 @@ export const backupsService = {
 
   updateRecordProtection: async (recordId: string, protectedUntil: number): Promise<void> => {
     try {
-      await apiClient.put(`/backup-records/${recordId}/protection`, { protectedUntil });
+      await apiClient.put(`/backup-records/${recordId}/protection`, { until: protectedUntil });
     } catch (error) {
       throw handleApiError(error);
     }

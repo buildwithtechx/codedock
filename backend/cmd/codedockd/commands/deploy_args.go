@@ -102,12 +102,16 @@ func resolveAppName(gitURL, imageRef, dirName string) string {
 		return dirName
 	}
 	appName := extractRepoName(gitURL)
-	if appName == "app" && imageRef != "" {
+	if (appName == "" || appName == "app") && imageRef != "" {
 		appName = imageRef
 		if idx := strings.LastIndex(appName, "/"); idx >= 0 {
 			appName = appName[idx+1:]
 		}
+		appName = strings.Split(appName, "@")[0]
 		appName = strings.Split(appName, ":")[0]
+	}
+	if appName == "" {
+		return "app"
 	}
 	return appName
 }

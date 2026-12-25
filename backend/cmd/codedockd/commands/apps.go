@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"codedock/backend/internal/apps"
+	"codedock/backend/internal/deploy"
 	"codedock/backend/internal/environments"
 	"codedock/backend/internal/projects"
 )
@@ -25,7 +26,7 @@ func runApps(args []string) {
 		return
 	}
 
-	_, db, _ := InitDataDir()
+	_, db, vlt := InitDataDir()
 	defer db.Close()
 
 	appRepo := apps.NewAppServiceRepo(db)
@@ -41,13 +42,13 @@ func runApps(args []string) {
 		for _, p := range projects {
 			apps, _ := appRepo.ListByProject(context.Background(), p.ID)
 			if len(apps) == 0 {
-				fmt.Printf("  %s (%s): no apps\n", p.Name, p.ID[:8])
+				fmt.Printf("  %s (%s): no apps\n", p.Name, shortID(p.ID))
 				continue
 			}
-			fmt.Printf("  %s (%s):\n", p.Name, p.ID[:8])
+			fmt.Printf("  %s (%s):\n", p.Name, shortID(p.ID))
 			for _, a := range apps {
 				fmt.Printf("    ├─ %s  %s  port=%d  build=%s  status=%s\n",
-					a.ID[:8], a.Name, a.InternalPort, a.BuildEngine, a.Status)
+					shortID(a.ID), a.Name, a.InternalPort, a.BuildEngine, a.Status)
 			}
 		}
 
@@ -132,24 +133,34 @@ func runApps(args []string) {
 		if err := appRepo.Create(context.Background(), svc); err != nil {
 			exitError("Failed to create app: %v", err)
 		}
-		fmt.Printf("✅ App created: %s (%s)\n", name, svc.ID[:8])
+		fmt.Printf("✅ App created: %s (%s)\n", name, shortID(svc.ID))
 
 	case "destroy":
 		if len(args) < 2 {
 			exitError("Usage: codedockd apps:destroy <id>")
 		}
-		app, err := appRepo.GetByID(context.Background(), args[1])
+		ctx := context.Background()
+		app, err := appRepo.GetByID(ctx, args[1])
 		if err != nil {
 			exitError("App not found: %v", err)
 		}
-		fmt.Printf("Are you sure you want to delete '%s' (%s)? (y/N): ", app.Name, app.ID[:8])
+		fmt.Printf("Are you sure you want to delete '%s' (%s)? (y/N): ", app.Name, shortID(app.ID))
 		var confirm string
 		fmt.Scanln(&confirm)
 		if !isYes(confirm) {
 			fmt.Println("Cancelled.")
 			return
 		}
-		if err := appRepo.Delete(context.Background(), args[1]); err != nil {
+		dockerClient, err := connectDocker(ctx)
+		if err != nil {
+			exitError("%v", err)
+		}
+		defer dockerClient.Close()
+		deployer := deploy.NewDeployer(dockerClient, NewDBDeployerStore(db, vlt))
+		if err := deployer.StopAppService(ctx, app); err != nil {
+			exitError("Failed to stop and remove app containers: %v", err)
+		}
+		if err := appRepo.Delete(ctx, args[1]); err != nil {
 			exitError("Failed to delete app: %v", err)
 		}
 		fmt.Printf("✅ App deleted: %s\n", app.Name)

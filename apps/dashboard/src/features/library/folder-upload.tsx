@@ -37,7 +37,6 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
   const [projectId, setProjectId] = useState(fixedProjectId || NEW_PROJECT_VALUE);
   const [deployedProjectId, setDeployedProjectId] = useState(fixedProjectId || '');
   const [name, setName] = useState('');
-  const [stack, setStack] = useState('');
   const [archive, setArchive] = useState<File | null>(null);
   const [folder, setFolder] = useState<PickedFolder | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -84,7 +83,6 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
   const clear = () => {
     setArchive(null);
     setFolder(null);
-    setStack('');
     setError('');
   };
 
@@ -111,7 +109,6 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
     clear();
     setFolder({ ...inspection, entries });
     setName(inspection.name);
-    setStack(inspection.framework);
   };
 
   handlersRef.current = { handleArchiveFiles, handleFolderFiles };
@@ -144,7 +141,6 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
         projectId: targetProjectId,
         name: name.trim(),
         file,
-        stack: stack || folder?.framework || 'Static Site',
       });
       setDeployedProjectId(targetProjectId);
       if (folder) {
@@ -152,7 +148,7 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
           name: name.trim(),
           root: name.trim(),
           fileCount: folder.fileCount,
-          framework: stack || folder.framework,
+          framework: folder.framework,
           packageManager: folder.packageManager,
         });
       }
@@ -235,7 +231,7 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="folder-name">Application name *</Label>
                 <Input
                   id="folder-name"
@@ -244,26 +240,6 @@ export function FolderUpload({ fixedProjectId }: { fixedProjectId?: string }) {
                   onChange={(event) => setName(event.target.value)}
                   placeholder="my-app"
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="folder-stack">Stack / Framework</Label>
-                <Select
-                  value={stack || (folder?.framework ?? 'Static Site')}
-                  onValueChange={setStack}
-                  disabled={busy}
-                >
-                  <SelectTrigger id="folder-stack" className="w-full">
-                    <SelectValue placeholder="Select stack" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Static Site">Static Site (HTML / CSS / JS)</SelectItem>
-                    <SelectItem value="Node.js">Node.js</SelectItem>
-                    <SelectItem value="Bun">Bun</SelectItem>
-                    <SelectItem value="Python">Python</SelectItem>
-                    <SelectItem value="Go">Go</SelectItem>
-                    <SelectItem value="Rust">Rust</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
               {!fixedProjectId && (
                 <div className="space-y-2 sm:col-span-2">

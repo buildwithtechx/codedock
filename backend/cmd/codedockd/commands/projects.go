@@ -40,7 +40,7 @@ func runProjects(args []string) {
 		}
 		fmt.Printf("  %d projects found:\n", total)
 		for _, p := range projects {
-			fmt.Printf("  %-8s  %-20s  %s\n", p.ID[:8], p.Name, p.Description)
+			fmt.Printf("  %-8s  %-20s  %s\n", shortID(p.ID), p.Name, p.Description)
 		}
 
 	case "show":
@@ -60,7 +60,7 @@ func runProjects(args []string) {
 		if len(envs) > 0 {
 			fmt.Println("  Environments:")
 			for _, e := range envs {
-				fmt.Printf("    ├─ %s  %s\n", e.ID[:8], e.Name)
+				fmt.Printf("    ├─ %s  %s\n", shortID(e.ID), e.Name)
 			}
 		}
 
@@ -87,7 +87,7 @@ func runProjects(args []string) {
 		if err := projectRepo.Create(context.Background(), proj); err != nil {
 			exitError("Failed to create project: %v", err)
 		}
-		fmt.Printf("✅ Project created: %s (%s)\n", name, proj.ID[:8])
+		fmt.Printf("✅ Project created: %s (%s)\n", name, shortID(proj.ID))
 
 		env := &environments.EnvironmentConfig{
 			ID:        uuid.New().String(),
@@ -99,7 +99,7 @@ func runProjects(args []string) {
 		if err := envRepo.Create(context.Background(), env); err != nil {
 			fmt.Printf("  ⚠️  Failed to create default environment: %v\n", err)
 		} else {
-			fmt.Printf("  └─ Default environment 'production' created (%s)\n", env.ID[:8])
+			fmt.Printf("  └─ Default environment 'production' created (%s)\n", shortID(env.ID))
 		}
 
 	case "destroy":
@@ -110,7 +110,7 @@ func runProjects(args []string) {
 		if err != nil {
 			exitError("Project not found: %v", err)
 		}
-		fmt.Printf("Are you sure you want to delete project '%s' (%s)? (y/N): ", p.Name, p.ID[:8])
+		fmt.Printf("Are you sure you want to delete project '%s' (%s)? (y/N): ", p.Name, shortID(p.ID))
 		var confirm string
 		fmt.Scanln(&confirm)
 		if !isYes(confirm) {

@@ -7,12 +7,14 @@ on:
   pull_request:
     paths:
       - "backend/internal/compose/**"
+      - "backend/internal/docker/**"
       - "backend/internal/templates/**"
       - ".github/workflows/catalog-health.yml"
   push:
     branches: [main]
     paths:
       - "backend/internal/compose/**"
+      - "backend/internal/docker/**"
       - "backend/internal/templates/**"
       - ".github/workflows/catalog-health.yml"
 
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
-      - run: go test -v ./backend/internal/compose/... ./backend/internal/templates/...
+      - run: go test -v ./backend/internal/compose/... ./backend/internal/docker/... ./backend/internal/templates/...
 
   test-data-apps:
     name: Data App Container Health (${{ matrix.app }})

@@ -15,27 +15,20 @@ import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Textarea } from '@codedock/ui/textarea';
 import { useAdoptTakeover, useScanTakeover } from '#/hooks/use-servers';
-
-interface DiscoveredContainer {
-  id: string;
-  name: string;
-  image: string;
-  detectedPlatform: string;
-  composeProject: string;
-  status: string;
-}
+import type { TakeoverDiscoveredContainer } from '#/services/servers';
 
 export function ServerTakeoverDialog() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<'credentials' | 'discovered'>('credentials');
   const [host, setHost] = useState('');
   const [port, setPort] = useState('22');
-  const [user, setUser] = useState('root');
-  const [key, setKey] = useState('');
-  const [password, setPassword] = useState('');
+  const [sshUser, setSshUser] = useState('root');
+  const [sshKey, setSshKey] = useState('');
+  const [sshFingerprint, setSshFingerprint] = useState('');
   const [runId, setRunId] = useState('');
-  const [containers, setContainers] = useState<DiscoveredContainer[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [detectedPlatform, setDetectedPlatform] = useState('docker');
+  const [containers, setContainers] = useState<TakeoverDiscoveredContainer[]>([]);
+  const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const [targetProject, setTargetProject] = useState('takeover-project');
 
   const scanMutation = useScanTakeover();
@@ -48,14 +41,22 @@ export function ServerTakeoverDialog() {
       return;
     }
     scanMutation.mutate(
-      { host, port: parsedPort, user, key, password },
+      {
+        host: host.trim(),
+        port: parsedPort,
+        sshUser: sshUser.trim(),
+        sshKey,
+        sshFingerprint: sshFingerprint.trim(),
+      },
       {
         onSuccess: (data) => {
+          const discovered = data.stack?.containers ?? [];
           setRunId(data.runId);
-          setContainers(data.containers || []);
-          setSelectedIds((data.containers || []).map((c) => c.id));
+          setDetectedPlatform(data.stack?.platform || 'docker');
+          setContainers(discovered);
+          setSelectedNames(discovered.map((c) => c.name));
           setStep('discovered');
-          toast.success(`Discovered ${data.containers?.length || 0} containers`);
+          toast.success(`Discovered ${discovered.length} containers`);
         },
         onError: (err: Error) => {
           toast.error(err.message || 'SSH scan failed');
@@ -66,13 +67,12 @@ export function ServerTakeoverDialog() {
 
   const handleAdopt = () => {
     adoptMutation.mutate(
-      { runId, projectID: targetProject, containerIDs: selectedIds },
+      { runId, projectName: targetProject.trim(), serviceNames: selectedNames },
       {
         onSuccess: () => {
           toast.success('Successfully adopted server stacks!');
           setOpen(false);
-          setKey('');
-          setPassword('');
+          setSshKey('');
           setStep('credentials');
         },
         onError: (err: Error) => {
@@ -82,9 +82,9 @@ export function ServerTakeoverDialog() {
     );
   };
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  const toggleSelect = (name: string) => {
+    setSelectedNames((prev) =>
+      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
     );
   };
 
@@ -94,8 +94,7 @@ export function ServerTakeoverDialog() {
       onOpenChange={(isOpen) => {
         setOpen(isOpen);
         if (!isOpen) {
-          setKey('');
-          setPassword('');
+          setSshKey('');
         }
       }}
     >
@@ -134,28 +133,34 @@ export function ServerTakeoverDialog() {
             </div>
             <div className="grid gap-2">
               <Label>SSH User</Label>
-              <Input value={user} onChange={(e) => setUser(e.target.value)} />
+              <Input value={sshUser} onChange={(e) => setSshUser(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <Label>SSH Private Key (Optional)</Label>
+              <Label>SSH Private Key</Label>
               <Textarea
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
+                value={sshKey}
+                onChange={(e) => setSshKey(e.target.value)}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
                 rows={5}
               />
             </div>
             <div className="grid gap-2">
-              <Label>SSH Password (Optional)</Label>
+              <Label>SSH Host Key Fingerprint</Label>
               <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                value={sshFingerprint}
+                onChange={(e) => setSshFingerprint(e.target.value)}
+                placeholder="SHA256:..."
               />
             </div>
             <Button
               onClick={handleScan}
-              disabled={!host || scanMutation.isPending}
+              disabled={
+                !host.trim() ||
+                !sshUser.trim() ||
+                !sshKey.trim() ||
+                !sshFingerprint.trim() ||
+                scanMutation.isPending
+              }
               className="gap-2"
             >
               {scanMutation.isPending ? (
@@ -177,22 +182,24 @@ export function ServerTakeoverDialog() {
               {containers.map((c) => (
                 <button
                   type="button"
-                  key={c.id}
-                  onClick={() => toggleSelect(c.id)}
+                  key={c.name}
+                  onClick={() => toggleSelect(c.name)}
                   className={`flex w-full cursor-pointer items-center justify-between rounded-lg border p-3 text-left transition-colors ${
-                    selectedIds.includes(c.id) ? 'border-primary bg-primary/5' : 'border-border/50'
+                    selectedNames.includes(c.name)
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border/50'
                   }`}
                 >
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-sm">{c.name}</span>
                       <Badge variant="outline" className="text-[10px] capitalize">
-                        {c.detectedPlatform || 'Docker'}
+                        {detectedPlatform}
                       </Badge>
                     </div>
                     <p className="font-mono text-muted-foreground text-xs">{c.image}</p>
                   </div>
-                  {selectedIds.includes(c.id) && <Check className="h-4 w-4 text-primary" />}
+                  {selectedNames.includes(c.name) && <Check className="h-4 w-4 text-primary" />}
                 </button>
               ))}
             </div>
@@ -202,12 +209,14 @@ export function ServerTakeoverDialog() {
               </Button>
               <Button
                 onClick={handleAdopt}
-                disabled={selectedIds.length === 0 || adoptMutation.isPending}
+                disabled={
+                  selectedNames.length === 0 || !targetProject.trim() || adoptMutation.isPending
+                }
                 className="flex-1"
               >
                 {adoptMutation.isPending
                   ? 'Adopting Stacks...'
-                  : `Adopt ${selectedIds.length} Stacks into Codedock`}
+                  : `Adopt ${selectedNames.length} Stacks into Codedock`}
               </Button>
             </div>
           </div>
