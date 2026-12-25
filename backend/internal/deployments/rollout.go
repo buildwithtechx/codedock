@@ -164,6 +164,12 @@ func (d *Deployer) replaceReplicas(ctx context.Context, app *appsmod.AppService,
 	committed = true
 	cleanupCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	if hasRunningPrevious(journal.Previous) && d.rolloutDrainDelay > 0 {
+		select {
+		case <-cleanupCtx.Done():
+		case <-time.After(d.rolloutDrainDelay):
+		}
+	}
 	for _, old := range journal.Previous {
 		if err := manager.StopAndRemove(cleanupCtx, old.ID); err != nil && !errdefs.IsNotFound(err) {
 			return created[0], fmt.Errorf("deployment activated; remove retained container: %w", err)
@@ -173,6 +179,15 @@ func (d *Deployer) replaceReplicas(ctx context.Context, app *appsmod.AppService,
 		return created[0], err
 	}
 	return created[0], nil
+}
+
+func hasRunningPrevious(previous []RolloutContainer) bool {
+	for _, old := range previous {
+		if old.Running {
+			return true
+		}
+	}
+	return false
 }
 
 func isReplicaName(name, prefix string) bool {

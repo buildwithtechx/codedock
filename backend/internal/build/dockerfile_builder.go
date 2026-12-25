@@ -38,11 +38,18 @@ func (d *DockerfileBuilder) Build(ctx context.Context, opts BuildOptions) (strin
 		buildArgs[k] = &val
 	}
 
+	cacheFrom := []string{imageTag}
+	if opts.ServiceID != "" {
+		latestTag := buildImageTag(BuildOptions{ServiceID: opts.ServiceID})
+		if latestTag != imageTag {
+			cacheFrom = append(cacheFrom, latestTag)
+		}
+	}
 	buildOptions := types.ImageBuildOptions{
 		Tags:       []string{imageTag},
 		Dockerfile: dockerfilePath,
 		Remove:     true,
-		CacheFrom:  []string{imageTag},
+		CacheFrom:  cacheFrom,
 		BuildArgs:  buildArgs,
 	}
 	resp, err := d.dockerClient.ImageBuild(ctx, tarContext, buildOptions)

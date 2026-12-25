@@ -30,6 +30,14 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: always
+    x-codedock:
+      is_database: true
+      connection_string: "postgres://${db.username}:${db.password}@${host}:${port}/${db.database_name}"
+      backup:
+        command: ["pg_dump", "--clean", "--if-exists", "-U", "${db.username}", "-d", "${db.database_name}"]
+        file_extension: ".sql"
+      restore:
+        command: ["psql", "-v", "ON_ERROR_STOP=1", "-U", "${db.username}", "-d", "${db.database_name}"]
     ports:
       - "5432"
     environment:

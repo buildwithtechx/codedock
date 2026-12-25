@@ -1,4 +1,4 @@
-﻿version: "3.8"
+version: "3.8"
 services:
   redis:
     image: redis:7-alpine
@@ -6,7 +6,7 @@ services:
       is_database: true
       connection_string: "redis://:${db.password}@${host}:${port}/0"
       backup:
-        command: ["redis-cli", "SAVE"]
+        command: ["redis-cli", "--no-auth-warning", "-a", "${db.password}", "SAVE"]
         file_extension: ".rdb"
     command:
       - redis-server

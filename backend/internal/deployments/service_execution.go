@@ -127,6 +127,10 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		}
 	}
 
+	if d.ImageRef != "" && (d.Trigger == "Rollback" || d.Trigger == "retry") {
+		app.ImageRef = d.ImageRef
+	}
+
 	if s.deployEngine != nil {
 		fmt.Fprintf(logWriter, "🚀 Launching build & deploy for %s...\n", app.Name)
 		containerID, err := s.deployEngine.DeployApp(ctx, app, sourceDir, logWriter)
@@ -135,6 +139,16 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		}
 		if s.appLookup != nil && containerID != "" {
 			_ = s.appLookup.UpdateAppContainerID(ctx, app.ID, containerID)
+		}
+		if resolver, ok := s.deployEngine.(interface {
+			ResolveContainerImage(context.Context, string) string
+		}); ok && containerID != "" {
+			if img := resolver.ResolveContainerImage(ctx, containerID); img != "" {
+				d.ImageRef = img
+				if s.repo != nil {
+					_ = s.repo.Update(ctx, d)
+				}
+			}
 		}
 		return containerID, nil
 	}

@@ -80,6 +80,9 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 	if app != nil && e.AppService != nil {
 		if full, err := e.AppService.GetAppService(ctx, app.ID); err == nil && full != nil {
 			appService = full
+			if app.ImageRef != "" {
+				appService.ImageRef = app.ImageRef
+			}
 		}
 	}
 	if appService == nil && app != nil {
@@ -96,6 +99,13 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 		}
 	}
 	return e.Deployer.DeployAppService(ctx, appService, sourceDir, logWriter)
+}
+
+func (e *DeployEngineAdapter) ResolveContainerImage(ctx context.Context, containerID string) string {
+	if e.Deployer == nil {
+		return ""
+	}
+	return e.Deployer.ResolveContainerImage(ctx, containerID)
 }
 
 func (e *DeployEngineAdapter) StopApp(ctx context.Context, containerID string) error { return nil }

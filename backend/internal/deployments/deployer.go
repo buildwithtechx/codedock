@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/registry"
@@ -22,6 +23,7 @@ import (
 
 type Deployer struct {
 	rolloutDirectory      string
+	rolloutDrainDelay     time.Duration
 	builder               build.Builder
 	containerManager      *ContainerManager
 	store                 DeployerStore
@@ -71,10 +73,22 @@ func (d *Deployer) routeHosts(ctx context.Context, serviceID, appDomain string, 
 
 func NewDeployer(dockerClient *client.Client, s DeployerStore) *Deployer {
 	return &Deployer{
-		builder:          build.NewBuilder(dockerClient),
-		containerManager: NewContainerManager(dockerClient, s),
-		store:            s,
+		rolloutDrainDelay: 2 * time.Second,
+		builder:           build.NewBuilder(dockerClient),
+		containerManager:  NewContainerManager(dockerClient, s),
+		store:             s,
 	}
+}
+
+func (d *Deployer) ResolveContainerImage(ctx context.Context, containerID string) string {
+	if d == nil || d.containerManager == nil || containerID == "" {
+		return ""
+	}
+	inspected, err := d.containerManager.Inspect(ctx, containerID)
+	if err != nil || inspected.Config == nil {
+		return ""
+	}
+	return inspected.Config.Image
 }
 
 func (d *Deployer) DockerClient() *client.Client {
@@ -218,6 +232,7 @@ func (d *Deployer) DeployAppService(ctx context.Context, app *appsmod.AppService
 		buildOpts := build.BuildOptions{
 			ProjectID:      app.ProjectID,
 			ServiceID:      app.ID,
+			ImageTag:       imageTag,
 			SourceDir:      sourceDir,
 			DockerfilePath: app.DockerfilePath,
 			LogWriter:      logWriter,

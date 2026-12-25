@@ -44,7 +44,7 @@ func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 	httpEngineAdapter := adapters.NewEngineAdapter(s.appRepo, s.dbRepo, s.projectRepo, s.scheduledTaskRepo, s.backupRepo)
 	httpEngineAdapter.SetSFTPRepo(backupmodule.NewSFTPRepository(cfg.DB))
 	s.cronManager = cron.NewCronManager(cfg.DockerClient, httpEngineAdapter)
-	s.backupManager = backup.NewBackupManager(cfg.DockerClient, httpEngineAdapter, "")
+	s.backupManager = backup.NewBackupManager(cfg.DockerClient, &adapters.BackupStoreAdapter{EngineAdapter: httpEngineAdapter}, "")
 	s.backupManager.SetVolumeOperations(volumeOperations)
 	s.volumeOperations = volumeOperations
 
@@ -116,10 +116,10 @@ func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 
 	backupModRepo := backupmodule.NewRepository(cfg.DB, cfg.Vault)
 	backupModRepo.SetSnapshotDumper(backupmodule.NewSystemSnapshotDumper(cfg.DataDir))
-	s.backupService = backupmodule.NewService(backupModRepo, backupModRepo, backupmodule.NewManager(s.backupManager))
+	s.backupService = backupmodule.NewService(backupModRepo, backupModRepo, &adapters.BackupManagerAdapter{Manager: s.backupManager})
 	s.backupService.SetBatches(backupModRepo)
 	s.backupService.SetSFTP(backupmodule.NewSFTPRepository(cfg.DB))
-	s.backupService.SetOperations(s.operationService)
+	s.backupService.SetOperations(&adapters.BackupOperationsAdapter{Service: s.operationService})
 
 	s.prPreviewService = gitmod.NewPRPreviewService(s.prPreviewRepo, &adapters.GitServiceLookupAdapter{AppRepo: s.appRepo})
 	dnsProviderService := dns.NewProviderService(&adapters.DNSSettingsAdapter{Repo: s.settingsRepo})

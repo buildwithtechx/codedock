@@ -11,6 +11,9 @@ import (
 )
 
 func (bm *BackupManager) ApplyRestore(ctx context.Context, reviewed *RestoreTarget, progress func(string, string) error) error {
+	if progress == nil {
+		progress = func(string, string) error { return nil }
+	}
 	duration, err := bm.restoreTimeout(reviewed.RecordID)
 	if err != nil {
 		return err
