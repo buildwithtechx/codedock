@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
-      - run: test -z "$(gofmt -l .)"
+          go-version-file: go.work
+      - run: test -z "$(gofmt -l backend cli types)"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -26,8 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run build:dashboard
       - run: npm run build:daemon
-      - run: go vet ./...
-      - run: go test -race ./...
+      - run: npm run build:cli
+      - run: go vet ./types/... ./cli/... ./backend/...
+      - run: go test -race ./types/... ./cli/... ./backend/...
 
   go-postgres:
     runs-on: ubuntu-latest
@@ -51,14 +52,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: go.work
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build:dashboard
-      - run: go test -race ./...
+      - run: go test -race ./backend/...
 
   typescript:
     runs-on: ubuntu-latest
@@ -74,7 +75,7 @@ jobs:
       - run: npm run build:dashboard
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: go.work
       - run: npm run test
 
   websites:
