@@ -4,6 +4,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { createSiteRouter } from './router';
 import './styles.css';
 
+const replacedTags = 'title, meta[name="description"], meta[name="robots"]';
 const container = document.getElementById('root');
 const router = createSiteRouter();
 const app = (
@@ -16,6 +17,8 @@ if (container?.dataset.prerendered === window.location.pathname) {
   router.ssr = { manifest: undefined };
   router.load().then(() => hydrateRoot(container, app));
 } else if (container) {
-  container.replaceChildren();
-  createRoot(container).render(app);
+  router.load().then(() => {
+    for (const tag of document.head.querySelectorAll(replacedTags)) tag.remove();
+    createRoot(container).render(app);
+  });
 }

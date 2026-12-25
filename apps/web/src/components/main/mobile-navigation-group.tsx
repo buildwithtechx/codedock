@@ -36,7 +36,6 @@ export function MobileNavigationGroup({ label, items, delay, onNavigate }: Props
             >
               <SiteLink
                 href={item.href}
-                aria-label={item.label}
                 onClick={onNavigate}
                 className="-mx-3 block rounded-lg px-3 py-2.5 transition-colors duration-200 active:bg-white/6"
               >

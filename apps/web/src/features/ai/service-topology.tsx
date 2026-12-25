@@ -30,7 +30,7 @@ export function ServiceTopology() {
           <path key={route} d={route} pathLength="1" className="draw stroke-white/14" />
         ))}
         <path
-          key={active}
+          key={`${active}-${inView}`}
           d={routes[active]}
           pathLength="1"
           strokeWidth="1.5"

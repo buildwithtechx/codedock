@@ -40,5 +40,5 @@ export function terminalFrame(tick: number) {
       ...line,
       typed: line.command ? line.text.slice(0, Math.max(0, tick - start - promptTicks)) : line.text,
     }));
-  return { visible, fading: tick >= scriptEnd + restingTicks && tick < totalTicks - 1 };
+  return { visible, fading: tick >= scriptEnd + restingTicks };
 }

@@ -34,7 +34,7 @@ export function EnginePicker() {
             />
           ))}
           <div className="bg-night col-span-full flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-6 md:px-8">
-            <p className="font-code text-mist max-w-full overflow-x-auto text-xs md:text-[15px]">
+            <p className="font-code text-mist max-w-full text-xs wrap-anywhere md:text-[15px] max-md:[&_span]:whitespace-normal">
               <RollingText options={connections} active={selected} />
             </p>
             <p className="text-fog text-[13px]">Example connection on the private network</p>

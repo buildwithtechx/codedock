@@ -19,7 +19,7 @@ export function DeployPanel({ state, working, onDeploy }: Props) {
           <Pill active>Deploy</Pill>
           <Pill>Build logs</Pill>
           <Pill className="max-md:hidden">Health</Pill>
-          <span aria-hidden="true" className="text-fog ml-auto pr-1.5">
+          <span className="text-fog ml-auto pr-1.5">
             <RollingText
               options={['Deploying storefront', 'storefront is live']}
               active={working ? 0 : 1}

@@ -23,7 +23,7 @@ export function MobileNavigation() {
         <button
           type="button"
           aria-label="Open menu"
-          className="tap-target rounded-lg p-2 transition duration-300 hover:bg-white/8 active:scale-90 lg:hidden"
+          className="tap-target ml-1 rounded-lg p-2 transition duration-300 hover:bg-white/8 active:scale-90 lg:hidden"
         >
           <Menu className="size-5" />
         </button>

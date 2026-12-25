@@ -29,7 +29,7 @@ export function Hero() {
           <InlineInstall />
         </div>
       </div>
-      <div ref={stageRef} className="relative mt-14 h-[740px] md:mx-3 md:mt-22 md:h-[720px]">
+      <div ref={stageRef} className="relative mt-14 h-[915px] md:mx-3 md:mt-22 md:h-[720px]">
         {backdrops.map((position) => (
           <div
             key={position}
@@ -40,7 +40,7 @@ export function Hero() {
         <ProductWindow state={demo.state} onRestore={demo.restore} />
         <div
           aria-hidden="true"
-          className="to-night pointer-events-none absolute -inset-x-10 -bottom-0.5 h-[340px] bg-linear-to-b from-transparent to-88% md:h-[420px]"
+          className="to-night pointer-events-none absolute -inset-x-10 -bottom-0.5 h-[220px] bg-linear-to-b from-transparent to-88% md:h-[420px]"
         />
         <DeployPanel state={demo.state} working={demo.working} onDeploy={demo.deploy} />
       </div>

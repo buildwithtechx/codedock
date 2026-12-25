@@ -10,7 +10,7 @@ export function StatusMark({ status }: { status: Status }) {
         className={`absolute size-1.5 rounded-full bg-white/20 transition-opacity duration-500 ${visibility('waiting')}`}
       />
       <LoaderCircle
-        className={`text-iris absolute size-4 animate-spin transition-opacity duration-500 ${visibility('running')}`}
+        className={`text-iris absolute size-4 transition-opacity duration-500 ${status === 'running' ? 'animate-spin' : 'opacity-0'}`}
       />
       <Check
         className={`text-live absolute size-4 transition-opacity duration-500 ${visibility('done')}`}

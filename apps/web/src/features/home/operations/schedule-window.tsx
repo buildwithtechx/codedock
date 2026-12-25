@@ -44,7 +44,7 @@ export function ScheduleWindow() {
           </div>
         </div>
         <p className="text-fog mt-6">Command</p>
-        <p className="font-code text-mist mt-2.5 flex h-12 items-center rounded-[10px] bg-white/3 px-4">
+        <p className="font-code text-mist mt-2.5 flex h-12 items-center rounded-[10px] bg-white/3 px-3.5 text-xs md:px-4 md:text-sm">
           <RollingText options={commands} active={active} />
         </p>
         <p className="text-fog mt-5.5">

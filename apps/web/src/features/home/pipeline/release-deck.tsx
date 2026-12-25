@@ -24,7 +24,7 @@ export function ReleaseDeck() {
   return (
     <div
       ref={ref}
-      className="ease-glide absolute top-[62px] left-16 h-[300px] w-[270px] transition-transform duration-700 group-hover/cell:-translate-y-1.5 md:left-[104px]"
+      className="ease-glide absolute top-[62px] left-16 h-[300px] w-[min(270px,calc(100%-84px))] transition-transform duration-700 group-hover/cell:-translate-y-1.5 md:left-[104px]"
     >
       {releases.map(({ message, image }, index) => {
         const position = (index - step + releases.length) % releases.length;

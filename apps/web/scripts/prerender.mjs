@@ -9,6 +9,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, process.argv[2] ?? 'dist');
 const headTags = /^(?:<title>.*?<\/title>|<(?:meta|link)\b[^>]*>)+/s;
 const templateTags = /\s*(?:<title>.*?<\/title>|<meta\s+name="description"[^>]*>)/gs;
+const notFoundTitle = 'This page is not here.';
+const notFoundHead =
+  '<title>Page not found | Codedock</title><meta name="robots" content="noindex">';
 const emptyRoot = '<div id="root"></div>';
 
 function collectChunks(manifest, key, chunks = new Set()) {
@@ -80,7 +83,18 @@ try {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, page);
   }
-  await writeFile(join(outDir, '404.html'), template);
+  const notFoundMarkup = await renderPage('/404');
+  if (!notFoundMarkup.includes(notFoundTitle)) throw new Error('The not-found page did not render');
+  await writeFile(
+    join(outDir, '404.html'),
+    template
+      .replace(templateTags, '')
+      .replace('</head>', () => `${notFoundHead}</head>`)
+      .replace(
+        emptyRoot,
+        () => `<div id="root" data-prerendered="404">${notFoundMarkup.replace(headTags, '')}</div>`
+      )
+  );
 } finally {
   await server.close();
 }

@@ -25,7 +25,7 @@ export function StageStatus({ name, time, status }: Props) {
           {name}
         </span>
         <span
-          className={`font-code text-haze hidden text-xs tabular-nums transition-opacity duration-500 md:block ${status === 'done' ? '' : 'opacity-0'}`}
+          className={`font-code text-haze hidden text-xs tabular-nums transition-opacity duration-500 md:block ${status === 'done' ? '' : 'invisible opacity-0'}`}
         >
           {time}
         </span>

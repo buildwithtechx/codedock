@@ -23,7 +23,7 @@ export function StackWindow({ entry }: { entry: AppCatalogEntry }) {
   const running = Math.min(step, services.length);
 
   return (
-    <WindowFrame>
+    <WindowFrame className="group">
       <section ref={ref} aria-label={`Services in ${name}`}>
         <div className="flex items-center gap-4 p-6">
           <TemplateIcon id={id} />
@@ -57,7 +57,7 @@ export function StackWindow({ entry }: { entry: AppCatalogEntry }) {
                   <Box aria-hidden="true" strokeWidth={1.6} className="text-fog size-4.5" />
                 )}
                 <span className="font-code min-w-0 flex-1 truncate text-[13px]">{service}</span>
-                <span aria-hidden="true" className="text-fog flex items-center gap-2.5 text-[13px]">
+                <span className="text-fog flex items-center gap-2.5 text-[13px]">
                   {label}
                   <StatusMark status={status} />
                 </span>

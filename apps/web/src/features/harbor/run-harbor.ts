@@ -26,11 +26,13 @@ export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
   };
 
   const refresh = () => {
+    if (!connected) return;
     cancelAnimationFrame(frame);
     if (animated && visible) frame = requestAnimationFrame(tick);
     else scene.render(elapsed, pointer);
   };
   const rebuild = () => {
+    if (!connected) return;
     scene = createHarborScene(canvas, context);
     refresh();
   };
@@ -54,10 +56,7 @@ export function runHarbor(canvas: HTMLCanvasElement, animated: boolean) {
   const size = new ResizeObserver(rebuild);
   visibility.observe(canvas);
   size.observe(canvas);
-  loadWordFont().then(
-    () => connected && rebuild(),
-    () => {}
-  );
+  loadWordFont().then(rebuild, () => {});
   document.fonts.addEventListener('loadingdone', rebuild);
   canvas.addEventListener('pointermove', follow);
   canvas.addEventListener('pointerleave', release);

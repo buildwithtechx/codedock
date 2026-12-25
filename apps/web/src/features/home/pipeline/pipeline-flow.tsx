@@ -22,7 +22,7 @@ export function PipelineFlow() {
         {steps.map(({ name, icon: Icon }, index) => (
           <Fragment key={name}>
             {index > 0 && (
-              <li className="hidden w-6 shrink-0 lg:block">
+              <li aria-hidden="true" className="hidden w-6 shrink-0 lg:block">
                 <PipelineArrow filled={active === index} />
               </li>
             )}
