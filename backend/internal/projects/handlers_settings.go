@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -47,6 +48,9 @@ func (h *ProjectSettingsHandler) CreateToken(c echo.Context) error {
 	}
 	token, raw, err := h.settingsService.CreateToken(c.Request().Context(), t)
 	if err != nil {
+		if errors.Is(err, ErrTokenInvalid) || errors.Is(err, ErrInvalidTokenScope) {
+			return utils.Error(c, http.StatusBadRequest, err.Error())
+		}
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 	return utils.Created(c, "Token created successfully", TokenCreatedPayload{

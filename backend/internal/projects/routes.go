@@ -5,6 +5,7 @@ import "github.com/labstack/echo/v4"
 type RoutesConfig struct {
 	Handler         *Handler
 	SettingsHandler *ProjectSettingsHandler
+	ProjectAdmin    echo.MiddlewareFunc
 }
 
 func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
@@ -16,9 +17,13 @@ func RegisterRoutes(g *echo.Group, cfg RoutesConfig) {
 	}
 
 	if cfg.SettingsHandler != nil {
-		g.GET("/projects/:projectId/tokens", cfg.SettingsHandler.ListTokens)
-		g.POST("/projects/:projectId/tokens", cfg.SettingsHandler.CreateToken)
-		g.DELETE("/projects/:projectId/tokens/:id", cfg.SettingsHandler.DeleteToken)
+		var tokenAdmin []echo.MiddlewareFunc
+		if cfg.ProjectAdmin != nil {
+			tokenAdmin = append(tokenAdmin, cfg.ProjectAdmin)
+		}
+		g.GET("/projects/:projectId/tokens", cfg.SettingsHandler.ListTokens, tokenAdmin...)
+		g.POST("/projects/:projectId/tokens", cfg.SettingsHandler.CreateToken, tokenAdmin...)
+		g.DELETE("/projects/:projectId/tokens/:id", cfg.SettingsHandler.DeleteToken, tokenAdmin...)
 		g.GET("/projects/:id/members", cfg.SettingsHandler.ListMembers)
 		g.POST("/projects/:id/members", cfg.SettingsHandler.AddMember)
 		g.DELETE("/projects/:id/members/:memberId", cfg.SettingsHandler.RemoveMember)

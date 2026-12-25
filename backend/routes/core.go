@@ -52,6 +52,7 @@ func registerProjectRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	projects.RegisterRoutes(authGroup, projects.RoutesConfig{
 		Handler:         projectHandler,
 		SettingsHandler: projectSettingsHandler,
+		ProjectAdmin:    d.RequireProjectRole(organizations.MemberPermissionAdmin),
 	})
 
 	stackService := composemod.NewComposeStackService(composemod.NewComposeStackRepo(d.DB, d.Vault), &adapters.ComposeStackRuntimeAdapter{Rt: compose.NewStackRuntime(d.DockerClient)})

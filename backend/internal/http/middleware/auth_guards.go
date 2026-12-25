@@ -73,8 +73,11 @@ func (g *AuthGuard) verifyScope(c echo.Context, requiredScope string) error {
 }
 
 func hasMatchingScope(scopes []string, required string) bool {
+	if required == "" || required == "*" || required == "admin" {
+		return false
+	}
 	for _, s := range scopes {
-		if s == required || s == "admin" || s == "*" {
+		if s == required {
 			return true
 		}
 		switch required {

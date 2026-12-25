@@ -5,10 +5,45 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+var allowedProjectTokenScopes = map[string]struct{}{
+	"deployments:read":    {},
+	"deployments:trigger": {},
+	"deploy:manage":       {},
+	"logs:read":           {},
+	"domains:read":        {},
+	"domains:write":       {},
+	"domains:delete":      {},
+	"domain:manage":       {},
+}
+
+func validateProjectTokenScopes(scopes []string) ([]string, error) {
+	if len(scopes) == 0 {
+		return nil, nil
+	}
+	cleaned := make([]string, 0, len(scopes))
+	seen := make(map[string]struct{}, len(scopes))
+	for _, raw := range scopes {
+		scope := strings.TrimSpace(raw)
+		if scope == "" {
+			continue
+		}
+		if _, ok := allowedProjectTokenScopes[scope]; !ok {
+			return nil, fmt.Errorf("%w: %q", ErrInvalidTokenScope, scope)
+		}
+		if _, dup := seen[scope]; dup {
+			continue
+		}
+		seen[scope] = struct{}{}
+		cleaned = append(cleaned, scope)
+	}
+	return cleaned, nil
+}
 
 type ProjectSettingsService struct {
 	repo ProjectSettingsRepository
@@ -24,6 +59,11 @@ func (s *ProjectSettingsService) CreateToken(ctx context.Context, t *ProjectToke
 	if t == nil || t.ProjectID == "" || t.Name == "" {
 		return nil, "", ErrTokenInvalid
 	}
+	scopes, err := validateProjectTokenScopes(t.Scopes)
+	if err != nil {
+		return nil, "", err
+	}
+	t.Scopes = scopes
 	if t.ID == "" {
 		t.ID = uuid.New().String()
 	}
@@ -41,7 +81,7 @@ func (s *ProjectSettingsService) CreateToken(ctx context.Context, t *ProjectToke
 		t.TokenPrefix = fullToken
 	}
 
-	err := s.repo.CreateToken(ctx, t, fullToken)
+	err = s.repo.CreateToken(ctx, t, fullToken)
 	if err != nil {
 		return nil, "", err
 	}
