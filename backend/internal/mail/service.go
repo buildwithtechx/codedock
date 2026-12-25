@@ -32,6 +32,7 @@ func (s *Service) CreateServer(ctx context.Context, req *CreateMailServerRequest
 		OrganizationID: req.OrganizationID,
 		ServerID:       req.ServerID,
 		Domain:         strings.TrimSpace(req.Domain),
+		Hostname:       strings.TrimSpace(req.Hostname),
 		MaildURL:       strings.TrimSuffix(strings.TrimSpace(req.MaildURL), "/"),
 		WebmailURL:     strings.TrimSpace(req.WebmailURL),
 		APIToken:       req.APIToken,

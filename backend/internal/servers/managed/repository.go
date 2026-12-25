@@ -3,7 +3,11 @@ package managed
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"time"
+
+	"codedock/backend/internal/store"
 )
 
 const (
@@ -13,12 +17,19 @@ const (
 )
 
 type postgresManagedRepository struct {
-	db    *sql.DB
-	vault Vault
+	queries *store.Queries
+	vault   Vault
 }
 
 func NewManagedRepository(db *sql.DB, vault Vault) ManagedRepository {
-	return &postgresManagedRepository{db: db, vault: vault}
+	return &postgresManagedRepository{queries: store.New(db), vault: vault}
+}
+
+func formatManagedTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 func (r *postgresManagedRepository) CreateCredential(ctx context.Context, credential *ManagedCredential) error {
@@ -26,10 +37,13 @@ func (r *postgresManagedRepository) CreateCredential(ctx context.Context, creden
 	if err != nil {
 		return fmt.Errorf("failed to encrypt provider token: %w", err)
 	}
-	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO managed_providers (id, organization_id, provider, label, encrypted_token, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-	`, credential.ID, credential.OrganizationID, string(credential.Provider), credential.Label, token)
+	err = r.queries.CreateManagedCredential(ctx, store.CreateManagedCredentialParams{
+		ID:             credential.ID,
+		OrganizationID: credential.OrganizationID,
+		Provider:       string(credential.Provider),
+		Label:          credential.Label,
+		EncryptedToken: token,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create managed credential: %w", err)
 	}
@@ -37,67 +51,89 @@ func (r *postgresManagedRepository) CreateCredential(ctx context.Context, creden
 }
 
 func (r *postgresManagedRepository) GetCredential(ctx context.Context, id string) (*ManagedCredential, error) {
-	row := r.db.QueryRowContext(ctx, `
-		SELECT id, organization_id, provider, label, encrypted_token, created_at, updated_at
-		FROM managed_providers WHERE id = $1
-	`, id)
-	return r.scanCredential(row)
+	row, err := r.queries.GetManagedCredentialByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan managed credential: %w", err)
+	}
+	token := row.EncryptedToken
+	if token != "" && r.vault != nil {
+		if plain, decErr := r.vault.Decrypt(token); decErr == nil {
+			token = plain
+		}
+	}
+	return &ManagedCredential{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		Provider:       ManagedProvider(row.Provider),
+		Label:          row.Label,
+		Token:          token,
+		CreatedAt:      formatManagedTime(row.CreatedAt),
+		UpdatedAt:      formatManagedTime(row.UpdatedAt),
+	}, nil
 }
 
 func (r *postgresManagedRepository) ListCredentialsByOrg(ctx context.Context, orgID string) ([]*ManagedCredential, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, organization_id, provider, label, encrypted_token, created_at, updated_at
-		FROM managed_providers WHERE organization_id = $1 ORDER BY created_at DESC
-	`, orgID)
+	rows, err := r.queries.ListManagedCredentialsByOrg(ctx, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list managed credentials: %w", err)
 	}
-	defer rows.Close()
-	var credentials []*ManagedCredential
-	for rows.Next() {
-		var credential ManagedCredential
-		var provider string
-		if err := rows.Scan(&credential.ID, &credential.OrganizationID, &provider, &credential.Label, &credential.Token, &credential.CreatedAt, &credential.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan managed credential: %w", err)
-		}
-		credential.Provider = ManagedProvider(provider)
-		credential.Token = ""
-		credentials = append(credentials, &credential)
+	credentials := make([]*ManagedCredential, 0, len(rows))
+	for _, row := range rows {
+		credentials = append(credentials, &ManagedCredential{
+			ID:             row.ID,
+			OrganizationID: row.OrganizationID,
+			Provider:       ManagedProvider(row.Provider),
+			Label:          row.Label,
+			Token:          "",
+			CreatedAt:      formatManagedTime(row.CreatedAt),
+			UpdatedAt:      formatManagedTime(row.UpdatedAt),
+		})
 	}
-	return credentials, rows.Err()
+	return credentials, nil
 }
 
 func (r *postgresManagedRepository) DeleteCredential(ctx context.Context, id string) error {
-	var linked int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM managed_servers WHERE credential_id = $1`, id).Scan(&linked); err != nil {
+	linked, err := r.queries.CountManagedServersByCredential(ctx, id)
+	if err != nil {
 		return fmt.Errorf("failed to check credential usage: %w", err)
 	}
 	if linked > 0 {
 		return fmt.Errorf("credential still backs %d managed server(s)", linked)
 	}
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM managed_providers WHERE id = $1`, id); err != nil {
+	if err := r.queries.DeleteManagedCredential(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete managed credential: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresManagedRepository) GetQuota(ctx context.Context, orgID string) (*ManagedQuota, error) {
-	quota := &ManagedQuota{OrganizationID: orgID, MaxServers: defaultManagedMaxServers, MaxMemoryGB: defaultManagedMaxMemoryGB}
-	err := r.db.QueryRowContext(ctx, `
-		SELECT max_servers, max_memory_gb, updated_at FROM managed_quotas WHERE organization_id = $1
-	`, orgID).Scan(&quota.MaxServers, &quota.MaxMemoryGB, &quota.UpdatedAt)
-	if err != nil && err != sql.ErrNoRows {
+	quota := &ManagedQuota{
+		OrganizationID: orgID,
+		MaxServers:     defaultManagedMaxServers,
+		MaxMemoryGB:    defaultManagedMaxMemoryGB,
+	}
+	row, err := r.queries.GetManagedQuotaByOrg(ctx, orgID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return quota, nil
+		}
 		return nil, fmt.Errorf("failed to load managed quota: %w", err)
 	}
+	quota.MaxServers = int(row.MaxServers)
+	quota.MaxMemoryGB = int(row.MaxMemoryGb)
+	quota.UpdatedAt = formatManagedTime(row.UpdatedAt)
 	return quota, nil
 }
 
 func (r *postgresManagedRepository) SetQuota(ctx context.Context, quota *ManagedQuota) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO managed_quotas (organization_id, max_servers, max_memory_gb, updated_at)
-		VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-		ON CONFLICT(organization_id) DO UPDATE SET max_servers = excluded.max_servers, max_memory_gb = excluded.max_memory_gb, updated_at = CURRENT_TIMESTAMP
-	`, quota.OrganizationID, quota.MaxServers, quota.MaxMemoryGB)
+	err := r.queries.UpsertManagedQuota(ctx, store.UpsertManagedQuotaParams{
+		OrganizationID: quota.OrganizationID,
+		MaxServers:     int32(quota.MaxServers),
+		MaxMemoryGb:    int32(quota.MaxMemoryGB),
+	})
 	if err != nil {
 		return fmt.Errorf("failed to save managed quota: %w", err)
 	}
@@ -105,11 +141,12 @@ func (r *postgresManagedRepository) SetQuota(ctx context.Context, quota *Managed
 }
 
 func (r *postgresManagedRepository) SaveLink(ctx context.Context, link *ManagedServerLink) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO managed_servers (server_id, organization_id, credential_id, ssh_key_name, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		ON CONFLICT(server_id) DO UPDATE SET credential_id = excluded.credential_id, ssh_key_name = excluded.ssh_key_name, updated_at = CURRENT_TIMESTAMP
-	`, link.ServerID, link.OrganizationID, link.CredentialID, link.SSHKeyName)
+	err := r.queries.UpsertManagedServerLink(ctx, store.UpsertManagedServerLinkParams{
+		ServerID:       link.ServerID,
+		OrganizationID: link.OrganizationID,
+		CredentialID:   link.CredentialID,
+		SshKeyName:     link.SSHKeyName,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to save managed server link: %w", err)
 	}
@@ -117,81 +154,44 @@ func (r *postgresManagedRepository) SaveLink(ctx context.Context, link *ManagedS
 }
 
 func (r *postgresManagedRepository) GetLink(ctx context.Context, serverID string) (*ManagedServerLink, error) {
-	var link ManagedServerLink
-	err := r.db.QueryRowContext(ctx, `
-		SELECT server_id, organization_id, credential_id, ssh_key_name, created_at, updated_at
-		FROM managed_servers WHERE server_id = $1
-	`, serverID).Scan(&link.ServerID, &link.OrganizationID, &link.CredentialID, &link.SSHKeyName, &link.CreatedAt, &link.UpdatedAt)
+	row, err := r.queries.GetManagedServerLink(ctx, serverID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
 		return nil, fmt.Errorf("failed to load managed server link: %w", err)
 	}
-	return &link, nil
+	return &ManagedServerLink{
+		ServerID:       row.ServerID,
+		OrganizationID: row.OrganizationID,
+		CredentialID:   row.CredentialID,
+		SSHKeyName:     row.SshKeyName,
+		CreatedAt:      formatManagedTime(row.CreatedAt),
+		UpdatedAt:      formatManagedTime(row.UpdatedAt),
+	}, nil
 }
 
 func (r *postgresManagedRepository) DeleteLink(ctx context.Context, serverID string) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM managed_servers WHERE server_id = $1`, serverID); err != nil {
+	if err := r.queries.DeleteManagedServerLink(ctx, serverID); err != nil {
 		return fmt.Errorf("failed to delete managed server link: %w", err)
 	}
 	return nil
 }
 
 func (r *postgresManagedRepository) ListOrgServerIDs(ctx context.Context, orgID string) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT server_id FROM managed_servers WHERE organization_id = $1`, orgID)
+	ids, err := r.queries.ListManagedServerIDsByOrg(ctx, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list managed servers: %w", err)
 	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan managed server id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
 func (r *postgresManagedRepository) ListProvisioningServerIDs(ctx context.Context) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.server_id FROM managed_servers m
-		JOIN servers s ON s.id = m.server_id
-		WHERE s.status = $1
-	`, serverStatusProvisioning)
+	ids, err := r.queries.ListManagedProvisioningServerIDs(ctx, serverStatusProvisioning)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list provisioning servers: %w", err)
 	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan provisioning server id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
-func (r *postgresManagedRepository) scanCredential(row *sql.Row) (*ManagedCredential, error) {
-	var credential ManagedCredential
-	var provider string
-	if err := row.Scan(&credential.ID, &credential.OrganizationID, &provider, &credential.Label, &credential.Token, &credential.CreatedAt, &credential.UpdatedAt); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to scan managed credential: %w", err)
-	}
-	credential.Provider = ManagedProvider(provider)
-	if credential.Token != "" && r.vault != nil {
-		if plain, err := r.vault.Decrypt(credential.Token); err == nil {
-			credential.Token = plain
-		}
-	}
-	return &credential, nil
+	return ids, nil
 }
 
 func (r *postgresManagedRepository) encryptSecret(value string) (string, error) {

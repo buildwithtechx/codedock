@@ -14,8 +14,8 @@ import (
 
 	"github.com/docker/docker/client"
 
-	"codedock/backend/internal/app"
-	cdkdb "codedock/backend/internal/db"
+	"codedock/backend/bootstrap"
+	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/vault"
 )
@@ -51,7 +51,7 @@ func newE2EHarness(t *testing.T) *e2eHarness {
 		dockerClient = nil
 	}
 
-	s, err := app.New(app.Config{
+	s, err := bootstrap.New(bootstrap.Config{
 		DB:           db,
 		Vault:        vlt,
 		DockerClient: dockerClient,

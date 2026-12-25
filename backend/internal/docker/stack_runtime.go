@@ -69,7 +69,7 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 	}
 	images := []string{}
 	for name, service := range config.Services {
-		if service["build"] == nil {
+		if r.shouldPullService(ctx, service) {
 			images = append(images, name)
 		}
 	}
@@ -86,6 +86,64 @@ func (r *StackRuntime) Apply(ctx context.Context, stack *ComposeStack, progress 
 		return fmt.Errorf("stack activation was interrupted or failed; some services may have changed. Review per-service states before retrying: %w", err)
 	}
 	return progress("READINESS")
+}
+
+func (r *StackRuntime) shouldPullService(ctx context.Context, service map[string]any) bool {
+	policy, _ := service["pull_policy"].(string)
+	policy = strings.ToLower(strings.TrimSpace(policy))
+	switch policy {
+	case "never", "build":
+		return false
+	case "always", "daily", "weekly", "hourly":
+		return true
+	case "missing", "if_not_present":
+		if img, ok := service["image"].(string); ok && img != "" && r.docker != nil {
+			if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
+				return false
+			}
+		}
+		return true
+	}
+	if strings.HasPrefix(policy, "every_") {
+		return true
+	}
+	if service["build"] != nil {
+		return false
+	}
+	img, _ := service["image"].(string)
+	if img != "" && isImmutableImageRef(img) && r.docker != nil {
+		if _, _, err := r.docker.ImageInspectWithRaw(ctx, img); err == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func isImmutableImageRef(ref string) bool {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return false
+	}
+	if strings.Contains(ref, "@") {
+		return true
+	}
+	lastSlash := strings.LastIndex(ref, "/")
+	colon := strings.LastIndex(ref, ":")
+	if colon <= lastSlash {
+		return false
+	}
+	tag := strings.ToLower(strings.TrimSpace(ref[colon+1:]))
+	return tag != "" && tag != "latest"
+}
+
+func (r *StackRuntime) Stop(ctx context.Context, stack *ComposeStack) error {
+	if r.docker == nil {
+		return fmt.Errorf("local Docker is unavailable")
+	}
+	if _, err := r.command(ctx, stack.ID, stack.Config, nil, "stop"); err != nil {
+		return fmt.Errorf("stop stack: %w", err)
+	}
+	return nil
 }
 
 func (r *StackRuntime) Results(ctx context.Context, id string) ([]ComposeServiceResult, error) {
@@ -150,6 +208,13 @@ func (r *StackRuntime) command(ctx context.Context, id, content string, variable
 	var stderr limitedComposeOutput
 	command.Stdout, command.Stderr = &output, &stderr
 	if err := command.Run(); err != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if len(detail) > 400 {
+			detail = detail[len(detail)-400:]
+		}
+		if detail != "" {
+			return nil, fmt.Errorf("Docker Compose command %s failed (%w): %s", args[0], err, detail)
+		}
 		return nil, fmt.Errorf("Docker Compose command %s failed (%w)", args[0], err)
 	}
 	if args[0] == "config" && strings.Contains(stderr.String(), "variable is not set") {

@@ -60,23 +60,20 @@ func (s *Service) CreateProjectFromRequest(ctx context.Context, req *CreateProje
 		serverID = ""
 	}
 	p := &ProjectConfig{
-		ID:              id,
-		AppID:           req.AppID,
-		OrganizationID:  orgID,
-		ServerID:        serverID,
-		Name:            req.Name,
-		Description:     req.Description,
-		EnvironmentName: req.EnvironmentName,
-		EnvironmentType: req.EnvironmentType,
-		GitProvider:     req.GitProvider,
-		GitOwner:        req.GitOwner,
-		GitRepo:         req.GitRepo,
-		GitBranch:       req.GitBranch,
-		GitURL:          req.GitURL,
-		IsApp:           req.IsApp,
-		AppTemplateID:   req.AppTemplateID,
-		CreatedAt:       time.Now().UTC(),
-		UpdatedAt:       time.Now().UTC(),
+		ID:             id,
+		OrganizationID: orgID,
+		ServerID:       serverID,
+		Name:           req.Name,
+		Description:    req.Description,
+		GitProvider:    req.GitProvider,
+		GitOwner:       req.GitOwner,
+		GitRepo:        req.GitRepo,
+		GitBranch:      req.GitBranch,
+		GitURL:         req.GitURL,
+		IsApp:          req.IsApp,
+		AppTemplateID:  req.AppTemplateID,
+		CreatedAt:      time.Now().UTC(),
+		UpdatedAt:      time.Now().UTC(),
 	}
 	if err := s.projectRepo.Create(ctx, p); err != nil {
 		return nil, fmt.Errorf("failed to create project: %w", err)

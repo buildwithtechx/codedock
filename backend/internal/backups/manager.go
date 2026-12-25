@@ -13,7 +13,7 @@ type Manager interface {
 	GetDownloadURL(ctx context.Context, recordID string) (string, error)
 	DeleteBackupArtifacts(ctx context.Context, recordID string) error
 	PrepareRestore(ctx context.Context, id, databaseID string) (*RestoreTarget, error)
-	ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string) error
+	ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string, progress func(phase, log string) error) error
 	RestoreVolume(ctx context.Context, recordID, serverID, volumeName string) error
 	VolumeRestoreTarget(ctx context.Context, recordID string) (string, string, error)
 	CancelVolumeRestore(recordID string) error
@@ -26,7 +26,7 @@ type engineBridge interface {
 	GetDownloadURL(ctx context.Context, recordID string) (string, error)
 	DeleteBackupArtifacts(ctx context.Context, recordID string) error
 	PrepareRestore(ctx context.Context, id, databaseID string) (any, error)
-	ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string) error
+	ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string, progress func(phase, log string) error) error
 	RestoreVolume(ctx context.Context, recordID, serverID, volumeName string) error
 	VolumeRestoreTarget(ctx context.Context, recordID string) (string, string, error)
 	CancelVolumeRestore(recordID string) error
@@ -123,12 +123,12 @@ func (m *wrappedManager) PrepareRestore(ctx context.Context, id, databaseID stri
 	return &target, nil
 }
 
-func (m *wrappedManager) ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string) error {
+func (m *wrappedManager) ApplyDatabaseRestore(ctx context.Context, recordID, databaseID string, progress func(phase, log string) error) error {
 	type applier interface {
-		ApplyDatabaseRestore(context.Context, string, string) error
+		ApplyDatabaseRestore(context.Context, string, string, func(string, string) error) error
 	}
 	if a, ok := m.engine.(applier); ok {
-		return a.ApplyDatabaseRestore(ctx, recordID, databaseID)
+		return a.ApplyDatabaseRestore(ctx, recordID, databaseID, progress)
 	}
 	return fmt.Errorf("engine does not support ApplyDatabaseRestore")
 }

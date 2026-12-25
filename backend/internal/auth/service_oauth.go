@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/users"
 	"codedock/backend/internal/utils"
 )
@@ -50,6 +50,7 @@ func getEnvOAuthProvider(name string) *OAuthProviderConfig {
 			ClientID:     id,
 			ClientSecret: secret,
 			Enabled:      true,
+			AllowSignup:  true,
 		}
 	}
 	return nil
@@ -108,6 +109,15 @@ func (s *OAuthService) GetProvider(ctx context.Context, idOrName string) (*OAuth
 }
 
 func (s *OAuthService) SaveProvider(ctx context.Context, p *OAuthProviderConfig) error {
+	var allowSignup *bool
+	if p != nil {
+		v := p.AllowSignup
+		allowSignup = &v
+	}
+	return s.saveProviderWithSignup(ctx, p, allowSignup)
+}
+
+func (s *OAuthService) saveProviderWithSignup(ctx context.Context, p *OAuthProviderConfig, allowSignup *bool) error {
 	if p == nil || p.ProviderName == "" {
 		return errors.New("valid provider required")
 	}
@@ -125,11 +135,23 @@ func (s *OAuthService) SaveProvider(ctx context.Context, p *OAuthProviderConfig)
 		if p.ClientSecret == "" {
 			p.ClientSecret = existing.ClientSecret
 		}
+		if allowSignup == nil {
+			p.AllowSignup = existing.AllowSignup
+		} else {
+			p.AllowSignup = *allowSignup
+		}
 		if p.CreatedAt.IsZero() {
 			p.CreatedAt = existing.CreatedAt
 		}
-	} else if p.ID == "" {
-		p.ID = uuid.New().String()
+	} else {
+		if p.ID == "" {
+			p.ID = uuid.New().String()
+		}
+		if allowSignup == nil {
+			p.AllowSignup = true
+		} else {
+			p.AllowSignup = *allowSignup
+		}
 	}
 	now := time.Now()
 	if p.CreatedAt.IsZero() {
@@ -158,9 +180,12 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 	if err != nil || p == nil {
 		return "", "", nil, errors.New("oauth provider not found: " + providerName)
 	}
-	email, err := ExchangeCode(p, code)
+	email, verified, err := ExchangeCode(p, code)
 	if err != nil || email == "" {
 		return "", "", nil, errors.New("failed oauth code exchange")
+	}
+	if !verified {
+		return "", "", nil, errors.New("oauth provider did not return a verified email address")
 	}
 	u, err := s.userRepo.GetUserByEmail(ctx, email)
 	if err != nil {
@@ -171,6 +196,9 @@ func (s *OAuthService) HandleCallback(ctx context.Context, providerName, code st
 		u = nil
 	}
 	if u == nil {
+		if !p.AllowSignup {
+			return "", "", nil, errors.New("account creation is disabled for this oauth provider")
+		}
 		users.FirstUserSetupLock.Lock()
 		u, err = s.userRepo.GetUserByEmail(ctx, email)
 		var notFound *utils.NotFoundError

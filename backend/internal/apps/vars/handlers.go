@@ -31,6 +31,47 @@ func NewVariableHandler(s ServiceInterface, ac AccessChecker) *VariableHandler {
 	return &VariableHandler{service: s, access: ac}
 }
 
+type serviceProjectResolver interface {
+	GetServiceProjectID(ctx context.Context, serviceID string) (string, error)
+}
+
+func (h *VariableHandler) authorizeService(c echo.Context, serviceID string, adminOnly bool) bool {
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		_ = utils.Error(c, http.StatusUnauthorized, "unauthorized")
+		return false
+	}
+	if role == "admin" || role == "owner" {
+		return true
+	}
+	if h.access == nil {
+		_ = utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		return false
+	}
+	if resolver, ok := h.service.(serviceProjectResolver); ok {
+		projectID, err := resolver.GetServiceProjectID(c.Request().Context(), serviceID)
+		if err != nil || projectID == "" {
+			_ = utils.Error(c, http.StatusNotFound, "service not found")
+			return false
+		}
+		perm := ""
+		if adminOnly {
+			perm = "admin"
+		}
+		if !h.access.HasPermission(c.Request().Context(), projectID, userID, role, perm) {
+			_ = utils.Error(c, http.StatusForbidden, "insufficient permissions")
+			return false
+		}
+		return true
+	}
+	allowed, err := h.access.AccessibleServiceIDs(c.Request().Context(), userID, role)
+	if err != nil || !allowed[serviceID] {
+		_ = utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		return false
+	}
+	return true
+}
+
 func (h *VariableHandler) List(c echo.Context) error {
 	serviceID := c.Param("serviceId")
 	if serviceID == "" {
@@ -38,6 +79,9 @@ func (h *VariableHandler) List(c echo.Context) error {
 	}
 	if serviceID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing service id")
+	}
+	if !h.authorizeService(c, serviceID, false) {
+		return nil
 	}
 
 	vars, err := h.service.ListVariablesByService(c.Request().Context(), serviceID)
@@ -54,6 +98,9 @@ func (h *VariableHandler) Create(c echo.Context) error {
 	}
 	if serviceID == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing service id")
+	}
+	if !h.authorizeService(c, serviceID, true) {
+		return nil
 	}
 
 	var req CreateVariableRequest
@@ -94,13 +141,15 @@ func (h *VariableHandler) Update(c echo.Context) error {
 	if serviceID != "" && existing.ServiceID != serviceID {
 		return utils.Error(c, http.StatusBadRequest, "mismatched service id")
 	}
+	if !h.authorizeService(c, existing.ServiceID, true) {
+		return nil
+	}
 
 	var req UpdateVariableRequest
 	if err := c.Bind(&req); err != nil {
 		return utils.Error(c, http.StatusBadRequest, "invalid payload")
 	}
-
-	if req.Key != nil {
+	if req.Key != nil && *req.Key != "" {
 		existing.Key = *req.Key
 	}
 	if req.Value != nil {
@@ -126,14 +175,15 @@ func (h *VariableHandler) Delete(c echo.Context) error {
 	}
 
 	serviceID := c.Param("serviceId")
-	if serviceID != "" {
-		existing, err := h.service.GetVariable(c.Request().Context(), id)
-		if err != nil || existing == nil {
-			return utils.Error(c, http.StatusNotFound, "variable not found")
-		}
-		if existing.ServiceID != serviceID {
-			return utils.Error(c, http.StatusBadRequest, "mismatched service id")
-		}
+	existing, err := h.service.GetVariable(c.Request().Context(), id)
+	if err != nil || existing == nil {
+		return utils.Error(c, http.StatusNotFound, "variable not found")
+	}
+	if serviceID != "" && existing.ServiceID != serviceID {
+		return utils.Error(c, http.StatusBadRequest, "mismatched service id")
+	}
+	if !h.authorizeService(c, existing.ServiceID, true) {
+		return nil
 	}
 
 	if err := h.service.DeleteVariable(c.Request().Context(), id); err != nil {
@@ -143,5 +193,14 @@ func (h *VariableHandler) Delete(c echo.Context) error {
 }
 
 func (h *VariableHandler) Suggest(c echo.Context) error {
+	serviceID := c.Param("serviceId")
+	if serviceID == "" {
+		serviceID = c.Param("id")
+	}
+	if serviceID != "" {
+		if !h.authorizeService(c, serviceID, false) {
+			return nil
+		}
+	}
 	return utils.Success(c, "Suggestions", []any{})
 }

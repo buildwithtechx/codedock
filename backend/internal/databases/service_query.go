@@ -12,27 +12,49 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+func (s *Service) resolveEndpoint(ctx context.Context, db *Database) (string, int) {
+	if resolver, ok := s.deployer.(interface {
+		ResolveEndpoint(context.Context, *Database) (string, int)
+	}); ok {
+		return resolver.ResolveEndpoint(ctx, db)
+	}
+	return "localhost", db.Port
+}
+
 func (s *Service) QueryDatabase(ctx context.Context, id, query, _ string) (*DatabaseQueryResponse, error) {
 	db, err := s.repo.GetByID(ctx, id)
 	if err != nil || db == nil {
 		return nil, ErrDatabaseNotFound
 	}
+	if ex, ok := s.containerExec(); ok {
+		switch strings.ToLower(string(db.Engine)) {
+		case "postgresql", "postgres":
+			return execPostgresQuery(ctx, ex, db, query)
+		case "mysql", "mariadb":
+			return execMySQLQuery(ctx, ex, db, query)
+		case "redis":
+			return execRedisCommand(ctx, ex, db, query)
+		default:
+			return nil, fmt.Errorf("interactive console not supported for engine: %s", db.Engine)
+		}
+	}
+	host, port := s.resolveEndpoint(ctx, db)
 
 	switch strings.ToLower(string(db.Engine)) {
 	case "postgresql", "postgres":
-		return executePostgresQuery(db, query)
+		return executePostgresQuery(host, port, db, query)
 	case "mysql", "mariadb":
-		return executeMySQLQuery(db, query)
+		return executeMySQLQuery(host, port, db, query)
 	case "redis":
-		return executeRedisCommand(ctx, db, query)
+		return executeRedisCommand(ctx, host, port, db, query)
 	default:
 		return nil, fmt.Errorf("interactive console not supported for engine: %s", db.Engine)
 	}
 }
 
-func executePostgresQuery(db *Database, query string) (*DatabaseQueryResponse, error) {
-	dsn := fmt.Sprintf("host=localhost port=%d user=%s password=%s dbname=%s sslmode=disable",
-		db.Port, db.Username, db.Password, db.DatabaseName)
+func executePostgresQuery(host string, port int, db *Database, query string) (*DatabaseQueryResponse, error) {
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=5",
+		host, port, db.Username, db.Password, db.DatabaseName)
 	conn, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, err
@@ -41,8 +63,8 @@ func executePostgresQuery(db *Database, query string) (*DatabaseQueryResponse, e
 	return runSQLQuery(conn, query)
 }
 
-func executeMySQLQuery(db *Database, query string) (*DatabaseQueryResponse, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(localhost:%d)/%s", db.Username, db.Password, db.Port, db.DatabaseName)
+func executeMySQLQuery(host string, port int, db *Database, query string) (*DatabaseQueryResponse, error) {
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s", db.Username, db.Password, host, port, db.DatabaseName)
 	conn, err := sql.Open("mysql", dsn)
 	if err != nil {
 		return nil, err
@@ -108,8 +130,8 @@ func runSQLQuery(conn *sql.DB, query string) (*DatabaseQueryResponse, error) {
 	}, nil
 }
 
-func executeRedisCommand(ctx context.Context, db *Database, command string) (*DatabaseQueryResponse, error) {
-	addr := fmt.Sprintf("localhost:%d", db.Port)
+func executeRedisCommand(ctx context.Context, host string, port int, db *Database, command string) (*DatabaseQueryResponse, error) {
+	addr := fmt.Sprintf("%s:%d", host, port)
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     addr,
 		Password: db.Password,

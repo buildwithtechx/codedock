@@ -63,11 +63,14 @@ func (s *RegistryService) ListRegistries(ctx context.Context, projectID string) 
 	return list, nil
 }
 
-func (s *RegistryService) DeleteRegistry(ctx context.Context, id string) error {
+func (s *RegistryService) DeleteRegistry(ctx context.Context, projectID, id string) error {
+	if projectID == "" {
+		return ErrProjectRequired
+	}
 	if id == "" {
 		return errors.New("registry id required")
 	}
-	return s.repo.Delete(ctx, id)
+	return s.repo.Delete(ctx, projectID, id)
 }
 
 func (s *RegistryService) GetRegistry(ctx context.Context, id string) (*Registry, error) {

@@ -7,22 +7,40 @@ import (
 	"sync"
 	"time"
 
-	"codedock/backend/internal/utils"
-
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
+	"codedock/backend/internal/utils"
 )
 
 type ScheduledTaskRepo struct {
-	db *sqlx.DB
+	q  *store.Queries
 	mu sync.Mutex
 }
 
 func NewScheduledTaskRepo(db *sql.DB) *ScheduledTaskRepo {
-	return &ScheduledTaskRepo{db: sqlx.NewDb(db, "pgx")}
+	return &ScheduledTaskRepo{q: store.New(db)}
 }
 
-func (r *ScheduledTaskRepo) Create(_ context.Context, j *ScheduledTask) error {
+func toScheduledTask(row store.GetScheduledTaskByIDRow) ScheduledTask {
+	t := ScheduledTask{
+		ID:         row.ID,
+		ServiceID:  row.ServiceID.String,
+		Name:       row.Name,
+		Schedule:   row.Schedule,
+		Command:    row.Command,
+		Status:     row.Status,
+		LastOutput: row.LastOutput,
+		CreatedAt:  row.CreatedAt,
+		UpdatedAt:  row.UpdatedAt,
+	}
+	if row.LastRunAt.Valid {
+		t.LastRunAt = row.LastRunAt.Time
+	}
+	return t
+}
+
+func (r *ScheduledTaskRepo) Create(ctx context.Context, j *ScheduledTask) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if j.ID == "" {
@@ -34,94 +52,104 @@ func (r *ScheduledTaskRepo) Create(_ context.Context, j *ScheduledTask) error {
 	if j.Status == "" {
 		j.Status = "active"
 	}
-	_, err := r.db.Exec(`INSERT INTO scheduled_tasks (
-		id, service_id, name, schedule, command, status, last_run_at, last_output, created_at, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		j.ID, j.ServiceID, j.Name, j.Schedule, j.Command, j.Status, j.LastRunAt, j.LastOutput, j.CreatedAt, j.UpdatedAt)
-	return err
+	return r.q.CreateScheduledTask(ctx, store.CreateScheduledTaskParams{
+		ID:         j.ID,
+		ServiceID:  sql.NullString{String: j.ServiceID, Valid: j.ServiceID != ""},
+		Name:       j.Name,
+		Schedule:   j.Schedule,
+		Command:    j.Command,
+		Status:     j.Status,
+		LastRunAt:  sql.NullTime{Time: j.LastRunAt, Valid: !j.LastRunAt.IsZero()},
+		LastOutput: j.LastOutput,
+		CreatedAt:  j.CreatedAt,
+		UpdatedAt:  j.UpdatedAt,
+	})
 }
 
-func (r *ScheduledTaskRepo) GetByID(_ context.Context, id string) (*ScheduledTask, error) {
-	var j ScheduledTask
-	err := r.db.Get(&j, `SELECT id, service_id, name, schedule, command, status, last_run_at, COALESCE(last_output, '') AS last_output, created_at, updated_at
-		FROM scheduled_tasks WHERE id = $1`, id)
+func (r *ScheduledTaskRepo) GetByID(ctx context.Context, id string) (*ScheduledTask, error) {
+	row, err := r.q.GetScheduledTaskByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, utils.NewNotFoundError("Entity", id)
 	}
 	if err != nil {
 		return nil, err
 	}
+	j := toScheduledTask(row)
 	return &j, nil
 }
 
-func (r *ScheduledTaskRepo) ListAll(_ context.Context) ([]ScheduledTask, error) {
-	var scheduledTasks []ScheduledTask
-	err := r.db.Select(&scheduledTasks, `SELECT id, service_id, name, schedule, command, status, last_run_at, COALESCE(last_output, '') AS last_output, created_at, updated_at FROM scheduled_tasks ORDER BY created_at ASC`)
+func (r *ScheduledTaskRepo) ListAll(ctx context.Context) ([]ScheduledTask, error) {
+	rows, err := r.q.ListScheduledTasks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if scheduledTasks == nil {
-		scheduledTasks = make([]ScheduledTask, 0)
+	out := make([]ScheduledTask, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toScheduledTask(store.GetScheduledTaskByIDRow(row)))
 	}
-	return scheduledTasks, nil
+	return out, nil
 }
 
-func (r *ScheduledTaskRepo) ListByProject(_ context.Context, projectID string) ([]ScheduledTask, error) {
-	var scheduledTasks []ScheduledTask
-	var err error
+func (r *ScheduledTaskRepo) ListByProject(ctx context.Context, projectID string) ([]ScheduledTask, error) {
 	if projectID == "" {
-		err = r.db.Select(&scheduledTasks, `SELECT id, service_id, name, schedule, command, status, last_run_at, COALESCE(last_output, '') AS last_output, created_at, updated_at FROM scheduled_tasks ORDER BY created_at ASC`)
-	} else {
-		err = r.db.Select(&scheduledTasks, `SELECT st.id, st.service_id, st.name, st.schedule, st.command, st.status, st.last_run_at, COALESCE(st.last_output, '') AS last_output, st.created_at, st.updated_at
-		FROM scheduled_tasks st JOIN app_services a ON st.service_id = a.id WHERE a.project_id = $1 ORDER BY st.created_at ASC`, projectID)
+		return r.ListAll(ctx)
 	}
+	rows, err := r.q.ListScheduledTasksByProject(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	if scheduledTasks == nil {
-		scheduledTasks = make([]ScheduledTask, 0)
+	out := make([]ScheduledTask, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toScheduledTask(store.GetScheduledTaskByIDRow(row)))
 	}
-	return scheduledTasks, nil
+	return out, nil
 }
 
-func (r *ScheduledTaskRepo) ListByService(_ context.Context, serviceID string) ([]ScheduledTask, error) {
-	var scheduledTasks []ScheduledTask
-	err := r.db.Select(&scheduledTasks, `SELECT id, service_id, name, schedule, command, status, last_run_at, COALESCE(last_output, '') AS last_output, created_at, updated_at
-		FROM scheduled_tasks WHERE service_id = $1 ORDER BY created_at ASC`, serviceID)
+func (r *ScheduledTaskRepo) ListByService(ctx context.Context, serviceID string) ([]ScheduledTask, error) {
+	rows, err := r.q.ListScheduledTasksByService(ctx, sql.NullString{String: serviceID, Valid: true})
 	if err != nil {
 		return nil, err
 	}
-	if scheduledTasks == nil {
-		scheduledTasks = make([]ScheduledTask, 0)
+	out := make([]ScheduledTask, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toScheduledTask(store.GetScheduledTaskByIDRow(row)))
 	}
-	return scheduledTasks, nil
+	return out, nil
 }
 
-func (r *ScheduledTaskRepo) Update(_ context.Context, j *ScheduledTask) error {
+func (r *ScheduledTaskRepo) Update(ctx context.Context, j *ScheduledTask) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	j.UpdatedAt = time.Now()
-	_, err := r.db.Exec(`UPDATE scheduled_tasks SET
-		service_id = $1, name = $2, schedule = $3, command = $4, status = $5, last_run_at = $6, last_output = $7, updated_at = $8
-		WHERE id = $9`,
-		j.ServiceID, j.Name, j.Schedule, j.Command, j.Status, j.LastRunAt, j.LastOutput, j.UpdatedAt, j.ID)
-	return err
+	return r.q.UpdateScheduledTask(ctx, store.UpdateScheduledTaskParams{
+		ServiceID:  sql.NullString{String: j.ServiceID, Valid: j.ServiceID != ""},
+		Name:       j.Name,
+		Schedule:   j.Schedule,
+		Command:    j.Command,
+		Status:     j.Status,
+		LastRunAt:  sql.NullTime{Time: j.LastRunAt, Valid: !j.LastRunAt.IsZero()},
+		LastOutput: j.LastOutput,
+		UpdatedAt:  j.UpdatedAt,
+		ID:         j.ID,
+	})
 }
 
-func (r *ScheduledTaskRepo) Delete(_ context.Context, id string) error {
-	_, err := r.db.Exec(`DELETE FROM scheduled_tasks WHERE id = $1`, id)
-	return err
+func (r *ScheduledTaskRepo) Delete(ctx context.Context, id string) error {
+	return r.q.DeleteScheduledTask(ctx, id)
 }
 
-func (r *ScheduledTaskRepo) UpdateStatus(_ context.Context, id string, status ScheduledTaskStatus, lastRunAt *time.Time, output string) error {
+func (r *ScheduledTaskRepo) UpdateStatus(ctx context.Context, id string, status ScheduledTaskStatus, lastRunAt *time.Time, output string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	now := time.Now()
-	var lastRun any
+	var lastRun sql.NullTime
 	if lastRunAt != nil {
-		lastRun = *lastRunAt
+		lastRun = sql.NullTime{Time: *lastRunAt, Valid: true}
 	}
-	_, err := r.db.Exec(`UPDATE scheduled_tasks SET status = $1, last_run_at = $2, last_output = $3, updated_at = $4 WHERE id = $5`,
-		status, lastRun, output, now, id)
-	return err
+	return r.q.UpdateScheduledTaskStatus(ctx, store.UpdateScheduledTaskStatusParams{
+		Status:     string(status),
+		LastRunAt:  lastRun,
+		LastOutput: output,
+		UpdatedAt:  time.Now(),
+		ID:         id,
+	})
 }

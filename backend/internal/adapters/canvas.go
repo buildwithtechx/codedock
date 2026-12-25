@@ -149,6 +149,24 @@ func (a *ComposeStackRuntimeAdapter) Apply(ctx context.Context, stack *composemo
 	return a.Rt.Apply(ctx, dStack, progress)
 }
 
+func (a *ComposeStackRuntimeAdapter) Stop(ctx context.Context, stack *composemod.ComposeStack) error {
+	if a.Rt == nil || stack == nil {
+		return fmt.Errorf("runtime unavailable")
+	}
+	return a.Rt.Stop(ctx, &docker.ComposeStack{
+		ID:            stack.ID,
+		ProjectID:     stack.ProjectID,
+		EnvironmentID: stack.EnvironmentID,
+		Name:          stack.Name,
+		Revision:      stack.Revision,
+		Status:        stack.Status,
+		Error:         stack.Error,
+		Results:       stack.Results,
+		UpdatedAt:     stack.UpdatedAt,
+		Config:        stack.Config,
+	})
+}
+
 func (a *ComposeStackRuntimeAdapter) Results(ctx context.Context, projectID string) ([]composemod.ComposeServiceResult, error) {
 	if a.Rt == nil {
 		return nil, fmt.Errorf("runtime unavailable")

@@ -11,7 +11,7 @@ import (
 	"github.com/stripe/stripe-go/v78"
 	"github.com/stripe/stripe-go/v78/checkout/session"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 type BillingService struct {

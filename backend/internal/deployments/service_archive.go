@@ -10,8 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+
+	"codedock/backend/internal/utils"
 )
 
 type ArchiveService struct {
@@ -31,22 +34,55 @@ type ArchiveDeployResult struct {
 }
 
 func (s *ArchiveService) Deploy(ctx context.Context, serviceID, projectID, archivePath string) (*ArchiveDeployResult, error) {
-	srcDir, err := ExtractToTemp(archivePath)
-	if err != nil {
+	if strings.TrimSpace(serviceID) == "" {
+		return nil, errors.New("serviceId is required")
+	}
+	depID := uuid.NewString()
+	buildDir := filepath.Join(utils.GetDataDir(), "builds", depID)
+	if err := os.MkdirAll(buildDir, 0o755); err != nil {
+		return nil, fmt.Errorf("failed to create build dir: %w", err)
+	}
+	if err := extractArchiveInto(archivePath, buildDir); err != nil {
+		_ = os.RemoveAll(buildDir)
 		return nil, err
 	}
-	defer os.RemoveAll(filepath.Dir(srcDir))
 
-	depID, err := s.deploymentService.TriggerDeployment(ctx, serviceID, "", projectID, "archive", "Archive Deploy", "Deploying from uploaded archive...\n")
+	now := time.Now().UTC()
+	dep := &Deployment{
+		ID:        depID,
+		ServiceID: serviceID,
+		ProjectID: projectID,
+		Status:    DeploymentStatusBuilding,
+		Branch:    "archive",
+		Trigger:   "Archive Deploy",
+		BuildLogs: "Deploying from uploaded archive...\n",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	created, err := s.deploymentService.CreateDeployment(ctx, dep)
 	if err != nil {
+		_ = os.RemoveAll(buildDir)
 		return nil, fmt.Errorf("deployment failed: %w", err)
 	}
+	s.deploymentService.ExecuteDeploymentAsync(created)
 
 	return &ArchiveDeployResult{
-		DeploymentID: depID,
+		DeploymentID: created.ID,
 		ServiceID:    serviceID,
 		ProjectID:    projectID,
 	}, nil
+}
+
+func extractArchiveInto(archivePath, destDir string) error {
+	src, err := os.Open(archivePath)
+	if err != nil {
+		return fmt.Errorf("failed to open archive: %w", err)
+	}
+	defer src.Close()
+	if err := UntarStream(destDir, src); err != nil {
+		return fmt.Errorf("failed to extract: %w", err)
+	}
+	return nil
 }
 
 func ExtractToTemp(archivePath string) (string, error) {
@@ -55,16 +91,9 @@ func ExtractToTemp(archivePath string) (string, error) {
 		return "", fmt.Errorf("failed to create temp dir: %w", err)
 	}
 
-	src, err := os.Open(archivePath)
-	if err != nil {
+	if err := extractArchiveInto(archivePath, tmpDir); err != nil {
 		os.RemoveAll(tmpDir)
-		return "", fmt.Errorf("failed to open archive: %w", err)
-	}
-	defer src.Close()
-
-	if err := UntarStream(tmpDir, src); err != nil {
-		os.RemoveAll(tmpDir)
-		return "", fmt.Errorf("failed to extract: %w", err)
+		return "", err
 	}
 
 	return FindSourceDir(tmpDir), nil

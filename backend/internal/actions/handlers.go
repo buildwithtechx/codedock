@@ -1,10 +1,10 @@
 package actions
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -12,37 +12,85 @@ import (
 	"codedock/backend/internal/utils"
 )
 
-type ActionsHandler struct {
-	mu        sync.RWMutex
-	workflows map[string]*ActionWorkflow
-	runs      map[string]*ActionRun
-	runners   map[string]*ActionRunner
-	runCount  int
+type ProjectAccessChecker interface {
+	HasPermission(ctx context.Context, projectID, userID, role, permission string) bool
 }
 
-func NewActionsHandler() *ActionsHandler {
-	return &ActionsHandler{
-		workflows: make(map[string]*ActionWorkflow),
-		runs:      make(map[string]*ActionRun),
-		runners:   make(map[string]*ActionRunner),
+type ActionsHandler struct {
+	repo          Repository
+	accessChecker ProjectAccessChecker
+}
+
+func NewActionsHandler(repo Repository) *ActionsHandler {
+	return &ActionsHandler{repo: repo}
+}
+
+func (h *ActionsHandler) SetAccessChecker(ac ProjectAccessChecker) {
+	h.accessChecker = ac
+}
+
+func (h *ActionsHandler) authorizeRunRead(c echo.Context, runID string) (*ActionRun, error) {
+	if h.repo == nil {
+		return nil, echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
 	}
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return nil, echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+	}
+	ctx := c.Request().Context()
+	run, err := h.repo.GetRun(ctx, runID)
+	if err != nil {
+		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if run == nil {
+		return nil, echo.NewHTTPError(http.StatusNotFound, "action run not found")
+	}
+	if role == "admin" || role == "owner" {
+		return run, nil
+	}
+	wf, err := h.repo.GetWorkflow(ctx, run.WorkflowID)
+	if err != nil {
+		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if wf == nil || wf.ProjectID == "" {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
+	}
+	if role == "token" {
+		boundProjectID, _ := c.Get("project_id").(string)
+		if boundProjectID == "" || boundProjectID != wf.ProjectID {
+			return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+		}
+		return run, nil
+	}
+	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	}
+	return run, nil
+}
+
+func (h *ActionsHandler) requireRepo(c echo.Context) bool {
+	if h.repo == nil {
+		_ = echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+		return false
+	}
+	return true
 }
 
 func (h *ActionsHandler) ListWorkflows(c echo.Context) error {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	var list []*ActionWorkflow
-	for _, wf := range h.workflows {
-		list = append(list, wf)
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
 	}
-	if list == nil {
-		list = make([]*ActionWorkflow, 0)
+	list, err := h.repo.ListWorkflows(c.Request().Context())
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	return utils.Success(c, "Workflows retrieved", list)
 }
 
 func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
 	var req CreateWorkflowRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid create workflow payload")
@@ -50,10 +98,6 @@ func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
 	if req.Name == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "workflow name is required")
 	}
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	now := time.Now().UTC().Format(time.RFC3339)
 	wf := &ActionWorkflow{
 		ID:          "wf-" + hex.EncodeToString(generateActionBytes(6)),
@@ -69,137 +113,148 @@ func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
 	if wf.Trigger == "" {
 		wf.Trigger = "push"
 	}
-
-	h.workflows[wf.ID] = wf
+	if err := h.repo.CreateWorkflow(c.Request().Context(), wf); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	return utils.Success(c, "Workflow created", wf)
 }
 
 func (h *ActionsHandler) DispatchWorkflow(c echo.Context) error {
-	id := c.Param("id")
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	wf, exists := h.workflows[id]
-	if !exists {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
+	ctx := c.Request().Context()
+	wf, err := h.repo.GetWorkflow(ctx, c.Param("id"))
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if wf == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "workflow not found")
 	}
-
-	h.runCount++
+	num, err := h.repo.NextRunNumber(ctx)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	newRun := &ActionRun{
 		ID:          "run-" + hex.EncodeToString(generateActionBytes(6)),
 		WorkflowID:  wf.ID,
 		Name:        wf.Name,
-		Number:      h.runCount,
+		Number:      num,
 		Status:      "running",
 		TriggeredBy: "manual",
-		Logs:        "[Dispatch] Workflow triggered manually\n[Worker] Picked up by runner\n",
+		Logs:        "[Dispatch] Workflow triggered manually\n[Worker] Queued for runner\n",
 		StartedAt:   now,
-		DurationS:   0,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-
-	h.runs[newRun.ID] = newRun
+	if err := h.repo.CreateRun(ctx, newRun); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	return utils.Success(c, "Workflow dispatched", newRun)
 }
 
 func (h *ActionsHandler) ListRuns(c echo.Context) error {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	var list []*ActionRun
-	for _, r := range h.runs {
-		list = append(list, r)
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
 	}
-	if list == nil {
-		list = make([]*ActionRun, 0)
+	list, err := h.repo.ListRuns(c.Request().Context())
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	return utils.Success(c, "Action runs retrieved", list)
 }
 
 func (h *ActionsHandler) GetRun(c echo.Context) error {
-	id := c.Param("id")
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	run, exists := h.runs[id]
-	if !exists {
-		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
+	run, err := h.authorizeRunRead(c, c.Param("id"))
+	if err != nil {
+		return err
 	}
 	return utils.Success(c, "Action run retrieved", run)
 }
 
 func (h *ActionsHandler) RetryRun(c echo.Context) error {
-	id := c.Param("id")
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	run, exists := h.runs[id]
-	if !exists {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
+	ctx := c.Request().Context()
+	run, err := h.repo.GetRun(ctx, c.Param("id"))
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if run == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
 	}
-
-	h.runCount++
+	num, err := h.repo.NextRunNumber(ctx)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	newRun := &ActionRun{
 		ID:          "run-" + hex.EncodeToString(generateActionBytes(6)),
 		WorkflowID:  run.WorkflowID,
 		Name:        run.Name,
-		Number:      h.runCount,
+		Number:      num,
 		Status:      "running",
 		TriggeredBy: "retry",
 		RunnerID:    run.RunnerID,
-		Logs:        "[Retry] Re-dispatching workflow job\n[Worker] Picked up by runner\n",
+		Logs:        "[Retry] Re-dispatching workflow job\n[Worker] Queued for runner\n",
 		StartedAt:   now,
-		DurationS:   0,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-
-	h.runs[newRun.ID] = newRun
+	if err := h.repo.CreateRun(ctx, newRun); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	return utils.Success(c, "Action run retried", newRun)
 }
 
 func (h *ActionsHandler) CancelRun(c echo.Context) error {
-	id := c.Param("id")
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	run, exists := h.runs[id]
-	if !exists {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
+	ctx := c.Request().Context()
+	existing, err := h.repo.GetRun(ctx, c.Param("id"))
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if existing == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
 	}
-
-	run.Status = "cancelled"
-	run.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	run.UpdatedAt = run.FinishedAt
-	run.Logs += "\n[Abort] Run cancelled by operator"
-
+	run, err := h.repo.CancelRun(ctx, existing.ID, time.Now().UTC().Format(time.RFC3339), "\n[Abort] Run cancelled by operator")
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	return utils.Success(c, "Action run cancelled", run)
 }
 
 func (h *ActionsHandler) DeleteWorkflow(c echo.Context) error {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
 	id := c.Param("id")
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	if _, exists := h.workflows[id]; !exists {
+	deleted, err := h.repo.DeleteWorkflow(c.Request().Context(), id)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if !deleted {
 		return echo.NewHTTPError(http.StatusNotFound, "workflow not found")
 	}
-	delete(h.workflows, id)
 	return utils.Success(c, "Workflow deleted", map[string]string{"id": id})
 }
 
 func (h *ActionsHandler) DeleteRun(c echo.Context) error {
+	if h.repo == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
 	id := c.Param("id")
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	if _, exists := h.runs[id]; !exists {
+	deleted, err := h.repo.DeleteRun(c.Request().Context(), id)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if !deleted {
 		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
 	}
-	delete(h.runs, id)
 	return utils.Success(c, "Action run deleted", map[string]string{"id": id})
 }
 

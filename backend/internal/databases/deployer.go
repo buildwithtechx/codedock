@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/docker/docker/api/types/container"
@@ -36,6 +37,57 @@ func (d *dockerDeployer) acquireVolume(id string) (func(), error) {
 		return func() {}, nil
 	}
 	return d.volumes.AcquireVolume("codedock-db-data-" + id)
+}
+
+func (d *dockerDeployer) ResolveEndpoint(ctx context.Context, dbConfig *Database) (string, int) {
+	if d == nil || d.dockerClient == nil || dbConfig == nil {
+		return "localhost", dbConfig.Port
+	}
+	target := dbConfig.ContainerID
+	if target == "" {
+		target = utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+	}
+	inspected, err := d.dockerClient.ContainerInspect(ctx, target)
+	if err != nil {
+		fallback := utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+		if fallback != target {
+			inspected, err = d.dockerClient.ContainerInspect(ctx, fallback)
+		}
+		if err != nil {
+			return "localhost", dbConfig.Port
+		}
+	}
+	if inspected.NetworkSettings != nil {
+		for _, bindings := range inspected.NetworkSettings.Ports {
+			for _, b := range bindings {
+				if p, convErr := strconv.Atoi(b.HostPort); convErr == nil && p > 0 {
+					return "127.0.0.1", p
+				}
+			}
+		}
+		for _, net := range inspected.NetworkSettings.Networks {
+			if net != nil && net.IPAddress != "" {
+				return net.IPAddress, dbConfig.Port
+			}
+		}
+	}
+	return "localhost", dbConfig.Port
+}
+
+func (d *dockerDeployer) Exec(ctx context.Context, dbConfig *Database, cmd []string, stdin string) (string, string, int, error) {
+	if d == nil || d.dockerClient == nil || dbConfig == nil {
+		return "", "", 1, fmt.Errorf("docker client unavailable")
+	}
+	fallback := utils.NormalizeContainerName("codedock-db-" + dbConfig.Name)
+	target, err := compose.ResolveRunningContainer(ctx, d.dockerClient, dbConfig.ContainerID, fallback)
+	if err != nil {
+		return "", "", 1, err
+	}
+	res, err := compose.ExecContainer(ctx, d.dockerClient, target, cmd, stdin, compose.DefaultExecMaxBytes)
+	if err != nil {
+		return "", "", 1, err
+	}
+	return res.Stdout, res.Stderr, res.ExitCode, nil
 }
 
 func (d *dockerDeployer) SpinUp(ctx context.Context, dbConfig *Database) (string, error) {
@@ -152,6 +204,19 @@ func (d *dockerDeployer) buildContainerConfig(dbConfig *Database) (string, []str
 		resolved := strings.ReplaceAll(ev, "${db.password}", dbConfig.Password)
 		resolved = strings.ReplaceAll(resolved, "${db.username}", dbConfig.Username)
 		resolved = strings.ReplaceAll(resolved, "${db.database_name}", dbConfig.DatabaseName)
+		// Normalize one-click template placeholders when provisioning standalone databases.
+		resolved = strings.ReplaceAll(resolved, "${secret:DB_PASSWORD}", dbConfig.Password)
+		resolved = strings.ReplaceAll(resolved, "${secret:ROOT_PASSWORD}", dbConfig.Password)
+		switch {
+		case resolved == "POSTGRES_USER=codedock" && dbConfig.Username != "":
+			resolved = "POSTGRES_USER=" + dbConfig.Username
+		case resolved == "POSTGRES_DB=app" && dbConfig.DatabaseName != "":
+			resolved = "POSTGRES_DB=" + dbConfig.DatabaseName
+		case resolved == "MARIADB_USER=codedock" && dbConfig.Username != "":
+			resolved = "MARIADB_USER=" + dbConfig.Username
+		case resolved == "MARIADB_DATABASE=app" && dbConfig.DatabaseName != "":
+			resolved = "MARIADB_DATABASE=" + dbConfig.DatabaseName
+		}
 		envVars = append(envVars, resolved)
 	}
 

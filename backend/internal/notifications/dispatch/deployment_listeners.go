@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 type DeploymentListeners struct {

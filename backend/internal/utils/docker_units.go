@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 func DefaultDBMemoryMB() int {

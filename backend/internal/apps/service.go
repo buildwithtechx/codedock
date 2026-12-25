@@ -72,6 +72,17 @@ func (s *Service) GetAppService(ctx context.Context, id string) (*AppService, er
 	return app, nil
 }
 
+func (s *Service) GetServiceProjectID(ctx context.Context, serviceID string) (string, error) {
+	app, err := s.GetAppService(ctx, serviceID)
+	if err != nil {
+		return "", err
+	}
+	if app == nil {
+		return "", errors.New("app service not found")
+	}
+	return app.ProjectID, nil
+}
+
 func (s *Service) ListByEnvironment(ctx context.Context, environmentID string) ([]*AppService, error) {
 	if environmentID == "" {
 		return nil, errors.New("environment id required")

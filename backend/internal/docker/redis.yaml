@@ -1,4 +1,4 @@
-﻿version: "3.8"
+version: "3.8"
 services:
   redis:
     image: redis:7-alpine
@@ -6,7 +6,12 @@ services:
       is_database: true
       connection_string: "redis://:${db.password}@${host}:${port}/0"
       backup:
-        command: ["redis-cli", "SAVE"]
+        command:
+          - sh
+          - -c
+          - 'dir=$(mktemp -d /tmp/codedock-rdb.XXXXXX) && trap "rm -rf \"$dir\"" EXIT && tmp="$dir/dump.rdb" && if [ -n "$1" ]; then export REDISCLI_AUTH="$1"; fi && redis-cli --no-auth-warning --rdb "$tmp" >/dev/null && cat "$tmp"'
+          - _
+          - "${db.password}"
         file_extension: ".rdb"
     command:
       - redis-server

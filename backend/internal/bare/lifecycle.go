@@ -66,7 +66,7 @@ func (r *Runtime) Logs(ctx context.Context, app *appsmod.AppService, target apps
 	if err != nil {
 		return "", err
 	}
-	return r.runner.Host(ctx, toClusterNode(target.BareNode), script+"journalctl --no-pager -n 200 -u \"$unit\"\n")
+	return r.runner.Host(ctx, toClusterNode(target.BareNode), script+"journalctl --no-pager -n 200 -o short-iso-precise -u \"$unit\"\n")
 }
 
 func (r *Runtime) Exec(ctx context.Context, app *appsmod.AppService, target appsmod.RuntimeTarget, request appsmod.RuntimeExecRequest) (string, error) {

@@ -62,6 +62,7 @@ type UpdateAppServiceRequest struct {
 	SPAFallback     *bool             `json:"spaFallback,omitempty"`
 	MaintenanceMode *bool             `json:"maintenanceMode,omitempty"`
 	Optimize        *bool             `json:"optimize,omitempty"`
+	DeployToken     *string           `json:"deployToken,omitempty"`
 }
 
 type CreateVariableRequest = vars.CreateVariableRequest

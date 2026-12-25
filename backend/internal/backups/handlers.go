@@ -261,11 +261,46 @@ func (h *Handler) Restore(c echo.Context) error {
 		return utils.Error(c, http.StatusForbidden, ErrInsufficientAdminPermissions.Error())
 	}
 
-	if err := h.backupService.RestoreBackup(c.Request().Context(), id); err != nil {
+	var req struct {
+		RecordID       string `json:"recordId"`
+		BackupRecordID string `json:"backupRecordId"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return utils.Error(c, http.StatusBadRequest, ErrInvalidPayload.Error())
+	}
+	recordID := req.RecordID
+	if recordID == "" {
+		recordID = req.BackupRecordID
+	}
+	if recordID == "" {
+		records, err := h.backupService.ListRecords(c.Request().Context(), id)
+		if err != nil {
+			return utils.Error(c, http.StatusInternalServerError, err.Error())
+		}
+		for _, r := range records {
+			if r.Status == RecordStatusCompleted {
+				recordID = r.ID
+				break
+			}
+		}
+	}
+	if recordID == "" {
+		return utils.Error(c, http.StatusNotFound, ErrBackupRecordNotFound.Error())
+	}
+
+	record, err := h.backupService.GetRecord(c.Request().Context(), recordID)
+	if err != nil && !utils.IsNotFound(err) {
+		return utils.Error(c, http.StatusInternalServerError, "failed to load backup record")
+	}
+	if err != nil || record == nil || record.BackupConfigID != id {
+		return utils.Error(c, http.StatusNotFound, ErrBackupRecordNotFound.Error())
+	}
+
+	if err := h.backupService.RestoreBackup(c.Request().Context(), recordID); err != nil {
 		return utils.Error(c, http.StatusInternalServerError, err.Error())
 	}
 	if h.auditLogger != nil {
-		h.auditLogger(c.Request().Context(), utils.AuditActorID(c), "backup.restore", id, c.RealIP())
+		h.auditLogger(c.Request().Context(), utils.AuditActorID(c), "backup.restore", recordID, c.RealIP())
 	}
-	return utils.Success(c, "Restore initiated", nil)
+	return utils.Success(c, "Restore initiated", map[string]string{"recordId": recordID})
 }

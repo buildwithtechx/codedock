@@ -1,5 +1,4 @@
 import { CalendarClock, Terminal } from 'lucide-react';
-import type { ActionWorkflow } from '#/interfaces/actions';
 import { Field, SECTION_TONES, Section } from './job-form-sections';
 
 const inputCls =
@@ -8,27 +7,15 @@ const inputCls =
 interface JobBasicsSectionProps {
   label: string;
   onLabelChange: (val: string) => void;
-  mode: 'command' | 'workflow';
-  onModeChange: (val: 'command' | 'workflow') => void;
   command: string;
   onCommandChange: (val: string) => void;
-  workflowId: string;
-  onWorkflowIdChange: (val: string) => void;
-  workflows: ActionWorkflow[];
-  editing?: boolean;
 }
 
 export function JobBasicsSection({
   label,
   onLabelChange,
-  mode,
-  onModeChange,
   command,
   onCommandChange,
-  workflowId,
-  onWorkflowIdChange,
-  workflows,
-  editing,
 }: JobBasicsSectionProps) {
   return (
     <Section title="Basics" icon={<Terminal className="size-[18px]" />} tone={SECTION_TONES.basics}>
@@ -41,75 +28,19 @@ export function JobBasicsSection({
           autoFocus
         />
       </Field>
-
-      {!editing && (
-        <div className="flex border-b border-border/50">
-          <button
-            type="button"
-            onClick={() => onModeChange('command')}
-            className={`border-b-2 px-4 py-2 font-medium text-sm transition-colors ${
-              mode === 'command'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Run command
-          </button>
-          <button
-            type="button"
-            onClick={() => onModeChange('workflow')}
-            className={`border-b-2 px-4 py-2 font-medium text-sm transition-colors ${
-              mode === 'workflow'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Run workflow
-          </button>
-        </div>
-      )}
-
-      {mode === 'workflow' ? (
-        <div className="space-y-3">
-          <Field label="Workflow">
-            <select
-              value={workflowId}
-              onChange={(e) => {
-                onWorkflowIdChange(e.target.value);
-                const wf = workflows.find((w) => w.id === e.target.value);
-                if (wf && !label.trim()) onLabelChange(wf.name);
-              }}
-              className={`${inputCls} h-10`}
-            >
-              <option value="" disabled>
-                Select workflow
-              </option>
-              {workflows.map((wf) => (
-                <option key={wf.id} value={wf.id}>
-                  {wf.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <p className="text-muted-foreground text-xs">
-            Trigger a GitHub Actions-compatible workflow run on a defined schedule.
-          </p>
-        </div>
-      ) : (
-        <Field label="Command">
-          <textarea
-            value={command}
-            onChange={(e) => onCommandChange(e.target.value)}
-            placeholder="pg_dump ... > /backups/db.sql"
-            rows={3}
-            spellCheck={false}
-            className={`${inputCls} resize-y font-mono text-sm`}
-          />
-          <p className="mt-1.5 text-muted-foreground/60 text-xs">
-            Runs on each selected server. Use docker run --rm for a container task.
-          </p>
-        </Field>
-      )}
+      <Field label="Command">
+        <textarea
+          value={command}
+          onChange={(e) => onCommandChange(e.target.value)}
+          placeholder="pg_dump ... > /backups/db.sql"
+          rows={3}
+          spellCheck={false}
+          className={`${inputCls} resize-y font-mono text-sm`}
+        />
+        <p className="mt-1.5 text-muted-foreground/60 text-xs">
+          Runs on each selected server. Use docker run --rm for a container task.
+        </p>
+      </Field>
     </Section>
   );
 }
@@ -137,39 +68,38 @@ export function JobScheduleSection({
       icon={<CalendarClock className="size-[18px]" />}
       tone={SECTION_TONES.schedule}
     >
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { id: 'recurring', label: 'On a schedule' },
-          { id: 'once', label: 'Once' },
-          { id: 'manual', label: 'Manual' },
-        ].map((st) => (
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ['recurring', 'Recurring (cron)'],
+            ['once', 'Run once'],
+            ['manual', 'Manual only'],
+          ] as const
+        ).map(([val, lbl]) => (
           <button
-            key={st.id}
+            key={val}
             type="button"
-            onClick={() => onScheduleTypeChange(st.id as any)}
-            className={`rounded-xl border px-3 py-2.5 font-medium text-sm transition-colors ${
-              scheduleType === st.id
-                ? 'border-primary/60 bg-primary/10 text-foreground'
-                : 'border-border/60 text-muted-foreground hover:bg-muted/50'
+            onClick={() => onScheduleTypeChange(val)}
+            className={`rounded-xl border px-3 py-1.5 font-medium text-xs transition-colors ${
+              scheduleType === val
+                ? 'border-primary/40 bg-primary/10 text-primary'
+                : 'border-border/60 text-muted-foreground hover:text-foreground'
             }`}
           >
-            {st.label}
+            {lbl}
           </button>
         ))}
       </div>
 
       {scheduleType === 'recurring' && (
-        <Field label="Schedule (cron)">
+        <Field label="Cron expression">
           <input
             value={cron}
             onChange={(e) => onCronChange(e.target.value)}
-            spellCheck={false}
             placeholder="0 3 * * *"
             className={`${inputCls} font-mono`}
           />
-          <p className="mt-1.5 text-muted-foreground/60 text-xs">
-            Standard 5-field cron (minute hour day month weekday), UTC.
-          </p>
+          <p className="mt-1 text-muted-foreground/60 text-xs">UTC 5-field cron expression</p>
         </Field>
       )}
 
@@ -182,12 +112,6 @@ export function JobScheduleSection({
             className={inputCls}
           />
         </Field>
-      )}
-
-      {scheduleType === 'manual' && (
-        <p className="text-muted-foreground/70 text-sm">
-          Runs only when triggered — Run Now, a dependency, or an event.
-        </p>
       )}
     </Section>
   );

@@ -7,7 +7,8 @@ import (
 	"runtime"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
+	"codedock/backend/internal/store"
 )
 
 func StartTelemetryReporter(db *sql.DB, version string) {
@@ -25,23 +26,21 @@ func StartTelemetryReporter(db *sql.DB, version string) {
 }
 
 func pingTelemetry(db *sql.DB, version string) {
-	var instanceID string
-	var enabled bool
-	row := db.QueryRowContext(context.Background(), `SELECT id, telemetry_enabled FROM server_settings LIMIT 1`)
-	if err := row.Scan(&instanceID, &enabled); err != nil || !enabled {
+	queries := store.New(db)
+	settings, err := queries.GetTelemetrySettings(context.Background())
+	if err != nil || !settings.TelemetryEnabled {
 		return
 	}
 
-	var activeApps int
-	_ = db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM services`).Scan(&activeApps)
+	activeApps, _ := queries.CountTelemetryServices(context.Background())
 
-	slog.Info("telemetry", "instance", instanceID, "version", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "apps", activeApps)
+	slog.Info("telemetry", "instance", settings.ID, "version", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "apps", activeApps)
 
-	Track(instanceID, "telemetry_heartbeat", map[string]any{
+	Track(settings.ID, "telemetry_heartbeat", map[string]any{
 		"version":     version,
 		"os":          runtime.GOOS,
 		"arch":        runtime.GOARCH,
-		"active_apps": activeApps,
+		"active_apps": int(activeApps),
 		"cloud_mode":  config.Get().Cloud.Enabled,
 	})
 }

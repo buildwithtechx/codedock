@@ -7,18 +7,21 @@ import (
 	"sync"
 
 	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type CanvasRepo struct {
 	vault        Vault
 	db           *sqlx.DB
+	q            *store.Queries
 	mu           sync.Mutex
 	environments EnvironmentRepository
 	clusterData  ClusterDataLister
 }
 
 func NewCanvasRepo(db *sql.DB, envRepo EnvironmentRepository) *CanvasRepo {
-	return &CanvasRepo{db: sqlx.NewDb(db, "pgx"), environments: envRepo}
+	return &CanvasRepo{db: sqlx.NewDb(db, "pgx"), q: store.New(db), environments: envRepo}
 }
 
 func (r *CanvasRepo) SetClusterData(lister ClusterDataLister) { r.clusterData = lister }
@@ -119,17 +122,13 @@ type serverTarget struct {
 }
 
 func (r *CanvasRepo) serverTargets(ctx context.Context) (map[string]serverTarget, error) {
-	var rows []struct {
-		serverTarget
-		ID string `db:"id"`
-	}
-	err := r.db.SelectContext(ctx, &rows, `SELECT id, name, COALESCE(is_local, FALSE) AS is_local FROM servers`)
+	rows, err := r.q.ListCanvasServerTargets(ctx)
 	if err != nil {
 		return nil, err
 	}
 	targets := make(map[string]serverTarget, len(rows))
 	for _, row := range rows {
-		targets[row.ID] = row.serverTarget
+		targets[row.ID] = serverTarget{Name: row.Name, IsLocal: row.IsLocal}
 	}
 	return targets, nil
 }

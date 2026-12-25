@@ -4,6 +4,7 @@ type CreateMailServerRequest struct {
 	OrganizationID string `json:"organizationId"`
 	ServerID       string `json:"serverId,omitempty"`
 	Domain         string `json:"domain"`
+	Hostname       string `json:"hostname,omitempty"`
 	MaildURL       string `json:"maildUrl"`
 	WebmailURL     string `json:"webmailUrl,omitempty"`
 	APIToken       string `json:"apiToken"`

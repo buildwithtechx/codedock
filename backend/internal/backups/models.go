@@ -114,6 +114,7 @@ type BackupPolicyBatchSummary struct {
 
 type S3Destination struct {
 	ID              string  `json:"id" db:"id"`
+	OrganizationID  string  `json:"organizationId,omitempty" db:"organization_id"`
 	Name            string  `json:"name" db:"name"`
 	Description     string  `json:"description" db:"description"`
 	Provider        string  `json:"provider" db:"provider"`

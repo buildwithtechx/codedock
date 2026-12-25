@@ -226,6 +226,7 @@ func (s *securityService) ApplyRemediation(ctx context.Context, projectID, advis
 	// Trigger deployment if trigger is provided
 	if s.deployTrigger != nil && s.appRepo != nil {
 		services, _ := s.appRepo.ListAppServices(ctx, projectID)
+		var triggerErr error
 		for _, svc := range services {
 			matchesService := false
 			if serviceID != nil && *serviceID != "" && svc.ID == *serviceID {
@@ -237,8 +238,17 @@ func (s *securityService) ApplyRemediation(ctx context.Context, projectID, advis
 			}
 
 			if matchesService {
-				_ = s.deployTrigger.TriggerRemediation(ctx, svc.ID)
+				if err := s.deployTrigger.TriggerRemediation(ctx, svc.ID); err != nil && triggerErr == nil {
+					triggerErr = err
+				}
 			}
+		}
+		if triggerErr != nil {
+			attempt.Status = "failed"
+			if s.db != nil {
+				_, _ = s.db.ExecContext(ctx, `UPDATE security_refresh_attempts SET status = $1, updated_at = $2 WHERE id = $3`, attempt.Status, time.Now().UTC(), attempt.ID)
+			}
+			return attempt, fmt.Errorf("trigger remediation deployment: %w", triggerErr)
 		}
 	}
 

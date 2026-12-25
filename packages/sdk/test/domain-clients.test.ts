@@ -155,7 +155,7 @@ describe('CodedockClient Domain Operations', () => {
 
   it('handles services operations', async () => {
     const mockFetch = vi.fn().mockImplementation(async (url: string) => {
-      if (url.endsWith('/apps/svc-1')) {
+      if (url.endsWith('/services/svc-1')) {
         return {
           ok: true,
           status: 200,

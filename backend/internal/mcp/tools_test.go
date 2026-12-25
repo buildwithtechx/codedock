@@ -31,15 +31,15 @@ func TestMCPToolGenerationAndSafety(t *testing.T) {
 				t.Fatalf("expected get_projects to be marked readOnlyHint=true")
 			}
 		}
-		if tool.Name == "post_apps_by_id_redeploy" {
+		if tool.Name == "post_services_by_id_redeploy" {
 			hasRedeployApp = true
 			if tool.Annotations.ReadOnlyHint {
-				t.Fatalf("expected post_apps_by_id_redeploy to have readOnlyHint=false")
+				t.Fatalf("expected post_services_by_id_redeploy to have readOnlyHint=false")
 			}
 		}
 	}
 	if !hasGetProjects || !hasRedeployApp {
-		t.Fatalf("expected route-backed tools get_projects and post_apps_by_id_redeploy to exist")
+		t.Fatalf("expected route-backed tools get_projects and post_services_by_id_redeploy to exist")
 	}
 
 	readOnlyClaims := &users.UserClaims{Role: "readonly"}

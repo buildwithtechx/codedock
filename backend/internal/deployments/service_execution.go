@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +29,36 @@ func (w *deploymentLogWriter) Write(p []byte) (n int, err error) {
 	return n, err
 }
 
+func (w *deploymentLogWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.logs.String()
+}
+
+func isEndedDeploymentStatus(status DeploymentStatus) bool {
+	switch status {
+	case DeploymentStatusReady, DeploymentStatusFailed, DeploymentStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
+func removeBuildDir(id string) {
+	if id == "" || filepath.Base(id) != id || id == "." || id == ".." {
+		return
+	}
+	_ = os.RemoveAll(filepath.Join(utils.GetDataDir(), "builds", id))
+}
+
 func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
+	if d == nil {
+		return
+	}
+	if isEndedDeploymentStatus(d.Status) {
+		removeBuildDir(d.ID)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	s.operationMu.Lock()
 	if s.operations == nil {
@@ -36,6 +67,7 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 	if _, busy := s.operations["service:"+d.ServiceID]; busy {
 		s.operationMu.Unlock()
 		cancel()
+		removeBuildDir(d.ID)
 		s.finishDeployment(d.ID, d.ProjectID, DeploymentStatusFailed, "Another deployment is already running for this service.\n", "", "")
 		return
 	}
@@ -43,6 +75,7 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 		if err := s.admissionGuard.Acquire(d.ServiceID, ""); err != nil {
 			s.operationMu.Unlock()
 			cancel()
+			removeBuildDir(d.ID)
 			s.finishDeployment(d.ID, d.ProjectID, DeploymentStatusFailed, fmt.Sprintf("Build admission limit exceeded: %v\n", err), "", "")
 			return
 		}
@@ -72,12 +105,12 @@ func (s *DeploymentService) ExecuteDeploymentAsync(d *Deployment) {
 			if ctx.Err() != nil {
 				status = DeploymentStatusCancelled
 			}
-			fmt.Fprintf(&logWriter.logs, "Deployment stopped: %v\n", err)
+			fmt.Fprintf(logWriter, "Deployment stopped: %v\n", err)
 			resourceIssue = "execution_error"
 		} else {
-			logWriter.logs.WriteString("Deployment ready.\n")
+			_, _ = logWriter.Write([]byte("Deployment ready.\n"))
 		}
-		s.finishDeployment(d.ID, d.ProjectID, status, logWriter.logs.String(), containerID, resourceIssue)
+		s.finishDeployment(d.ID, d.ProjectID, status, logWriter.String(), containerID, resourceIssue)
 	}()
 }
 
@@ -90,11 +123,18 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		return "", fmt.Errorf("load app service: %w", err)
 	}
 
-	sourceDir := filepath.Join(utils.GetDataDir(), "builds", d.ID)
-	_ = os.MkdirAll(sourceDir, 0o755)
-	defer os.RemoveAll(sourceDir)
+	buildDir := filepath.Join(utils.GetDataDir(), "builds", d.ID)
+	_ = os.MkdirAll(buildDir, 0o755)
+	defer os.RemoveAll(buildDir)
+	sourceDir := buildDir
+	if rootDir := strings.TrimSpace(app.RootDirectory); rootDir == "" || rootDir == "/" || rootDir == "." {
+		sourceDir = FindSourceDir(buildDir)
+	}
 
-	if s.codeSync != nil && app.RepositoryURL != "" {
+	isArchiveDeploy := strings.EqualFold(strings.TrimSpace(d.Trigger), "Archive Deploy")
+	if isArchiveDeploy {
+		fmt.Fprintf(logWriter, "📦 Deploying from uploaded archive; skipping Git sync.\n")
+	} else if s.codeSync != nil && app.RepositoryURL != "" {
 		fmt.Fprintf(logWriter, "📥 Syncing codebase from %s (branch: %s)...\n", app.RepositoryURL, d.Branch)
 		if err := s.codeSync.SyncCodebase(ctx, app.RepositoryURL, d.Branch, d.CommitHash, sourceDir, logWriter); err != nil {
 			return "", fmt.Errorf("sync codebase: %w", err)
@@ -107,6 +147,10 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		}
 	}
 
+	if d.ImageRef != "" && (d.Trigger == "Rollback" || d.Trigger == "retry") {
+		app.ImageRef = d.ImageRef
+	}
+
 	if s.deployEngine != nil {
 		fmt.Fprintf(logWriter, "🚀 Launching build & deploy for %s...\n", app.Name)
 		containerID, err := s.deployEngine.DeployApp(ctx, app, sourceDir, logWriter)
@@ -115,6 +159,18 @@ func (s *DeploymentService) executeDeployment(ctx context.Context, d *Deployment
 		}
 		if s.appLookup != nil && containerID != "" {
 			_ = s.appLookup.UpdateAppContainerID(ctx, app.ID, containerID)
+		}
+		if resolver, ok := s.deployEngine.(interface {
+			ResolveContainerImage(context.Context, string) string
+		}); ok && containerID != "" {
+			if img := resolver.ResolveContainerImage(ctx, containerID); img != "" {
+				d.ImageRef = img
+				if s.repo != nil {
+					if err := s.repo.Update(ctx, d); err != nil {
+						return containerID, fmt.Errorf("persist resolved image ref: %w", err)
+					}
+				}
+			}
 		}
 		return containerID, nil
 	}
@@ -136,11 +192,13 @@ func (s *DeploymentService) CancelDeployment(id string) error {
 func (s *DeploymentService) finishDeployment(id, projectID string, status DeploymentStatus, logs, containerID, resourceIssue string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = s.UpdateStatus(ctx, DeployStatusOpts{
+	if err := s.UpdateStatus(ctx, DeployStatusOpts{
 		ID:            id,
 		Status:        status,
 		BuildLogs:     logs,
 		ContainerID:   containerID,
 		ResourceIssue: resourceIssue,
-	})
+	}); err != nil {
+		slog.Error("failed to update deployment status", "deploymentId", id, "status", status, "err", err)
+	}
 }

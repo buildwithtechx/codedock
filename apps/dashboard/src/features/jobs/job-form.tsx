@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { AddServerModal } from '#/features/servers/add-server-modal';
-import { useWorkflows } from '#/hooks/use-actions';
 import { useListByProject } from '#/hooks/use-apps';
 import { useCreateJob, useUpdateJob } from '#/hooks/use-jobs';
 import { useListAllProjects } from '#/hooks/use-projects';
@@ -22,28 +21,21 @@ import { JobNotificationsSection, JobTriggersSection } from './job-form-triggers
 
 export function JobForm({
   job,
-  initialWorkflowId,
   onCancel,
   onSaved,
 }: {
   job?: Job;
-  initialWorkflowId?: string;
   onCancel: () => void;
   onSaved: (job: Job) => void;
 }) {
   const editing = Boolean(job);
   const { data: publicRes } = useGetPublicSettings();
   const isCloud = publicRes?.data?.cloudMode ?? false;
-  const { data: workflows = [] } = useWorkflows();
   const { data: servers = [] } = useListServers();
   const { data: projects = [] } = useListAllProjects();
 
-  const [mode, setMode] = useState<'command' | 'workflow'>(
-    initialWorkflowId ? 'workflow' : 'command'
-  );
   const [label, setLabel] = useState(job?.name ?? '');
   const [command, setCommand] = useState(job?.command ?? '');
-  const [workflowId, setWorkflowId] = useState(initialWorkflowId ?? '');
   const [scheduleType, setScheduleType] = useState<'recurring' | 'once' | 'manual'>('recurring');
   const [cron, setCron] = useState(job?.schedule ?? '0 3 * * *');
   const [runAt, setRunAt] = useState('');
@@ -72,15 +64,13 @@ export function JobForm({
     setter(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
   };
 
-  const selectedWorkflow = workflows.find((w) => w.id === workflowId);
   const canSave = useMemo(() => {
     if (!label.trim() || saving) return false;
-    if (mode === 'workflow' && !workflowId) return false;
-    if (mode === 'command' && !command.trim()) return false;
+    if (!command.trim()) return false;
     if (scheduleType === 'recurring' && !cron.trim()) return false;
     if (scheduleType === 'once' && !runAt) return false;
     return true;
-  }, [label, saving, mode, workflowId, command, scheduleType, cron, runAt]);
+  }, [label, saving, command, scheduleType, cron, runAt]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -101,7 +91,7 @@ export function JobForm({
           payload: {
             name: label.trim(),
             schedule: resolvedSchedule,
-            command: mode === 'workflow' ? `workflow:${workflowId}` : command.trim(),
+            command: command.trim(),
           },
         });
         toast.success(`Job ${label.trim()} saved`);
@@ -111,7 +101,7 @@ export function JobForm({
           serviceId: resolvedServiceId,
           name: label.trim(),
           schedule: resolvedSchedule,
-          command: mode === 'workflow' ? `workflow:${workflowId}` : command.trim(),
+          command: command.trim(),
         });
         toast.success(`Job ${label.trim()} created`);
         onSaved(res.data);
@@ -134,14 +124,8 @@ export function JobForm({
         <JobBasicsSection
           label={label}
           onLabelChange={setLabel}
-          mode={mode}
-          onModeChange={setMode}
           command={command}
           onCommandChange={setCommand}
-          workflowId={workflowId}
-          onWorkflowIdChange={setWorkflowId}
-          workflows={workflows}
-          editing={editing}
         />
 
         <JobScheduleSection
@@ -153,33 +137,29 @@ export function JobForm({
           onRunAtChange={setRunAt}
         />
 
-        {mode === 'command' && (
-          <>
-            <JobEnvironmentSection
-              envRows={envRows}
-              setEnvRows={setEnvRows}
-              secretRows={secretRows}
-              setSecretRows={setSecretRows}
-            />
+        <JobEnvironmentSection
+          envRows={envRows}
+          setEnvRows={setEnvRows}
+          secretRows={secretRows}
+          setSecretRows={setSecretRows}
+        />
 
-            <JobServersSection
-              servers={servers}
-              serverIds={serverIds}
-              onToggleServer={(id) => toggleItem(serverIds, id, setServerIds)}
-              onOpenAddServer={() => setAddServerOpen(true)}
-              isCloud={isCloud}
-            />
+        <JobServersSection
+          servers={servers}
+          serverIds={serverIds}
+          onToggleServer={(id) => toggleItem(serverIds, id, setServerIds)}
+          onOpenAddServer={() => setAddServerOpen(true)}
+          isCloud={isCloud}
+        />
 
-            <JobReliabilitySection
-              timeoutSec={timeoutSec}
-              onTimeoutChange={setTimeoutSec}
-              maxAttempts={maxAttempts}
-              onMaxAttemptsChange={setMaxAttempts}
-              backoffSec={backoffSec}
-              onBackoffChange={setBackoffSec}
-            />
-          </>
-        )}
+        <JobReliabilitySection
+          timeoutSec={timeoutSec}
+          onTimeoutChange={setTimeoutSec}
+          maxAttempts={maxAttempts}
+          onMaxAttemptsChange={setMaxAttempts}
+          backoffSec={backoffSec}
+          onBackoffChange={setBackoffSec}
+        />
 
         <JobTriggersSection
           triggerIds={triggerIds}
@@ -207,8 +187,7 @@ export function JobForm({
       </div>
 
       <JobSummaryRail
-        mode={mode}
-        workflowName={selectedWorkflow?.name}
+        mode="command"
         label={label}
         command={command}
         scheduleRecap={scheduleRecap}

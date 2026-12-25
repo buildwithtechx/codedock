@@ -8,30 +8,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
-const projectSelectFields = `
-	id, COALESCE(app_id, '') AS app_id, COALESCE(organization_id, '') AS organization_id,
-	COALESCE(server_id, '') AS server_id, name, COALESCE(slug, '') AS slug,
-	COALESCE(description,'') AS description, COALESCE(environment_name, 'Production') AS environment_name,
-	COALESCE(environment_slug, 'production') AS environment_slug, COALESCE(environment_type, 'production') AS environment_type,
-	COALESCE(is_app, FALSE) AS is_app, COALESCE(app_template_id, '') AS app_template_id,
-	COALESCE(local_path, '') AS local_path, COALESCE(git_provider, 'github') AS git_provider,
-	COALESCE(git_owner, '') AS git_owner, COALESCE(git_repo, '') AS git_repo,
-	COALESCE(git_branch, 'main') AS git_branch, COALESCE(git_url, '') AS git_url,
-	COALESCE(status, 'ready') AS status,
-	COALESCE(default_rollback_strategy, 'snapshot') AS default_rollback_strategy,
-	rollback_window, snapshot_size_bytes, capacity_measured_at,
-	created_at, updated_at
-`
-
 type ProjectRepo struct {
-	db *sqlx.DB
+	q *store.Queries
 }
 
 func NewProjectRepo(db *sql.DB, _ ...any) *ProjectRepo {
-	return &ProjectRepo{db: sqlx.NewDb(db, "pgx")}
+	return &ProjectRepo{q: store.New(db)}
 }
 
 func containsLikePattern(term string) string {
@@ -39,98 +25,136 @@ func containsLikePattern(term string) string {
 	return "%" + escaped + "%"
 }
 
-func (r *ProjectRepo) ListByOrganization(_ context.Context, organizationID string, search string, limit, offset int) ([]ProjectConfig, int, error) {
-	var total int
-	var err error
-	var projects []ProjectConfig
-	search = strings.TrimSpace(search)
-	pattern := containsLikePattern(search)
-
-	if organizationID == "none" {
-		if err = r.db.Get(&total, `SELECT COUNT(*) FROM projects WHERE organization_id IS NULL AND ($1 = '' OR name ILIKE $2 OR slug ILIKE $2 OR description ILIKE $2)`, search, pattern); err != nil {
-			return nil, 0, err
-		}
-		err = r.db.Select(&projects, `SELECT `+projectSelectFields+` FROM projects WHERE organization_id IS NULL AND ($1 = '' OR name ILIKE $2 OR slug ILIKE $2 OR description ILIKE $2) ORDER BY created_at DESC LIMIT $3 OFFSET $4`, search, pattern, limit, offset)
-	} else {
-		if err = r.db.Get(&total, `SELECT COUNT(*) FROM projects WHERE organization_id = $1 AND ($2 = '' OR name ILIKE $3 OR slug ILIKE $3 OR description ILIKE $3)`, organizationID, search, pattern); err != nil {
-			return nil, 0, err
-		}
-		err = r.db.Select(&projects, `SELECT `+projectSelectFields+` FROM projects WHERE organization_id = $1 AND ($2 = '' OR name ILIKE $3 OR slug ILIKE $3 OR description ILIKE $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5`, organizationID, search, pattern, limit, offset)
+func toProjectConfig(row store.GetProjectRow) ProjectConfig {
+	p := ProjectConfig{
+		ID: row.ID, OrganizationID: row.OrganizationID, ServerID: row.ServerID,
+		Name: row.Name, Slug: row.Slug, Description: row.Description,
+		IsApp: row.IsApp, AppTemplateID: row.AppTemplateID, LocalPath: row.LocalPath,
+		GitProvider: row.GitProvider, GitOwner: row.GitOwner, GitRepo: row.GitRepo,
+		GitBranch: row.GitBranch, GitURL: row.GitUrl, Status: row.Status,
+		DefaultRollbackStrategy: row.DefaultRollbackStrategy,
+		CreatedAt:               row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
-
-	if err != nil {
-		return nil, 0, err
+	if row.RollbackWindow.Valid {
+		w := int(row.RollbackWindow.Int32)
+		p.RollbackWindow = &w
 	}
-	if projects == nil {
-		projects = make([]ProjectConfig, 0)
+	if row.SnapshotSizeBytes.Valid {
+		s := row.SnapshotSizeBytes.Int64
+		p.SnapshotSizeBytes = &s
 	}
-	return projects, total, nil
+	if row.CapacityMeasuredAt.Valid {
+		t := row.CapacityMeasuredAt.Time
+		p.CapacityMeasuredAt = &t
+	}
+	return p
 }
 
-func (r *ProjectRepo) ListAll(_ context.Context, search string, limit, offset int) ([]ProjectConfig, int, error) {
-	var total int
-	var err error
-	var projects []ProjectConfig
+func (r *ProjectRepo) ListByOrganization(ctx context.Context, organizationID string, search string, limit, offset int) ([]ProjectConfig, int, error) {
 	search = strings.TrimSpace(search)
 	pattern := containsLikePattern(search)
-
-	if err = r.db.Get(&total, `SELECT COUNT(*) FROM projects WHERE ($1 = '' OR name ILIKE $2 OR slug ILIKE $2 OR description ILIKE $2)`, search, pattern); err != nil {
-		return nil, 0, err
+	projects := make([]ProjectConfig, 0)
+	if organizationID == "none" {
+		total, err := r.q.CountProjectsWithoutOrganization(ctx, store.CountProjectsWithoutOrganizationParams{Column1: search, Column2: pattern})
+		if err != nil {
+			return nil, 0, err
+		}
+		rows, err := r.q.ListProjectsWithoutOrganization(ctx, store.ListProjectsWithoutOrganizationParams{Column1: search, Column2: pattern, Limit: int32(limit), Offset: int32(offset)})
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, row := range rows {
+			projects = append(projects, toProjectConfig(store.GetProjectRow(row)))
+		}
+		return projects, int(total), nil
 	}
-	err = r.db.Select(&projects, `SELECT `+projectSelectFields+` FROM projects WHERE ($1 = '' OR name ILIKE $2 OR slug ILIKE $2 OR description ILIKE $2) ORDER BY created_at DESC LIMIT $3 OFFSET $4`, search, pattern, limit, offset)
-
+	total, err := r.q.CountProjectsByOrganization(ctx, store.CountProjectsByOrganizationParams{OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""}, Column2: search, Column3: pattern})
 	if err != nil {
 		return nil, 0, err
 	}
-	if projects == nil {
-		projects = make([]ProjectConfig, 0)
+	rows, err := r.q.ListProjectsByOrganization(ctx, store.ListProjectsByOrganizationParams{OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""}, Column2: search, Column3: pattern, Limit: int32(limit), Offset: int32(offset)})
+	if err != nil {
+		return nil, 0, err
 	}
-	return projects, total, nil
+	for _, row := range rows {
+		projects = append(projects, toProjectConfig(store.GetProjectRow(row)))
+	}
+	return projects, int(total), nil
+}
+
+func (r *ProjectRepo) ListAll(ctx context.Context, search string, limit, offset int) ([]ProjectConfig, int, error) {
+	search = strings.TrimSpace(search)
+	pattern := containsLikePattern(search)
+
+	total, err := r.q.CountAllProjects(ctx, store.CountAllProjectsParams{
+		Column1: search,
+		Column2: pattern,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := r.q.ListAllProjects(ctx, store.ListAllProjectsParams{
+		Column1: search,
+		Column2: pattern,
+		Limit:   int32(limit),
+		Offset:  int32(offset),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	projects := make([]ProjectConfig, 0, len(rows))
+	for _, row := range rows {
+		projects = append(projects, toProjectConfig(store.GetProjectRow(row)))
+	}
+	return projects, int(total), nil
 }
 
 func (r *ProjectRepo) CountByUser(ctx context.Context, userID string) (int, error) {
-	var total int
-	query := `
-		SELECT COUNT(p.id) 
-		FROM projects p 
-		INNER JOIN organization_members om ON p.organization_id = om.organization_id 
-		WHERE om.user_id = $1`
-	err := r.db.GetContext(ctx, &total, query, userID)
-	return total, err
+	total, err := r.q.CountProjectsByUser(ctx, sql.NullString{String: userID, Valid: true})
+	return int(total), err
 }
 
-func (r *ProjectRepo) SearchIDsByName(_ context.Context, term string, limit int) ([]string, error) {
+func (r *ProjectRepo) SearchIDsByName(ctx context.Context, term string, limit int) ([]string, error) {
 	if limit <= 0 {
 		limit = 200
 	}
-	pattern := containsLikePattern(term)
-	ids := make([]string, 0)
-	err := r.db.Select(&ids, `SELECT id FROM projects WHERE name ILIKE $1 OR slug ILIKE $1 LIMIT $2`, pattern, limit)
+	ids, err := r.q.SearchProjectIDsByName(ctx, store.SearchProjectIDsByNameParams{
+		Column1: containsLikePattern(term),
+		Limit:   int32(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("search project ids by name: %w", err)
+	}
+	if ids == nil {
+		return make([]string, 0), nil
 	}
 	return ids, nil
 }
 
-func (r *ProjectRepo) Get(_ context.Context, id string) (*ProjectConfig, error) {
-	var p ProjectConfig
-	err := r.db.Get(&p, `SELECT `+projectSelectFields+` FROM projects WHERE id = $1`, id)
+func (r *ProjectRepo) Get(ctx context.Context, id string) (*ProjectConfig, error) {
+	row, err := r.q.GetProject(ctx, id)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	p := toProjectConfig(row)
 	return &p, nil
 }
 
-func (r *ProjectRepo) GetByOrganization(_ context.Context, id, organizationID string) (*ProjectConfig, error) {
-	var p ProjectConfig
+func (r *ProjectRepo) GetByOrganization(ctx context.Context, id, organizationID string) (*ProjectConfig, error) {
+	var row store.GetProjectRow
 	var err error
 	if organizationID == "none" {
-		err = r.db.Get(&p, `SELECT `+projectSelectFields+` FROM projects WHERE id = $1 AND organization_id IS NULL`, id)
+		r2, e := r.q.GetProjectWithoutOrganization(ctx, id)
+		row, err = store.GetProjectRow(r2), e
 	} else {
-		err = r.db.Get(&p, `SELECT `+projectSelectFields+` FROM projects WHERE id = $1 AND organization_id = $2`, id, organizationID)
+		r2, e := r.q.GetProjectByOrganization(ctx, store.GetProjectByOrganizationParams{
+			ID:             id,
+			OrganizationID: sql.NullString{String: organizationID, Valid: organizationID != ""},
+		})
+		row, err = store.GetProjectRow(r2), e
 	}
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -138,6 +162,7 @@ func (r *ProjectRepo) GetByOrganization(_ context.Context, id, organizationID st
 	if err != nil {
 		return nil, err
 	}
+	p := toProjectConfig(row)
 	return &p, nil
 }
 
@@ -145,20 +170,8 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 	if p.ID == "" {
 		p.ID = uuid.NewString()
 	}
-	if p.AppID == "" {
-		p.AppID = p.ID
-	}
 	if p.Slug == "" {
 		p.Slug = strings.ToLower(strings.ReplaceAll(p.Name, " ", "-"))
-	}
-	if p.EnvironmentName == "" {
-		p.EnvironmentName = DefaultEnvironmentName
-	}
-	if p.EnvironmentSlug == "" {
-		p.EnvironmentSlug = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(p.EnvironmentName), " ", "-"))
-	}
-	if p.EnvironmentType == "" {
-		p.EnvironmentType = DefaultEnvironmentType
 	}
 	if p.Status == "" {
 		p.Status = DefaultProjectStatus
@@ -174,81 +187,78 @@ func (r *ProjectRepo) Create(ctx context.Context, p *ProjectConfig) error {
 	p.CreatedAt = now
 	p.UpdatedAt = now
 
-	var serverID any
-	if p.ServerID != "" {
-		serverID = p.ServerID
-	}
-	var orgID any
-	if p.OrganizationID != "" {
-		orgID = p.OrganizationID
-	} else {
-		var fallbackOrg string
-		if err := r.db.QueryRowContext(ctx, `SELECT id FROM organizations ORDER BY created_at ASC LIMIT 1`).Scan(&fallbackOrg); err == nil && fallbackOrg != "" {
+	orgID := p.OrganizationID
+	if orgID == "none" {
+		orgID = ""
+		p.OrganizationID = ""
+	} else if orgID == "" {
+		if fallbackOrg, err := r.q.GetFallbackOrganizationID(ctx); err == nil && fallbackOrg != "" {
 			orgID = fallbackOrg
 			p.OrganizationID = fallbackOrg
 		}
 	}
 
-	_, _ = r.db.Exec(
-		`INSERT INTO project_apps (id, organization_id, name, slug, git_provider, git_owner, git_repo, git_url, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
-		p.AppID, orgID, p.Name, p.Slug, p.GitProvider, p.GitOwner, p.GitRepo, p.GitURL, p.CreatedAt, p.UpdatedAt,
-	)
-
-	_, err := r.db.Exec(
-		`INSERT INTO projects (
-			id, app_id, organization_id, server_id, name, slug, description,
-			environment_name, environment_slug, environment_type, is_app, app_template_id,
-			local_path, git_provider, git_owner, git_repo, git_branch, git_url,
-			status, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
-		p.ID, p.AppID, orgID, serverID, p.Name, p.Slug, p.Description,
-		p.EnvironmentName, p.EnvironmentSlug, p.EnvironmentType, p.IsApp, p.AppTemplateID,
-		p.LocalPath, p.GitProvider, p.GitOwner, p.GitRepo, p.GitBranch, p.GitURL,
-		p.Status, p.CreatedAt, p.UpdatedAt,
-	)
+	err := r.q.CreateProject(ctx, store.CreateProjectParams{
+		ID: p.ID, OrganizationID: sql.NullString{String: orgID, Valid: orgID != ""}, ServerID: sql.NullString{String: p.ServerID, Valid: p.ServerID != ""},
+		Name: p.Name, Slug: p.Slug, Description: p.Description,
+		IsApp: p.IsApp, AppTemplateID: p.AppTemplateID, LocalPath: p.LocalPath,
+		GitProvider: p.GitProvider, GitOwner: p.GitOwner, GitRepo: p.GitRepo,
+		GitBranch: p.GitBranch, GitUrl: p.GitURL, Status: p.Status,
+		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+	})
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx,
-		`INSERT INTO environments (id, project_id, name, is_default, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.NewString(), p.ID, "production", true, now, now,
-	)
-	return err
+	return r.q.CreateProjectDefaultEnvironment(ctx, store.CreateProjectDefaultEnvironmentParams{
+		ID: uuid.NewString(), ProjectID: p.ID, Name: "production", IsDefault: true, CreatedAt: now, UpdatedAt: now,
+	})
 }
 
 func (r *ProjectRepo) SetServer(ctx context.Context, projectID, serverID string) error {
-	var value any
-	if serverID != "" {
-		value = serverID
-	}
-	_, err := r.db.ExecContext(ctx, `UPDATE projects SET server_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, value, projectID)
-	return err
+	return r.q.SetProjectServer(ctx, store.SetProjectServerParams{
+		ServerID: sql.NullString{String: serverID, Valid: serverID != ""},
+		ID:       projectID,
+	})
 }
 
-func (r *ProjectRepo) Delete(_ context.Context, id string) error {
-	_, err := r.db.Exec(`DELETE FROM projects WHERE id = $1`, id)
-	return err
+func (r *ProjectRepo) Delete(ctx context.Context, id string) error {
+	return r.q.DeleteProject(ctx, id)
 }
 
 func (r *ProjectRepo) UpdateRollbackSettings(ctx context.Context, projectID string, strategy *string, window *int) error {
 	now := time.Now().UTC()
 	if strategy != nil && window != nil {
-		_, err := r.db.ExecContext(ctx, `UPDATE projects SET default_rollback_strategy = $1, rollback_window = $2, updated_at = $3 WHERE id = $4`, *strategy, *window, now, projectID)
-		return err
+		return r.q.UpdateProjectRollbackSettings(ctx, store.UpdateProjectRollbackSettingsParams{
+			DefaultRollbackStrategy: *strategy,
+			RollbackWindow:          sql.NullInt32{Int32: int32(*window), Valid: true},
+			UpdatedAt:               now,
+			ID:                      projectID,
+		})
 	} else if strategy != nil && window == nil {
-		_, err := r.db.ExecContext(ctx, `UPDATE projects SET default_rollback_strategy = $1, rollback_window = NULL, updated_at = $2 WHERE id = $3`, *strategy, now, projectID)
-		return err
+		return r.q.UpdateProjectRollbackStrategyClearWindow(ctx, store.UpdateProjectRollbackStrategyClearWindowParams{
+			DefaultRollbackStrategy: *strategy,
+			UpdatedAt:               now,
+			ID:                      projectID,
+		})
 	} else if strategy == nil && window != nil {
-		_, err := r.db.ExecContext(ctx, `UPDATE projects SET rollback_window = $1, updated_at = $2 WHERE id = $3`, *window, now, projectID)
-		return err
+		return r.q.UpdateProjectRollbackWindow(ctx, store.UpdateProjectRollbackWindowParams{
+			RollbackWindow: sql.NullInt32{Int32: int32(*window), Valid: true},
+			UpdatedAt:      now,
+			ID:             projectID,
+		})
 	}
-	_, err := r.db.ExecContext(ctx, `UPDATE projects SET rollback_window = NULL, updated_at = $1 WHERE id = $2`, now, projectID)
-	return err
+	return r.q.ClearProjectRollbackWindow(ctx, store.ClearProjectRollbackWindowParams{
+		UpdatedAt: now,
+		ID:        projectID,
+	})
 }
 
 func (r *ProjectRepo) UpdateCapacityMeasurement(ctx context.Context, projectID string, snapshotSizeBytes int64) error {
 	now := time.Now().UTC()
-	_, err := r.db.ExecContext(ctx, `UPDATE projects SET snapshot_size_bytes = $1, capacity_measured_at = $2, updated_at = $3 WHERE id = $4`, snapshotSizeBytes, now, now, projectID)
-	return err
+	return r.q.UpdateProjectCapacityMeasurement(ctx, store.UpdateProjectCapacityMeasurementParams{
+		SnapshotSizeBytes:  sql.NullInt64{Int64: snapshotSizeBytes, Valid: true},
+		CapacityMeasuredAt: sql.NullTime{Time: now, Valid: true},
+		UpdatedAt:          now,
+		ID:                 projectID,
+	})
 }

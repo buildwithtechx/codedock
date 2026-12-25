@@ -15,6 +15,7 @@ type ComposeStackStore interface {
 	Save(context.Context, *ComposeStack, int) error
 	Claim(context.Context, string, string, int) error
 	Observe(context.Context, string, string, string, string) error
+	ObserveRevision(context.Context, string, int, string, string, string) error
 	Recover(context.Context) error
 }
 

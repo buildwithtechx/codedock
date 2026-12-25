@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 func TestVaultKeyOverrideSkipsKeyFile(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 
 	"github.com/docker/docker/client"
 
-	"codedock/backend/internal/app"
-	cdkdb "codedock/backend/internal/db"
+	"codedock/backend/bootstrap"
+	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/vault"
 )
@@ -29,7 +29,7 @@ func TestCodedockBackendInitialization(t *testing.T) {
 
 	dockerClient, _ := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 
-	server, err := app.New(app.Config{
+	server, err := bootstrap.New(bootstrap.Config{
 		DB:           db,
 		Vault:        vlt,
 		DockerClient: dockerClient,

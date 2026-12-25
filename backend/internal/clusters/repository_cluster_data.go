@@ -5,19 +5,21 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/jmoiron/sqlx"
 	"strings"
 	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type ClusterDataRepo struct {
-	db    *sqlx.DB
-	vault Vault
+	queries *store.Queries
+	vault   Vault
 }
 
 func NewClusterDataRepo(db *sql.DB, vault Vault) *ClusterDataRepo {
-	return &ClusterDataRepo{sqlx.NewDb(db, "pgx"), vault}
+	return &ClusterDataRepo{queries: store.New(db), vault: vault}
 }
+
 func (r *ClusterDataRepo) Create(ctx context.Context, plan *ClusterDataPlan) error {
 	data, err := json.Marshal(plan)
 	if err != nil {
@@ -27,26 +29,52 @@ func (r *ClusterDataRepo) Create(ctx context.Context, plan *ClusterDataPlan) err
 	if err != nil {
 		return err
 	}
-	var organization string
-	if err := r.db.GetContext(ctx, &organization, `SELECT organization_id FROM clusters WHERE id=$1 AND project_id=$2`, plan.Record.ClusterID, plan.Record.ProjectID); err != nil {
+	organization, err := r.queries.GetClusterOrganizationID(ctx, store.GetClusterOrganizationIDParams{
+		ID:        plan.Record.ClusterID,
+		ProjectID: plan.Record.ProjectID,
+	})
+	if err != nil {
 		return fmt.Errorf("validate database cluster ownership: %w", err)
 	}
 	secret, err := r.vault.Encrypt(plan.Password)
 	if err != nil {
 		return err
 	}
-	port, username, database := 6379, "default", "0"
+	port, username, database := int32(6379), "default", "0"
 	if plan.Record.Spec.Engine == "postgres" {
 		port, username, database = 5432, "app", "app"
 	}
 	_, version, _ := strings.Cut(plan.Record.Spec.Image, ":")
-	_, err = r.db.ExecContext(ctx, `INSERT INTO cluster_databases(id,organization_id,cluster_id,project_id,name,engine,version,port,username,database_name,secret_encrypted,encrypted_config,status,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'REVIEWED',$13)`, plan.Record.ID, organization, plan.Record.ClusterID, plan.Record.ProjectID, plan.Record.Spec.Name, plan.Record.Spec.Engine, version, port, username, database, secret, encrypted, time.Now().UTC().Format(time.RFC3339Nano))
-	return err
+	return r.queries.CreateClusterDatabase(ctx, store.CreateClusterDatabaseParams{
+		ID:              plan.Record.ID,
+		OrganizationID:  organization,
+		ClusterID:       sql.NullString{String: plan.Record.ClusterID, Valid: plan.Record.ClusterID != ""},
+		ProjectID:       plan.Record.ProjectID,
+		Name:            plan.Record.Spec.Name,
+		Engine:          plan.Record.Spec.Engine,
+		Version:         version,
+		Port:            port,
+		Username:        username,
+		DatabaseName:    database,
+		SecretEncrypted: secret,
+		EncryptedConfig: encrypted,
+		UpdatedAt:       time.Now().UTC(),
+	})
 }
+
 func (r *ClusterDataRepo) Get(ctx context.Context, id string) (*ClusterDataPlan, error) {
-	var record ClusterData
-	if err := r.db.GetContext(ctx, &record, `SELECT id,cluster_id,project_id,encrypted_config,status,error,updated_at FROM cluster_databases WHERE id=$1 AND encrypted_config!=''`, id); err != nil {
+	row, err := r.queries.GetClusterDatabaseByID(ctx, id)
+	if err != nil {
 		return nil, err
+	}
+	record := ClusterData{
+		ID:        row.ID,
+		ClusterID: row.ClusterID.String,
+		ProjectID: row.ProjectID,
+		Config:    row.EncryptedConfig,
+		Status:    row.Status,
+		Error:     row.Error,
+		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 	data, err := r.vault.Decrypt(record.Config)
 	if err != nil {
@@ -60,12 +88,13 @@ func (r *ClusterDataRepo) Get(ctx context.Context, id string) (*ClusterDataPlan,
 	plan.Record = record
 	return &plan, nil
 }
+
 func (r *ClusterDataRepo) List(ctx context.Context, cluster string) ([]ClusterData, error) {
-	ids := []string{}
-	if err := r.db.SelectContext(ctx, &ids, `SELECT id FROM cluster_databases WHERE cluster_id=$1 ORDER BY updated_at DESC`, cluster); err != nil {
+	ids, err := r.queries.ListClusterDatabaseIDsByCluster(ctx, sql.NullString{String: cluster, Valid: cluster != ""})
+	if err != nil {
 		return nil, err
 	}
-	result := []ClusterData{}
+	result := make([]ClusterData, 0, len(ids))
 	for _, id := range ids {
 		plan, err := r.Get(ctx, id)
 		if err != nil {
@@ -77,11 +106,11 @@ func (r *ClusterDataRepo) List(ctx context.Context, cluster string) ([]ClusterDa
 }
 
 func (r *ClusterDataRepo) ListByProject(ctx context.Context, project string) ([]ClusterData, error) {
-	ids := []string{}
-	if err := r.db.SelectContext(ctx, &ids, `SELECT id FROM cluster_databases WHERE project_id=$1 ORDER BY updated_at DESC`, project); err != nil {
+	ids, err := r.queries.ListClusterDatabaseIDsByProject(ctx, project)
+	if err != nil {
 		return nil, err
 	}
-	result := []ClusterData{}
+	result := make([]ClusterData, 0, len(ids))
 	for _, id := range ids {
 		plan, err := r.Get(ctx, id)
 		if err != nil {
@@ -91,12 +120,14 @@ func (r *ClusterDataRepo) ListByProject(ctx context.Context, project string) ([]
 	}
 	return result, nil
 }
+
 func (r *ClusterDataRepo) Observe(ctx context.Context, id, status, message string) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE cluster_databases SET status=$1,error=$2,updated_at=$3 WHERE id=$4`, status, message, time.Now().UTC().Format(time.RFC3339Nano), id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.queries.ObserveClusterDatabase(ctx, store.ObserveClusterDatabaseParams{
+		ID:        id,
+		Status:    status,
+		Error:     message,
+		UpdatedAt: time.Now().UTC(),
+	})
 	if err != nil {
 		return err
 	}
@@ -107,11 +138,7 @@ func (r *ClusterDataRepo) Observe(ctx context.Context, id, status, message strin
 }
 
 func (r *ClusterDataRepo) Delete(ctx context.Context, id string) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM cluster_databases WHERE id=$1`, id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.queries.DeleteClusterDatabase(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -120,7 +147,7 @@ func (r *ClusterDataRepo) Delete(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
 func (r *ClusterDataRepo) Recover(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE cluster_databases SET status='INTERRUPTED',error='Daemon restarted; review recovery to reconcile owned resources and retained storage' WHERE status='APPLYING'`)
-	return err
+	return r.queries.RecoverApplyingClusterDatabases(ctx)
 }

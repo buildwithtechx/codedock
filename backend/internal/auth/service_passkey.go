@@ -13,8 +13,8 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/audit"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/users"
 )
 

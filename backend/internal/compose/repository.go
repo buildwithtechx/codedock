@@ -6,35 +6,64 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type ComposeStackRepo struct {
-	db    *sqlx.DB
+	q     *store.Queries
 	vault Vault
 }
 
 func NewComposeStackRepo(db *sql.DB, vault Vault) *ComposeStackRepo {
-	return &ComposeStackRepo{db: sqlx.NewDb(db, "pgx"), vault: vault}
+	return &ComposeStackRepo{q: store.New(db), vault: vault}
 }
 
 func (r *ComposeStackRepo) List(ctx context.Context, projectID string) ([]ComposeStack, error) {
-	stacks := []ComposeStack{}
-	err := r.db.SelectContext(ctx, &stacks, `SELECT id, project_id, environment_id, name, revision, status, error, results, updated_at FROM compose_stacks WHERE project_id = $1 ORDER BY name`, projectID)
-	return stacks, err
+	rows, err := r.q.ListComposeStacks(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	stacks := make([]ComposeStack, 0, len(rows))
+	for _, row := range rows {
+		stacks = append(stacks, ComposeStack{
+			ID:            row.ID,
+			ProjectID:     row.ProjectID,
+			EnvironmentID: row.EnvironmentID,
+			Name:          row.Name,
+			Revision:      int(row.Revision),
+			Status:        row.Status,
+			Error:         row.Error,
+			Results:       row.Results,
+			UpdatedAt:     row.UpdatedAt,
+		})
+	}
+	return stacks, nil
 }
 
 func (r *ComposeStackRepo) Get(ctx context.Context, projectID, id string) (*ComposeStack, error) {
-	var stack ComposeStack
-	if err := r.db.GetContext(ctx, &stack, `SELECT * FROM compose_stacks WHERE project_id = $1 AND id = $2`, projectID, id); err != nil {
+	row, err := r.q.GetComposeStack(ctx, store.GetComposeStackParams{
+		ProjectID: projectID,
+		ID:        id,
+	})
+	if err != nil {
 		return nil, fmt.Errorf("load stack: %w", err)
 	}
-	config, err := r.vault.Decrypt(stack.Config)
+	config, err := r.vault.Decrypt(row.EncryptedConfig)
 	if err != nil {
 		return nil, fmt.Errorf("decrypt stack: %w", err)
 	}
-	stack.Config = config
-	return &stack, nil
+	return &ComposeStack{
+		ID:            row.ID,
+		ProjectID:     row.ProjectID,
+		EnvironmentID: row.EnvironmentID,
+		Name:          row.Name,
+		Revision:      int(row.Revision),
+		Status:        row.Status,
+		Error:         row.Error,
+		Results:       row.Results,
+		UpdatedAt:     row.UpdatedAt,
+		Config:        config,
+	}, nil
 }
 
 func (r *ComposeStackRepo) Save(ctx context.Context, stack *ComposeStack, previousRevision int) error {
@@ -44,18 +73,29 @@ func (r *ComposeStackRepo) Save(ctx context.Context, stack *ComposeStack, previo
 	}
 	stack.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	stack.Revision = previousRevision + 1
-	var result sql.Result
+	var affected int64
 	if previousRevision == 0 {
-		result, err = r.db.ExecContext(ctx, `INSERT INTO compose_stacks(id,project_id,environment_id,name,encrypted_config,revision,updated_at) VALUES($1,$2,$3,$4,$5,1,$6)`, stack.ID, stack.ProjectID, stack.EnvironmentID, stack.Name, encrypted, stack.UpdatedAt)
+		affected, err = r.q.CreateComposeStack(ctx, store.CreateComposeStackParams{
+			ID:              stack.ID,
+			ProjectID:       stack.ProjectID,
+			EnvironmentID:   stack.EnvironmentID,
+			Name:            stack.Name,
+			EncryptedConfig: encrypted,
+			UpdatedAt:       stack.UpdatedAt,
+		})
 	} else {
-		result, err = r.db.ExecContext(ctx, `UPDATE compose_stacks SET name=$1, encrypted_config=$2, revision=revision+1, updated_at=$3, status='saved', error='' WHERE id=$4 AND project_id=$5 AND environment_id=$6 AND revision=$7 AND status NOT IN ('PREPARING','BUILDING','STARTING','READINESS')`, stack.Name, encrypted, stack.UpdatedAt, stack.ID, stack.ProjectID, stack.EnvironmentID, previousRevision)
+		affected, err = r.q.UpdateComposeStack(ctx, store.UpdateComposeStackParams{
+			Name:            stack.Name,
+			EncryptedConfig: encrypted,
+			UpdatedAt:       stack.UpdatedAt,
+			ID:              stack.ID,
+			ProjectID:       stack.ProjectID,
+			EnvironmentID:   stack.EnvironmentID,
+			Revision:        int32(previousRevision),
+		})
 	}
 	if err != nil {
 		return fmt.Errorf("save stack: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if affected != 1 {
 		return fmt.Errorf("stack changed or is deploying; reload and review again")
@@ -64,11 +104,12 @@ func (r *ComposeStackRepo) Save(ctx context.Context, stack *ComposeStack, previo
 }
 
 func (r *ComposeStackRepo) Claim(ctx context.Context, projectID, id string, revision int) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE compose_stacks SET status='PREPARING', error='', updated_at=$1 WHERE project_id=$2 AND id=$3 AND revision=$4 AND status NOT IN ('PREPARING','BUILDING','STARTING','READINESS')`, time.Now().UTC().Format(time.RFC3339Nano), projectID, id, revision)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
+	affected, err := r.q.ClaimComposeStack(ctx, store.ClaimComposeStackParams{
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ProjectID: projectID,
+		ID:        id,
+		Revision:  int32(revision),
+	})
 	if err != nil {
 		return err
 	}
@@ -79,11 +120,33 @@ func (r *ComposeStackRepo) Claim(ctx context.Context, projectID, id string, revi
 }
 
 func (r *ComposeStackRepo) Observe(ctx context.Context, id, status, message, results string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE compose_stacks SET status=$1, error=$2, results=$3, updated_at=$4 WHERE id=$5`, status, message, results, time.Now().UTC().Format(time.RFC3339Nano), id)
-	return err
+	return r.q.ObserveComposeStack(ctx, store.ObserveComposeStackParams{
+		Status:    status,
+		Error:     message,
+		Results:   results,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ID:        id,
+	})
+}
+
+func (r *ComposeStackRepo) ObserveRevision(ctx context.Context, id string, revision int, status, message, results string) error {
+	affected, err := r.q.ObserveComposeStackAtRevision(ctx, store.ObserveComposeStackAtRevisionParams{
+		Status:    status,
+		Error:     message,
+		Results:   results,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		ID:        id,
+		Revision:  int32(revision),
+	})
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return fmt.Errorf("stack observation rejected: stale revision or terminal state")
+	}
+	return nil
 }
 
 func (r *ComposeStackRepo) Recover(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE compose_stacks SET status='INTERRUPTED', error='Daemon restarted during deployment. Inspect service states before retrying; activation may be partial.' WHERE status IN ('PREPARING','BUILDING','STARTING','READINESS')`)
-	return err
+	return r.q.RecoverInterruptedComposeStacks(ctx, time.Now().UTC().Format(time.RFC3339Nano))
 }

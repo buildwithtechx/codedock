@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/version"
 )
 
@@ -73,15 +73,15 @@ func GetPrompt(name string, args map[string]string) (map[string]any, bool) {
 		"deploy-from-git": fmt.Sprintf("Deploy a Git-hosted application (repo=%q, branch=%q):\n"+
 			"1. Check Git providers with `get_git_status` and list repos with `get_git_repos`.\n"+
 			"2. Create or select a project (`get_projects` / `post_projects`) and environment (`get_projects_by_id_environments`).\n"+
-			"3. Create the service (`post_environments_by_id_apps`) and trigger deployment (`post_services_by_serviceId_deploy`).\n"+
+			"3. Create the service (`post_environments_by_id_services`) and trigger deployment (`post_services_by_serviceId_deploy`).\n"+
 			"4. Poll `get_deployments_by_id` and `get_deployments_by_id_logs` until READY.", args["repo"], args["branch"]),
 		"install-catalog-app": fmt.Sprintf("Install one-click catalog app %q:\n"+
 			"1. Call `get_one_click` to list templates and `get_one_click_by_id` to inspect variables.\n"+
 			"2. Call `post_one_click_review` then `post_one_click_deploy` with target projectId and environment variables.", args["app"]),
 		"diagnose-and-fix-issues": "Diagnose platform issues:\n" +
 			"1. Call `get_attention` and `get_issues` to see all active outages, crash loops, or failed builds.\n" +
-			"2. For any failing deployment or service, call `get_deployments_by_id_logs` or `get_apps_by_id_runtime_logs`.\n" +
-			"3. Remediate by updating environment variables (`put_services_by_serviceId_variables_by_id`), restarting (`post_apps_by_id_restart`), or rolling back (`post_deployments_by_id_rollback`).",
+			"2. For any failing deployment or service, call `get_deployments_by_id_logs` or `get_services_by_id_runtime_logs`.\n" +
+			"3. Remediate by updating environment variables (`put_services_by_serviceId_variables_by_id`), restarting (`post_services_by_id_restart`), or rolling back (`post_deployments_by_id_rollback`).",
 		"backup-and-restore": "Backup and restore workflow:\n" +
 			"1. List destinations with `get_s3_destinations` / `get_sftp_destinations` and policies with `get_backups`.\n" +
 			"2. Trigger an on-demand backup with `post_backups_by_id_runs` and poll `get_operations_by_operationId`.\n" +

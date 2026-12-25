@@ -5,7 +5,6 @@ import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import type { ClusterNode, ComputeCluster } from '#/interfaces/clusters';
-import { ClusterScalingPanel } from './cluster-scaling-panel';
 
 interface ClusterEditorProps {
   initialCluster?: ComputeCluster | null;
@@ -98,8 +97,6 @@ export function ClusterEditor({ initialCluster, onSaved }: ClusterEditorProps) {
 
   return (
     <div className="space-y-6" data-testid="cluster-editor">
-      {cluster && <ClusterScalingPanel clusterId={cluster.id} />}
-
       <form
         onSubmit={handleSubmit}
         className="space-y-6 rounded-2xl border border-border/50 bg-card p-5 shadow-xs"

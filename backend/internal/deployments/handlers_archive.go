@@ -85,7 +85,10 @@ func (h *ArchiveHandler) DeployArchive(c echo.Context) error {
 	}
 	defer os.Remove(tmpPath)
 
-	serviceID := c.FormValue("serviceId")
+	serviceID := strings.TrimSpace(c.FormValue("serviceId"))
+	if serviceID == "" {
+		return utils.Error(c, http.StatusBadRequest, "serviceId is required")
+	}
 	result, err := h.archiveService.Deploy(c.Request().Context(), serviceID, projectID, tmpPath)
 	if err != nil {
 		return utils.Error(c, http.StatusBadRequest, err.Error())

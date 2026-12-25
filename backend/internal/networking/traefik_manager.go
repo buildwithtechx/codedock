@@ -17,7 +17,7 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 const (
@@ -69,7 +69,10 @@ func (m *TraefikManager) EnsureTraefikRunning(ctx context.Context) error {
 		}
 	}
 
-	if err == nil && existing.Config != nil && !equalStrings(existing.Config.Cmd, m.buildTraefikCmdArgs()) {
+	if err == nil && existing.Config != nil && ((existing.Config.Image != "" && existing.Config.Image != traefikImage()) ||
+		!equalStrings(existing.Config.Cmd, m.buildTraefikCmdArgs()) ||
+		(existing.Config.Labels["traefik.http.routers.traefik.entrypoints"] != "" &&
+			existing.Config.Labels["traefik.http.routers.traefik.entrypoints"] != "web")) {
 		if existing.State != nil && existing.State.Running {
 			if err := m.dockerClient.ContainerStop(ctx, TraefikContainerName, container.StopOptions{}); err != nil {
 				return fmt.Errorf("stop proxy to apply configuration: %w", err)
@@ -148,7 +151,7 @@ func (m *TraefikManager) createTraefikContainer(ctx context.Context) error {
 		},
 		Labels: map[string]string{
 			"traefik.enable": "true",
-			"traefik.http.routers.traefik.entrypoints":               "http",
+			"traefik.http.routers.traefik.entrypoints":               "web",
 			"traefik.http.routers.traefik.service":                   "api@internal",
 			"traefik.http.services.traefik.loadbalancer.server.port": "8080",
 		},

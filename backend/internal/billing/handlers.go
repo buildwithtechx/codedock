@@ -7,7 +7,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/utils"
 )
 

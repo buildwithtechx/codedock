@@ -58,11 +58,11 @@ func (s *Service) ApplyRestore(ctx context.Context, user, id, confirmation strin
 	if err != nil {
 		return err
 	}
-	return s.operations.Apply(ctx, id, user, confirmation, current.Snapshot, func(runCtx context.Context) error {
+	return s.operations.Apply(ctx, id, user, confirmation, current.Snapshot, func(runCtx context.Context, progress func(phase, log string) error) error {
 		if target.VolumeName != "" {
 			return s.manager.RestoreVolume(runCtx, target.RecordID, target.ServerID, target.VolumeName)
 		}
-		return s.manager.ApplyDatabaseRestore(runCtx, target.RecordID, target.DatabaseID)
+		return s.manager.ApplyDatabaseRestore(runCtx, target.RecordID, target.DatabaseID, progress)
 	})
 }
 

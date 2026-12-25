@@ -6,8 +6,8 @@ func RegisterRoutes(g *echo.Group, h *VolumeHandler) {
 	if h == nil {
 		return
 	}
-	g.GET("/apps/:id/volumes", h.List)
-	g.POST("/apps/:id/volumes", h.Create)
-	g.DELETE("/apps/:id/volumes/:volumeId", h.Delete)
-	g.POST("/apps/:id/volumes/:volumeId/empty", h.EmptyVolume)
+	g.GET("/services/:id/volumes", h.List)
+	g.POST("/services/:id/volumes", h.Create)
+	g.DELETE("/services/:id/volumes/:volumeId", h.Delete)
+	g.POST("/services/:id/volumes/:volumeId/empty", h.EmptyVolume)
 }

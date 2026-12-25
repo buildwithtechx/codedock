@@ -18,6 +18,12 @@ type CloudSupportMessageRecord struct {
 	TicketID  string
 	Author    CloudSupportAuthor
 	Body      string
+	Kind      string
+	Resolve   bool
+	Attempts  int
+	LeaseID   string
+	LastError string
+	Delivered *time.Time
 	CreatedAt time.Time
 }
 

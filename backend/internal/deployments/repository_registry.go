@@ -6,16 +6,17 @@ import (
 	"errors"
 	"time"
 
+	"codedock/backend/internal/store"
+
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
 )
 
 type postgresRegistryRepository struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewRegistryRepository(db *sql.DB) RegistryRepository {
-	return &postgresRegistryRepository{db: sqlx.NewDb(db, "pgx")}
+	return &postgresRegistryRepository{queries: store.New(db)}
 }
 
 func (r *postgresRegistryRepository) Create(ctx context.Context, registry *Registry) error {
@@ -26,41 +27,69 @@ func (r *postgresRegistryRepository) Create(ctx context.Context, registry *Regis
 	registry.CreatedAt = now
 	registry.UpdatedAt = now
 
-	query := `
-		INSERT INTO registries (id, project_id, name, registry_url, username, password_token, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`
-	_, err := r.db.ExecContext(ctx, query,
-		registry.ID, registry.ProjectID, registry.Name, registry.RegistryURL,
-		registry.Username, registry.PasswordToken, registry.CreatedAt, registry.UpdatedAt)
-	return err
+	return r.queries.CreateRegistry(ctx, store.CreateRegistryParams{
+		ID:            registry.ID,
+		ProjectID:     sql.NullString{String: registry.ProjectID, Valid: true},
+		Name:          registry.Name,
+		RegistryUrl:   registry.RegistryURL,
+		Username:      registry.Username,
+		PasswordToken: registry.PasswordToken,
+		CreatedAt:     registry.CreatedAt,
+		UpdatedAt:     registry.UpdatedAt,
+	})
 }
 
 func (r *postgresRegistryRepository) ListByProject(ctx context.Context, projectID string) ([]*Registry, error) {
-	var registries []*Registry
-	query := `SELECT id, project_id, name, registry_url, username, password_token, created_at, updated_at FROM registries WHERE project_id = $1 ORDER BY created_at DESC`
-	err := r.db.SelectContext(ctx, &registries, query, projectID)
+	rows, err := r.queries.ListRegistriesByProject(ctx, sql.NullString{String: projectID, Valid: true})
 	if err != nil {
 		return nil, err
 	}
-	if registries == nil {
-		registries = make([]*Registry, 0)
+	registries := make([]*Registry, 0, len(rows))
+	for _, row := range rows {
+		registries = append(registries, &Registry{
+			ID:            row.ID,
+			ProjectID:     row.ProjectID.String,
+			Name:          row.Name,
+			RegistryURL:   row.RegistryUrl,
+			Username:      row.Username,
+			PasswordToken: row.PasswordToken,
+			CreatedAt:     row.CreatedAt,
+			UpdatedAt:     row.UpdatedAt,
+		})
 	}
 	return registries, nil
 }
 
 func (r *postgresRegistryRepository) Get(ctx context.Context, id string) (*Registry, error) {
-	var registry Registry
-	query := `SELECT id, project_id, name, registry_url, username, password_token, created_at, updated_at FROM registries WHERE id = $1`
-	err := r.db.GetContext(ctx, &registry, query, id)
+	row, err := r.queries.GetRegistryByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrRegistryNotFound
 	}
-	return &registry, err
+	if err != nil {
+		return nil, err
+	}
+	return &Registry{
+		ID:            row.ID,
+		ProjectID:     row.ProjectID.String,
+		Name:          row.Name,
+		RegistryURL:   row.RegistryUrl,
+		Username:      row.Username,
+		PasswordToken: row.PasswordToken,
+		CreatedAt:     row.CreatedAt,
+		UpdatedAt:     row.UpdatedAt,
+	}, nil
 }
 
-func (r *postgresRegistryRepository) Delete(ctx context.Context, id string) error {
-	query := `DELETE FROM registries WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
+func (r *postgresRegistryRepository) Delete(ctx context.Context, projectID, id string) error {
+	affected, err := r.queries.DeleteRegistry(ctx, store.DeleteRegistryParams{
+		ID:        id,
+		ProjectID: sql.NullString{String: projectID, Valid: true},
+	})
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrRegistryNotFound
+	}
+	return nil
 }

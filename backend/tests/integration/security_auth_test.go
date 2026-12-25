@@ -9,9 +9,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"codedock/backend/internal/app"
+	"codedock/backend/bootstrap"
+	cdkdb "codedock/backend/database"
 	authservices "codedock/backend/internal/auth"
-	cdkdb "codedock/backend/internal/db"
 	"codedock/backend/internal/servers"
 	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/users"
@@ -19,7 +19,7 @@ import (
 	"github.com/docker/docker/client"
 )
 
-func setupTestApp(t *testing.T) (*app.App, *sql.DB, string, string) {
+func setupTestApp(t *testing.T) (*bootstrap.App, *sql.DB, string, string) {
 	jwtSecret := "super-secure-integration-test-jwt-secret-32-chars!"
 	t.Setenv("CODEDOCK_JWT_SECRET", jwtSecret)
 
@@ -37,7 +37,7 @@ func setupTestApp(t *testing.T) (*app.App, *sql.DB, string, string) {
 
 	dockerClient, _ := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 
-	server, err := app.New(app.Config{
+	server, err := bootstrap.New(bootstrap.Config{
 		DB:           db,
 		Vault:        vlt,
 		DockerClient: dockerClient,

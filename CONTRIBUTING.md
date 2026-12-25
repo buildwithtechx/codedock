@@ -139,7 +139,7 @@ Two terminals needed — daemon + dashboard.
 ### Terminal 1: Go Daemon
 
 ```bash
-go run ./cmd/codedockd
+go run ./backend
 # API at http://localhost:8080
 ```
 
@@ -199,7 +199,7 @@ Open a PR on GitHub with `base: next` and `compare: feat/my-thing`.
 - Maintainers review promptly. Complex PRs take longer.
 - Address all feedback. Unresolved comments block merge.
 - Merge requires:
-  - `go build ./cmd/... ./internal/...` passes
+  - `(cd backend && go build ./...)` and `(cd cli && go build ./...)` pass
   - `npm run format:fix` + `tsc --noEmit` pass
   - Code review approval
 - PRs closed for inactivity (>7d), guideline violations, or being superseded.
@@ -226,7 +226,7 @@ tsc --noEmit
 - **No comments allowed.** Code must be self-explanatory.
 - JSON tags on every exported struct field.
 - Snake_case for file names, single-word package names.
-- Postgres via `pgx/v5/stdlib`. Set `CODEDOCK_DATABASE_URL` or the daemon provisions an embedded container. Migrations auto-run on startup in `cmd/codedockd/main.go`.
+- Postgres via `pgx/v5/stdlib`. Set `CODEDOCK_DATABASE_URL` or the daemon provisions an embedded container. Migrations auto-run on startup in `main.go`.
 
 ### Dashboard Conventions
 
@@ -257,7 +257,7 @@ tsc --noEmit
 # Stop daemon (Ctrl+C), then:
 docker rm -f codedock-postgres
 rm -rf data/postgres data/.vault_key
-go run ./cmd/codedockd
+go run ./backend
 ```
 
 Schema is recreated automatically.

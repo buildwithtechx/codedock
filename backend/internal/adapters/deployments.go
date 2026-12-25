@@ -8,7 +8,6 @@ import (
 
 	appsmod "codedock/backend/internal/apps"
 	"codedock/backend/internal/audit"
-	"codedock/backend/internal/deploy"
 	deploymentsmod "codedock/backend/internal/deployments"
 	"codedock/backend/internal/environments"
 	gitmod "codedock/backend/internal/git"
@@ -33,6 +32,7 @@ func (a *AppLookupAdapter) GetAppService(ctx context.Context, id string) (*deplo
 		Name:          app.Name,
 		RepositoryURL: app.RepositoryURL,
 		Branch:        app.Branch,
+		RootDirectory: app.RootDirectory,
 		ImageRef:      app.ImageRef,
 		ContainerID:   app.ContainerID,
 		Status:        string(app.Status),
@@ -62,7 +62,7 @@ func (p *ProjectLookupAdapter) Get(ctx context.Context, id string) (any, error) 
 }
 
 type DeployEngineAdapter struct {
-	Deployer   *deploy.Deployer
+	Deployer   *deploymentsmod.Deployer
 	AppService *appsmod.Service
 }
 
@@ -78,7 +78,15 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 		return "", errors.New("deployer unavailable")
 	}
 	var appService *appsmod.AppService
-	if app != nil {
+	if app != nil && e.AppService != nil {
+		if full, err := e.AppService.GetAppService(ctx, app.ID); err == nil && full != nil {
+			appService = full
+			if app.ImageRef != "" {
+				appService.ImageRef = app.ImageRef
+			}
+		}
+	}
+	if appService == nil && app != nil {
 		appService = &appsmod.AppService{
 			ID:            app.ID,
 			ProjectID:     app.ProjectID,
@@ -92,6 +100,13 @@ func (e *DeployEngineAdapter) DeployApp(ctx context.Context, app *deploymentsmod
 		}
 	}
 	return e.Deployer.DeployAppService(ctx, appService, sourceDir, logWriter)
+}
+
+func (e *DeployEngineAdapter) ResolveContainerImage(ctx context.Context, containerID string) string {
+	if e == nil || e.Deployer == nil || e.Deployer.DockerClient() == nil {
+		return ""
+	}
+	return e.Deployer.ResolveContainerImage(ctx, containerID)
 }
 
 func (e *DeployEngineAdapter) StopApp(ctx context.Context, containerID string) error { return nil }
@@ -186,6 +201,15 @@ func (a *AppLifecycleDeployerAdapter) RedeployAppService(ctx context.Context, ap
 	}
 	depID, err := a.Ds.TriggerDeployment(ctx, app.ID, app.EnvironmentID, app.ProjectID, app.Branch, "redeploy", "")
 	return map[string]string{"deploymentId": depID}, err
+}
+
+func (a *AppLifecycleDeployerAdapter) TriggerRemediation(ctx context.Context, serviceID string) error {
+	app, err := a.AppService.GetAppService(ctx, serviceID)
+	if err != nil || app == nil {
+		return fmt.Errorf("app not found: %w", err)
+	}
+	_, err = a.Ds.TriggerDeployment(ctx, app.ID, app.EnvironmentID, app.ProjectID, app.Branch, "security_remediation", "Triggered by security advisory remediation\n")
+	return err
 }
 
 func (a *AppLifecycleDeployerAdapter) ApplyProjectUpdates(ctx context.Context, projectID string) (any, error) {

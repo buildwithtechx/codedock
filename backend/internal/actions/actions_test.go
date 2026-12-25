@@ -12,7 +12,7 @@ import (
 
 func TestActionsHandler_Lifecycle(t *testing.T) {
 	e := echo.New()
-	handler := NewActionsHandler()
+	handler := NewActionsHandler(newMemoryActionsRepo())
 
 	// 1. List initial workflows (should be empty by default)
 	req := httptest.NewRequest(http.MethodGet, "/actions/workflows", nil)

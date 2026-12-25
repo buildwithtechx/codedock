@@ -13,6 +13,7 @@ import (
 type DeploymentRepository interface {
 	Create(ctx context.Context, d *Deployment) error
 	GetByID(ctx context.Context, id string) (*Deployment, error)
+	GetByIDForUser(ctx context.Context, id, userID string, isAdmin bool) (*Deployment, error)
 	ListByService(ctx context.Context, serviceID string, limit, offset int) ([]*Deployment, int, error)
 	ListByOrganization(ctx context.Context, filter DeploymentListFilter) ([]DeploymentListItem, int, error)
 	Update(ctx context.Context, d *Deployment) error
@@ -30,7 +31,7 @@ type RegistryRepository interface {
 	Create(ctx context.Context, registry *Registry) error
 	ListByProject(ctx context.Context, projectID string) ([]*Registry, error)
 	Get(ctx context.Context, id string) (*Registry, error)
-	Delete(ctx context.Context, id string) error
+	Delete(ctx context.Context, projectID, id string) error
 }
 
 // AIExplainer generates plain-language explanations of failed builds and runtime logs.

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 
 	"github.com/stripe/stripe-go/v78"
 	"github.com/stripe/stripe-go/v78/customer"

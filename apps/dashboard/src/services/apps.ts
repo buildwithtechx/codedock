@@ -26,7 +26,7 @@ export const appsService = {
   listByOrganization: async (organizationId: string): Promise<ListAppsResponse> => {
     try {
       return await apiClient.get<ListAppsResponse>(
-        `/apps?organizationId=${encodeURIComponent(organizationId)}`
+        `/services?organizationId=${encodeURIComponent(organizationId)}`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -36,8 +36,8 @@ export const appsService = {
   listByProject: async (projectId: string, environmentId?: string): Promise<ListAppsResponse> => {
     try {
       const url = environmentId
-        ? `/projects/${projectId}/apps?environmentId=${encodeURIComponent(environmentId)}`
-        : `/projects/${projectId}/apps`;
+        ? `/projects/${projectId}/services?environmentId=${encodeURIComponent(environmentId)}`
+        : `/projects/${projectId}/services`;
       return await apiClient.get<ListAppsResponse>(url);
     } catch (error) {
       throw handleApiError(error);
@@ -46,7 +46,7 @@ export const appsService = {
 
   listByEnvironment: async (environmentId: string): Promise<ListAppsResponse> => {
     try {
-      return await apiClient.get<ListAppsResponse>(`/environments/${environmentId}/apps`);
+      return await apiClient.get<ListAppsResponse>(`/environments/${environmentId}/services`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -54,7 +54,7 @@ export const appsService = {
 
   getApp: async (appId: string): Promise<GetAppResponse> => {
     try {
-      return await apiClient.get<GetAppResponse>(`/apps/${appId}`);
+      return await apiClient.get<GetAppResponse>(`/services/${appId}`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -66,7 +66,7 @@ export const appsService = {
   ): Promise<CreateAppResponse> => {
     try {
       return await apiClient.post<CreateAppResponse>(
-        `/environments/${environmentId}/apps`,
+        `/environments/${environmentId}/services`,
         payload
       );
     } catch (error) {
@@ -79,7 +79,7 @@ export const appsService = {
     payload: UpdateAppServiceRequest
   ): Promise<UpdateAppResponse> => {
     try {
-      return await apiClient.put<UpdateAppResponse>(`/apps/${appId}`, payload);
+      return await apiClient.put<UpdateAppResponse>(`/services/${appId}`, payload);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -87,7 +87,7 @@ export const appsService = {
 
   deleteApp: async (appId: string): Promise<void> => {
     try {
-      await apiClient.delete(`/apps/${appId}`);
+      await apiClient.delete(`/services/${appId}`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -95,7 +95,7 @@ export const appsService = {
 
   stopApp: async (appId: string): Promise<void> => {
     try {
-      await apiClient.post(`/apps/${appId}/stop`);
+      await apiClient.post(`/services/${appId}/stop`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -103,7 +103,7 @@ export const appsService = {
 
   redeployApp: async (appId: string): Promise<void> => {
     try {
-      await apiClient.post(`/apps/${appId}/redeploy`);
+      await apiClient.post(`/services/${appId}/redeploy`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -111,7 +111,7 @@ export const appsService = {
 
   restartApp: async (appId: string): Promise<void> => {
     try {
-      await apiClient.post(`/apps/${appId}/restart`);
+      await apiClient.post(`/services/${appId}/restart`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -161,7 +161,7 @@ export const appsService = {
 
   listLogDrains: async (appId: string): Promise<any[]> => {
     try {
-      const response = await apiClient.get<any>(`/apps/${appId}/log-drains`);
+      const response = await apiClient.get<any>(`/services/${appId}/log-drains`);
       return response.data?.data || [];
     } catch (error) {
       throw handleApiError(error);
@@ -170,7 +170,7 @@ export const appsService = {
 
   createLogDrain: async (appId: string, data: any): Promise<any> => {
     try {
-      const response = await apiClient.post<any>(`/apps/${appId}/log-drains`, data);
+      const response = await apiClient.post<any>(`/services/${appId}/log-drains`, data);
       return response.data;
     } catch (error) {
       throw handleApiError(error);
@@ -179,7 +179,7 @@ export const appsService = {
 
   deleteLogDrain: async (appId: string, drainId: string): Promise<void> => {
     try {
-      await apiClient.delete(`/apps/${appId}/log-drains/${drainId}`);
+      await apiClient.delete(`/services/${appId}/log-drains/${drainId}`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -188,7 +188,7 @@ export const appsService = {
   listInstalled: async (organizationId: string): Promise<AppService[]> => {
     try {
       const response = await apiClient.get<BaseResponse<AppService[]>>(
-        `/apps?organizationId=${encodeURIComponent(organizationId)}`
+        `/services?organizationId=${encodeURIComponent(organizationId)}`
       );
       return response.data;
     } catch (error) {
@@ -255,7 +255,9 @@ export const appsService = {
 
   listVolumes: async (serviceId: string): Promise<any> => {
     try {
-      const response = await apiClient.get<any>(`/apps/${encodeURIComponent(serviceId)}/volumes`);
+      const response = await apiClient.get<any>(
+        `/services/${encodeURIComponent(serviceId)}/volumes`
+      );
       return response.data;
     } catch (error) {
       throw handleApiError(error);
@@ -267,7 +269,7 @@ export const appsService = {
     payload: { hostPath: string; containerPath: string }
   ): Promise<any> => {
     try {
-      return await apiClient.post(`/apps/${encodeURIComponent(serviceId)}/volumes`, payload);
+      return await apiClient.post(`/services/${encodeURIComponent(serviceId)}/volumes`, payload);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -276,7 +278,7 @@ export const appsService = {
   deleteVolume: async (serviceId: string, volumeId: string): Promise<void> => {
     try {
       await apiClient.delete(
-        `/apps/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}`
+        `/services/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -286,7 +288,7 @@ export const appsService = {
   emptyVolume: async (serviceId: string, volumeId: string): Promise<void> => {
     try {
       await apiClient.post(
-        `/apps/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}/empty`
+        `/services/${encodeURIComponent(serviceId)}/volumes/${encodeURIComponent(volumeId)}/empty`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -295,7 +297,7 @@ export const appsService = {
 
   updateBuildSettings: async (serviceId: string, data: Record<string, string>): Promise<void> => {
     try {
-      await apiClient.put(`/apps/${encodeURIComponent(serviceId)}/build`, data);
+      await apiClient.put(`/services/${encodeURIComponent(serviceId)}/build`, data);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -303,9 +305,9 @@ export const appsService = {
 
   updateRuntimeMode: async (serviceId: string, data: Record<string, unknown>): Promise<void> => {
     try {
-      const appRes = await apiClient.get<any>(`/apps/${encodeURIComponent(serviceId)}`);
+      const appRes = await apiClient.get<any>(`/services/${encodeURIComponent(serviceId)}`);
       const app = appRes.data?.data || appRes.data;
-      await apiClient.put(`/apps/${encodeURIComponent(serviceId)}`, { ...app, ...data });
+      await apiClient.put(`/services/${encodeURIComponent(serviceId)}`, { ...app, ...data });
     } catch (error) {
       throw handleApiError(error);
     }
@@ -313,7 +315,9 @@ export const appsService = {
 
   getRuntime: async <T>(serviceId: string): Promise<BaseResponse<T>> => {
     try {
-      return await apiClient.get<BaseResponse<T>>(`/apps/${encodeURIComponent(serviceId)}/runtime`);
+      return await apiClient.get<BaseResponse<T>>(
+        `/services/${encodeURIComponent(serviceId)}/runtime`
+      );
     } catch (error) {
       throw handleApiError(error);
     }
@@ -322,7 +326,7 @@ export const appsService = {
   observeRuntime: async <T>(serviceId: string): Promise<BaseResponse<T>> => {
     try {
       return await apiClient.get<BaseResponse<T>>(
-        `/apps/${encodeURIComponent(serviceId)}/runtime/observe`
+        `/services/${encodeURIComponent(serviceId)}/runtime/observe`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -332,7 +336,7 @@ export const appsService = {
   getRuntimeLogs: async (serviceId: string): Promise<BaseResponse<string>> => {
     try {
       return await apiClient.get<BaseResponse<string>>(
-        `/apps/${encodeURIComponent(serviceId)}/runtime/logs`
+        `/services/${encodeURIComponent(serviceId)}/runtime/logs`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -342,7 +346,7 @@ export const appsService = {
   execRuntime: async (serviceId: string, command: string[]): Promise<BaseResponse<string>> => {
     try {
       return await apiClient.post<BaseResponse<string>>(
-        `/apps/${encodeURIComponent(serviceId)}/runtime/exec`,
+        `/services/${encodeURIComponent(serviceId)}/runtime/exec`,
         { command }
       );
     } catch (error) {
@@ -356,7 +360,7 @@ export const appsService = {
   ): Promise<BaseResponse<T>> => {
     try {
       return await apiClient.post<BaseResponse<T>>(
-        `/apps/${encodeURIComponent(serviceId)}/runtime/review`,
+        `/services/${encodeURIComponent(serviceId)}/runtime/review`,
         payload
       );
     } catch (error) {
@@ -370,7 +374,7 @@ export const appsService = {
   ): Promise<BaseResponse<{ status: string; error: string }>> => {
     try {
       return await apiClient.get<BaseResponse<{ status: string; error: string }>>(
-        `/apps/${encodeURIComponent(serviceId)}/runtime/operation?operationId=${encodeURIComponent(operationId)}`
+        `/services/${encodeURIComponent(serviceId)}/runtime/operation?operationId=${encodeURIComponent(operationId)}`
       );
     } catch (error) {
       throw handleApiError(error);
@@ -382,7 +386,7 @@ export const appsService = {
     payload: { operationId?: string; confirmation?: string }
   ): Promise<void> => {
     try {
-      await apiClient.post(`/apps/${encodeURIComponent(serviceId)}/runtime/apply`, payload);
+      await apiClient.post(`/services/${encodeURIComponent(serviceId)}/runtime/apply`, payload);
     } catch (error) {
       throw handleApiError(error);
     }

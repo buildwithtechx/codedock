@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	cdkdb "codedock/backend/internal/db"
+	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/testdb"
 	"codedock/backend/internal/vault"
 )
@@ -22,7 +22,7 @@ func openRuntimeTestDB(t *testing.T) *sql.DB {
 
 func TestRuntimeRecoveryJournalEncryptionAndRevisionConflicts(t *testing.T) {
 	db := openRuntimeTestDB(t)
-	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO project_apps(id,organization_id,name,slug) VALUES('app','org','App','app')`, `INSERT INTO projects(id,app_id,organization_id,name,slug) VALUES('project','app','org','Project','project')`, `INSERT INTO app_services(id,project_id,name) VALUES('service','project','Service')`} {
+	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO projects(id,organization_id,name,slug) VALUES('project','org','Project','project')`, `INSERT INTO environments(id,project_id,name,is_default,created_at,updated_at) VALUES('env','project','production',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, `INSERT INTO app_services(id,project_id,environment_id,name) VALUES('service','project','env','Service')`} {
 		if _, err := db.Exec(query); err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +74,7 @@ func TestRuntimeRecoveryJournalEncryptionAndRevisionConflicts(t *testing.T) {
 
 func TestDesiredWorkloadCommitIsAtomicAndEncrypted(t *testing.T) {
 	db := openRuntimeTestDB(t)
-	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO project_apps(id,organization_id,name,slug) VALUES('app','org','App','app')`, `INSERT INTO projects(id,app_id,organization_id,name,slug) VALUES('project','app','org','Project','project')`, `INSERT INTO app_services(id,project_id,name) VALUES('service','project','Service')`} {
+	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO projects(id,organization_id,name,slug) VALUES('project','org','Project','project')`, `INSERT INTO environments(id,project_id,name,is_default,created_at,updated_at) VALUES('env','project','production',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, `INSERT INTO app_services(id,project_id,environment_id,name) VALUES('service','project','env','Service')`} {
 		if _, err := db.Exec(query); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestDesiredWorkloadCommitIsAtomicAndEncrypted(t *testing.T) {
 
 func TestRuntimeDesiredIDsAndSyncKinds(t *testing.T) {
 	db := openRuntimeTestDB(t)
-	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO project_apps(id,organization_id,name,slug) VALUES('app','org','App','app')`, `INSERT INTO projects(id,app_id,organization_id,name,slug) VALUES('project','app','org','Project','project')`, `INSERT INTO app_services(id,project_id,name) VALUES('service-one','project','One')`, `INSERT INTO app_services(id,project_id,name) VALUES('service-two','project','Two')`} {
+	for _, query := range []string{`INSERT INTO organizations(id,name) VALUES('org','Org')`, `INSERT INTO projects(id,organization_id,name,slug) VALUES('project','org','Project','project')`, `INSERT INTO environments(id,project_id,name,is_default,created_at,updated_at) VALUES('env','project','production',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, `INSERT INTO app_services(id,project_id,environment_id,name) VALUES('service-one','project','env','One')`, `INSERT INTO app_services(id,project_id,environment_id,name) VALUES('service-two','project','env','Two')`} {
 		if _, err := db.Exec(query); err != nil {
 			t.Fatal(err)
 		}

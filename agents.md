@@ -54,7 +54,7 @@
 - **File naming:** lowercase snake_case (`container_health.go`).
 - **Package naming:** short, lowercase, single word (`cron`, `auth`, `apikeys`).
 - **Error handling:** always check errors; wrap with `fmt.Errorf("context: %w", err)`.
-- **No global state.** Pass dependencies via struct fields — wire up in `cmd/codedockd/main.go`.
+- **No global state.** Pass dependencies via struct fields — wire up in `backend/main.go`.
 - **JSON tags** on every exported struct field.
 - Use `pgx/v5/stdlib` over `database/sql` for Postgres. No SQLite drivers or dialect helpers.
 - Use official `github.com/docker/docker/client` for Docker SDK. Use `gorilla/websocket` for WebSocket upgrades.

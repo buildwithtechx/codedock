@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
-	cdkdb "codedock/backend/internal/db"
+	cdkdb "codedock/backend/database"
 	"codedock/backend/internal/testdb"
 )
 
@@ -39,16 +39,10 @@ func TestCanvasSummariesResolveDeployTargets(t *testing.T) {
 		('srv-remote', 'org-1', 'user-1', 'Hetzner 1', FALSE)`); err != nil {
 		t.Fatalf("seed servers: %v", err)
 	}
-	if _, err := db.Exec(`INSERT INTO project_apps (id, organization_id, name, slug) VALUES
-		('app-1', 'org-1', 'App 1', 'app-1'),
-		('app-2', 'org-1', 'App 2', 'app-2'),
-		('app-3', 'org-1', 'App 3', 'app-3')`); err != nil {
-		t.Fatalf("seed project apps: %v", err)
-	}
-	if _, err := db.Exec(`INSERT INTO projects (id, app_id, organization_id, server_id, name, slug) VALUES
-		('proj-local', 'app-1', 'org-1', NULL, 'Local project', 'local-project'),
-		('proj-on-local-server', 'app-2', 'org-1', 'srv-local', 'Local server project', 'local-server-project'),
-		('proj-remote', 'app-3', 'org-1', 'srv-remote', 'Remote project', 'remote-project')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO projects (id, organization_id, server_id, name, slug) VALUES
+		('proj-local', 'org-1', NULL, 'Local project', 'local-project'),
+		('proj-on-local-server', 'org-1', 'srv-local', 'Local server project', 'local-server-project'),
+		('proj-remote', 'org-1', 'srv-remote', 'Remote project', 'remote-project')`); err != nil {
 		t.Fatalf("seed projects: %v", err)
 	}
 

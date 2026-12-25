@@ -79,7 +79,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 
 	// Create Webhook
 	whBody := `{"url":"https://example.com/hook","secret":"s3cret","events":"push"}`
-	req := httptest.NewRequest(http.MethodPost, "/apps/srv-1/webhooks", strings.NewReader(whBody))
+	req := httptest.NewRequest(http.MethodPost, "/services/srv-1/webhooks", strings.NewReader(whBody))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -88,7 +88,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 	}
 
 	// List Webhooks
-	req = httptest.NewRequest(http.MethodGet, "/apps/srv-1/webhooks", nil)
+	req = httptest.NewRequest(http.MethodGet, "/services/srv-1/webhooks", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -106,7 +106,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 	}
 
 	// Delete Webhook
-	req = httptest.NewRequest(http.MethodDelete, "/apps/srv-1/webhooks/wh-1", nil)
+	req = httptest.NewRequest(http.MethodDelete, "/services/srv-1/webhooks/wh-1", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
@@ -115,7 +115,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 
 	// Create Log Drain
 	drainBody := `{"projectId":"proj-1","drainType":"http","endpointUrl":"https://logs.example.com"}`
-	req = httptest.NewRequest(http.MethodPost, "/apps/srv-1/log-drains", strings.NewReader(drainBody))
+	req = httptest.NewRequest(http.MethodPost, "/services/srv-1/log-drains", strings.NewReader(drainBody))
 	req.Header.Set("Content-Type", "application/json")
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -124,7 +124,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 	}
 
 	// List Log Drains
-	req = httptest.NewRequest(http.MethodGet, "/apps/srv-1/log-drains", nil)
+	req = httptest.NewRequest(http.MethodGet, "/services/srv-1/log-drains", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -132,7 +132,7 @@ func TestWebhookAndLogDrainRoutes(t *testing.T) {
 	}
 
 	// Delete Log Drain
-	req = httptest.NewRequest(http.MethodDelete, "/apps/srv-1/log-drains/drain-1", nil)
+	req = httptest.NewRequest(http.MethodDelete, "/services/srv-1/log-drains/drain-1", nil)
 	rec = httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {

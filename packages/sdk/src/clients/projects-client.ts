@@ -73,14 +73,14 @@ export function createProjectsOperations(http: HttpClient) {
       ),
 
     listWebhooks: (serviceId: string): Promise<ServiceWebhook[]> =>
-      http.get<ServiceWebhook[]>(`/apps/${encodeURIComponent(serviceId)}/webhooks`),
+      http.get<ServiceWebhook[]>(`/services/${encodeURIComponent(serviceId)}/webhooks`),
 
     createWebhook: (serviceId: string, payload: CreateWebhookRequest): Promise<ServiceWebhook> =>
-      http.post<ServiceWebhook>(`/apps/${encodeURIComponent(serviceId)}/webhooks`, payload),
+      http.post<ServiceWebhook>(`/services/${encodeURIComponent(serviceId)}/webhooks`, payload),
 
     deleteWebhook: (serviceId: string, webhookId: string): Promise<void> =>
       http.delete<void>(
-        `/apps/${encodeURIComponent(serviceId)}/webhooks/${encodeURIComponent(webhookId)}`
+        `/services/${encodeURIComponent(serviceId)}/webhooks/${encodeURIComponent(webhookId)}`
       ),
   };
 }

@@ -25,6 +25,14 @@ services:
   mariadb:
     image: mariadb:11
     restart: always
+    x-codedock:
+      is_database: true
+      connection_string: "mysql://${db.username}:${db.password}@${host}:${port}/${db.database_name}"
+      backup:
+        command: ["mariadb-dump", "--events", "--single-transaction", "--routines", "--triggers", "-u", "root", "-p${db.password}", "${db.database_name}"]
+        file_extension: ".sql"
+      restore:
+        command: ["mariadb", "-u", "root", "-p${db.password}", "${db.database_name}"]
     ports:
       - "3306"
     environment:

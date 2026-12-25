@@ -4,25 +4,33 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type NotificationDeliveryRepo struct {
-	db *sqlx.DB
+	queries *store.Queries
 }
 
 func NewNotificationDeliveryRepo(db *sql.DB) *NotificationDeliveryRepo {
-	return &NotificationDeliveryRepo{db: sqlx.NewDb(db, "pgx")}
+	return &NotificationDeliveryRepo{queries: store.New(db)}
 }
 
 func (r *NotificationDeliveryRepo) RecordDelivery(ctx context.Context, delivery *NotificationDelivery) error {
 	if delivery.ID == "" {
 		delivery.ID = uuid.NewString()
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO notification_deliveries (id, event_type, channel, title, success, error) VALUES ($1, $2, $3, $4, $5, $6)`,
-		delivery.ID, delivery.EventType, delivery.Channel, delivery.Title, delivery.Success, delivery.Error)
+	err := r.queries.RecordNotificationDelivery(ctx, store.RecordNotificationDeliveryParams{
+		ID:        delivery.ID,
+		EventType: delivery.EventType,
+		Channel:   delivery.Channel,
+		Title:     delivery.Title,
+		Success:   delivery.Success,
+		Error:     delivery.Error,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to record notification delivery: %w", err)
 	}
@@ -36,10 +44,21 @@ func (r *NotificationDeliveryRepo) ListDeliveries(ctx context.Context, limit int
 	if limit > 200 {
 		limit = 200
 	}
-	deliveries := make([]NotificationDelivery, 0)
-	err := r.db.SelectContext(ctx, &deliveries, `SELECT id, event_type, channel, title, success, COALESCE(error, '') AS error, created_at FROM notification_deliveries ORDER BY created_at DESC, id DESC LIMIT $1`, limit)
+	rows, err := r.queries.ListNotificationDeliveries(ctx, int32(limit))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list notification deliveries: %w", err)
+	}
+	deliveries := make([]NotificationDelivery, 0, len(rows))
+	for _, row := range rows {
+		deliveries = append(deliveries, NotificationDelivery{
+			ID:        row.ID,
+			EventType: row.EventType,
+			Channel:   row.Channel,
+			Title:     row.Title,
+			Success:   row.Success,
+			Error:     row.Error,
+			CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano),
+		})
 	}
 	return deliveries, nil
 }

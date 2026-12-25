@@ -84,7 +84,7 @@ describe('CommandEnvironmentNotice', () => {
   it('calls api client when projectId is supplied', async () => {
     const onMigrated = vi.fn();
     mockPost.mockResolvedValueOnce({
-      data: { commands: { startCommand: 'serve' } },
+      data: { PORT: '8080' },
     });
 
     await act(async () => {
@@ -104,10 +104,8 @@ describe('CommandEnvironmentNotice', () => {
     expect(button).not.toBeNull();
     await act(async () => button!.click());
 
-    expect(mockPost).toHaveBeenCalledWith('/projects/proj-123/env/migrate-commands', {
-      environment: 'production',
-      serviceId: 'svc-1',
-      commands: { startCommand: 'PORT=8080 serve' },
+    expect(mockPost).toHaveBeenCalledWith('/projects/proj-123/env', {
+      variables: { PORT: '8080' },
     });
     expect(onMigrated).toHaveBeenCalledWith({ startCommand: 'serve' });
   });

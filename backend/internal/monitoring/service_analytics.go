@@ -201,7 +201,7 @@ func (s *Service) DeploymentStats(ctx context.Context, userID, orgID, projectID 
 			continue
 		}
 		stats.Total++
-		switch record.Status {
+		switch strings.ToLower(record.Status) {
 		case DeploymentStatusActive, DeploymentStatusReady:
 			stats.Succeeded++
 		case DeploymentStatusFailed:
@@ -258,7 +258,8 @@ func (s *Service) Dashboard(ctx context.Context, userID, orgID string) (*Analyti
 				continue
 			}
 			dashboard.Deployments7d++
-			if record.Status == DeploymentStatusActive || record.Status == DeploymentStatusReady {
+			st := strings.ToLower(record.Status)
+			if st == DeploymentStatusActive || st == DeploymentStatusReady {
 				dashboard.DeploySuccess++
 			}
 		}

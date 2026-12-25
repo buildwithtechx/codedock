@@ -30,9 +30,9 @@ func (r *repo) CreateS3Destination(ctx context.Context, dest *S3Destination) err
 	if dest.IsDefault {
 		_, _ = r.db.ExecContext(ctx, `UPDATE s3_destinations SET is_default = FALSE`)
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO s3_destinations (id, name, description, provider, endpoint, bucket, region, path_prefix, is_default, last_verified_at, last_verify_error, access_key_id, secret_access_key, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		dest.ID, dest.Name, dest.Description, dest.Provider, dest.Endpoint, dest.Bucket, dest.Region, dest.PathPrefix, dest.IsDefault, dest.LastVerifiedAt, dest.LastVerifyError, dest.AccessKeyID, secret, dest.CreatedAt)
+	_, err := r.db.ExecContext(ctx, `INSERT INTO s3_destinations (id, organization_id, name, description, provider, endpoint, bucket, region, path_prefix, is_default, last_verified_at, last_verify_error, access_key_id, secret_access_key, created_at)
+		VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		dest.ID, dest.OrganizationID, dest.Name, dest.Description, dest.Provider, dest.Endpoint, dest.Bucket, dest.Region, dest.PathPrefix, dest.IsDefault, dest.LastVerifiedAt, dest.LastVerifyError, dest.AccessKeyID, secret, dest.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("failed to create s3 destination: %w", err)
 	}
@@ -53,8 +53,8 @@ func (r *repo) UpdateS3Destination(ctx context.Context, dest *S3Destination) err
 	if dest.IsDefault {
 		_, _ = r.db.ExecContext(ctx, `UPDATE s3_destinations SET is_default = FALSE WHERE id != $1`, dest.ID)
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE s3_destinations SET name = $1, description = $2, provider = $3, endpoint = $4, bucket = $5, region = $6, path_prefix = $7, is_default = $8, access_key_id = $9, secret_access_key = $10 WHERE id = $11`,
-		dest.Name, dest.Description, dest.Provider, dest.Endpoint, dest.Bucket, dest.Region, dest.PathPrefix, dest.IsDefault, dest.AccessKeyID, secret, dest.ID)
+	res, err := r.db.ExecContext(ctx, `UPDATE s3_destinations SET organization_id = COALESCE(NULLIF($1, ''), organization_id), name = $2, description = $3, provider = $4, endpoint = $5, bucket = $6, region = $7, path_prefix = $8, is_default = $9, access_key_id = $10, secret_access_key = $11 WHERE id = $12`,
+		dest.OrganizationID, dest.Name, dest.Description, dest.Provider, dest.Endpoint, dest.Bucket, dest.Region, dest.PathPrefix, dest.IsDefault, dest.AccessKeyID, secret, dest.ID)
 	if err != nil {
 		return fmt.Errorf("failed to update s3 destination: %w", err)
 	}
@@ -109,7 +109,7 @@ func (r *repo) ListS3Destinations(ctx context.Context) ([]*S3Destination, error)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var list []*S3Destination
-	err := r.db.SelectContext(ctx, &list, `SELECT id, name, COALESCE(description, '') as description, COALESCE(provider, '') as provider, endpoint, bucket, COALESCE(region, '') as region, COALESCE(path_prefix, '') as path_prefix, is_default, last_verified_at, COALESCE(last_verify_error, '') as last_verify_error, COALESCE(access_key_id, '') as access_key_id, COALESCE(secret_access_key, '') as secret_access_key, created_at
+	err := r.db.SelectContext(ctx, &list, `SELECT id, COALESCE(organization_id, '') as organization_id, name, COALESCE(description, '') as description, COALESCE(provider, '') as provider, endpoint, bucket, COALESCE(region, '') as region, COALESCE(path_prefix, '') as path_prefix, is_default, last_verified_at, COALESCE(last_verify_error, '') as last_verify_error, COALESCE(access_key_id, '') as access_key_id, COALESCE(secret_access_key, '') as secret_access_key, created_at
 		FROM s3_destinations ORDER BY is_default DESC, created_at DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list s3 destinations: %w", err)
@@ -135,7 +135,7 @@ func (r *repo) GetS3Destination(ctx context.Context, id string) (*S3Destination,
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var dest S3Destination
-	err := r.db.GetContext(ctx, &dest, `SELECT id, name, COALESCE(description, '') as description, COALESCE(provider, '') as provider, endpoint, bucket, COALESCE(region, '') as region, COALESCE(path_prefix, '') as path_prefix, is_default, last_verified_at, COALESCE(last_verify_error, '') as last_verify_error, COALESCE(access_key_id, '') as access_key_id, COALESCE(secret_access_key, '') as secret_access_key, created_at
+	err := r.db.GetContext(ctx, &dest, `SELECT id, COALESCE(organization_id, '') as organization_id, name, COALESCE(description, '') as description, COALESCE(provider, '') as provider, endpoint, bucket, COALESCE(region, '') as region, COALESCE(path_prefix, '') as path_prefix, is_default, last_verified_at, COALESCE(last_verify_error, '') as last_verify_error, COALESCE(access_key_id, '') as access_key_id, COALESCE(secret_access_key, '') as secret_access_key, created_at
 		FROM s3_destinations WHERE id = $1`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrS3DestinationNotFound

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/settings"
 )
 

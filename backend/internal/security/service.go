@@ -36,9 +36,6 @@ func NewSecurityService(
 		if deployRepo == nil {
 			deployRepo = sqlProv
 		}
-		if deployTrigger == nil {
-			deployTrigger = sqlProv
-		}
 	}
 	return &securityService{
 		db:            db,

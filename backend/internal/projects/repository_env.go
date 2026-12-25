@@ -3,55 +3,114 @@ package projects
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
 
+	"codedock/backend/internal/store"
 	"codedock/backend/internal/vault"
 )
 
+const legacyPlainPrefix = "legacy-plain:"
+
 type EnvRepo struct {
-	db    *sqlx.DB
+	q     *store.Queries
 	vault *vault.Vault
 }
 
 func NewEnvRepo(db *sql.DB, v *vault.Vault) *EnvRepo {
-	return &EnvRepo{db: sqlx.NewDb(db, "pgx"), vault: v}
+	return &EnvRepo{q: store.New(db), vault: v}
 }
 
-func (r *EnvRepo) GetVars(_ context.Context, projectID string) (map[string]string, error) {
-	rows, err := r.db.Query(`SELECT key, encrypted_value FROM env_vars WHERE project_id = $1`, projectID)
+func (r *EnvRepo) defaultEnvironmentID(ctx context.Context, projectID string) (string, error) {
+	envID, err := r.q.GetProjectDefaultEnvironmentID(ctx, projectID)
+	if err != nil {
+		return "", fmt.Errorf("resolve default environment for project %s: %w", projectID, err)
+	}
+	return envID, nil
+}
+
+func (r *EnvRepo) GetVars(ctx context.Context, projectID string) (map[string]string, error) {
+	envID, err := r.defaultEnvironmentID(ctx, projectID)
+	if err != nil {
+		return map[string]string{}, nil
+	}
+	return r.GetVarsForEnvironment(ctx, projectID, envID)
+}
+
+func (r *EnvRepo) GetVarsForEnvironment(ctx context.Context, projectID, environmentID string) (map[string]string, error) {
+	rows, err := r.q.ListProjectEnvVarsForEnvironment(ctx, store.ListProjectEnvVarsForEnvironmentParams{
+		ProjectID:     projectID,
+		EnvironmentID: environmentID,
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	envs := make(map[string]string)
-	for rows.Next() {
-		var key, encrypted string
-		if err := rows.Scan(&key, &encrypted); err != nil {
-			return nil, err
+	envs := make(map[string]string, len(rows))
+	for _, row := range rows {
+		if r.vault == nil {
+			return nil, fmt.Errorf("vault is required to decrypt env vars")
 		}
-		plaintext, err := r.vault.Decrypt(encrypted)
+		plaintext, err := r.vault.Decrypt(row.EncryptedValue)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("decrypt env var %q: %w", row.Key, err)
 		}
-		envs[key] = plaintext
+		envs[row.Key] = plaintext
 	}
-	return envs, rows.Err()
+	return envs, nil
 }
 
-func (r *EnvRepo) SetVar(_ context.Context, projectID, key, plaintextValue string) error {
+func (r *EnvRepo) SetVar(ctx context.Context, projectID, key, plaintextValue string) error {
+	envID, err := r.defaultEnvironmentID(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	return r.SetVarForEnvironment(ctx, projectID, envID, key, plaintextValue)
+}
+
+func (r *EnvRepo) SetVarForEnvironment(ctx context.Context, projectID, environmentID, key, plaintextValue string) error {
+	if r.vault == nil {
+		return fmt.Errorf("vault is required to encrypt env vars")
+	}
 	encrypted, err := r.vault.Encrypt(plaintextValue)
 	if err != nil {
 		return err
 	}
-	now := time.Now()
-	_, err = r.db.Exec(
-		`INSERT INTO env_vars (id, project_id, key, encrypted_value, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 ON CONFLICT(project_id, key) WHERE service_id IS NULL DO UPDATE SET encrypted_value = excluded.encrypted_value, updated_at = excluded.updated_at`,
-		uuid.NewString(), projectID, key, encrypted, now, now,
-	)
-	return err
+	now := time.Now().UTC()
+	return r.q.UpsertProjectEnvVarForEnvironment(ctx, store.UpsertProjectEnvVarForEnvironmentParams{
+		ID:             uuid.NewString(),
+		ProjectID:      projectID,
+		EnvironmentID:  environmentID,
+		Key:            key,
+		EncryptedValue: encrypted,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	})
+}
+
+// MigrateLegacyPlaintext encrypts any rows copied from the dropped plaintext service_vars table.
+func (r *EnvRepo) MigrateLegacyPlaintext(ctx context.Context) error {
+	if r.vault == nil {
+		return nil
+	}
+	items, err := r.q.ListLegacyPlaintextEnvVars(ctx, legacyPlainPrefix+"%")
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		encrypted, err := r.vault.Encrypt(strings.TrimPrefix(item.EncryptedValue, legacyPlainPrefix))
+		if err != nil {
+			return fmt.Errorf("encrypt migrated env var %s: %w", item.ID, err)
+		}
+		if err := r.q.UpdateEnvVarEncryptedValue(ctx, store.UpdateEnvVarEncryptedValueParams{
+			EncryptedValue: encrypted,
+			UpdatedAt:      time.Now().UTC(),
+			ID:             item.ID,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

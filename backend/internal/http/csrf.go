@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 
 	"github.com/labstack/echo/v4"
 	echomiddleware "github.com/labstack/echo/v4/middleware"

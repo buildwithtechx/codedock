@@ -3,30 +3,58 @@ package monitoring
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type postgresAttentionRepository struct {
-	db *sql.DB
+	queries *store.Queries
 }
 
 func NewAttentionRepository(db *sql.DB) AttentionRepository {
-	return &postgresAttentionRepository{db: db}
+	return &postgresAttentionRepository{queries: store.New(db)}
 }
 
-const attentionColumns = `id, organization_id, kind, subject, project_id, service_id, severity, status, title, detail, remediation, action, action_params, occurrences, first_seen, last_seen, updated_at`
+func mapAttentionIssue(row store.AttentionIssue) *AttentionIssue {
+	return &AttentionIssue{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		Kind:           row.Kind,
+		Subject:        row.Subject,
+		ProjectID:      row.ProjectID,
+		ServiceID:      row.ServiceID,
+		Severity:       AttentionSeverity(row.Severity),
+		Status:         AttentionStatus(row.Status),
+		Title:          row.Title,
+		Detail:         row.Detail,
+		Remediation:    row.Remediation,
+		Action:         row.Action,
+		ActionParams:   row.ActionParams,
+		Occurrences:    int(row.Occurrences),
+		FirstSeen:      row.FirstSeen.UTC().Format(time.RFC3339Nano),
+		LastSeen:       row.LastSeen.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:      row.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
 
 func (r *postgresAttentionRepository) Upsert(ctx context.Context, issue *AttentionIssue) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO attention_issues (id, organization_id, kind, subject, project_id, service_id, severity, status, title, detail, remediation, action, action_params, occurrences, first_seen, last_seen, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9, $10, $11, $12, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		ON CONFLICT(organization_id, kind, subject) DO UPDATE SET
-			project_id = excluded.project_id, service_id = excluded.service_id, severity = excluded.severity,
-			status = CASE WHEN attention_issues.status = 'resolved' THEN 'open' ELSE attention_issues.status END,
-			title = excluded.title, detail = excluded.detail, remediation = excluded.remediation,
-			action = excluded.action, action_params = excluded.action_params,
-			occurrences = attention_issues.occurrences + 1, last_seen = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-	`, issue.ID, issue.OrganizationID, issue.Kind, issue.Subject, issue.ProjectID, issue.ServiceID, string(issue.Severity), issue.Title, issue.Detail, issue.Remediation, issue.Action, issue.ActionParams)
+	err := r.queries.UpsertAttentionIssue(ctx, store.UpsertAttentionIssueParams{
+		ID:             issue.ID,
+		OrganizationID: issue.OrganizationID,
+		Kind:           issue.Kind,
+		Subject:        issue.Subject,
+		ProjectID:      issue.ProjectID,
+		ServiceID:      issue.ServiceID,
+		Severity:       string(issue.Severity),
+		Title:          issue.Title,
+		Detail:         issue.Detail,
+		Remediation:    issue.Remediation,
+		Action:         issue.Action,
+		ActionParams:   issue.ActionParams,
+	})
 	if err != nil {
 		return fmt.Errorf("upsert attention issue: %w", err)
 	}
@@ -34,54 +62,48 @@ func (r *postgresAttentionRepository) Upsert(ctx context.Context, issue *Attenti
 }
 
 func (r *postgresAttentionRepository) Get(ctx context.Context, id string) (*AttentionIssue, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT `+attentionColumns+` FROM attention_issues WHERE id = $1`, id)
-	return r.scanRow(row)
+	row, err := r.queries.GetAttentionIssueByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("scan attention issue: %w", err)
+	}
+	return mapAttentionIssue(row), nil
 }
 
 func (r *postgresAttentionRepository) List(ctx context.Context, orgID, status string, limit int) ([]*AttentionIssue, error) {
-	clause := `WHERE organization_id = $1`
-	args := []any{orgID}
-	if status != "" {
-		clause += fmt.Sprintf(` AND status = $%d`, len(args)+1)
-		args = append(args, status)
-	}
-	args = append(args, limit)
-	rows, err := r.db.QueryContext(ctx, `SELECT `+attentionColumns+` FROM attention_issues `+clause+fmt.Sprintf(` ORDER BY last_seen DESC LIMIT $%d`, len(args)), args...)
+	rows, err := r.queries.ListAttentionIssues(ctx, store.ListAttentionIssuesParams{
+		OrganizationID: orgID,
+		Column2:        status,
+		Limit:          int32(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list attention issues: %w", err)
 	}
-	defer rows.Close()
-	var issues []*AttentionIssue
-	for rows.Next() {
-		var issue AttentionIssue
-		var severity, statusValue string
-		if err := rows.Scan(&issue.ID, &issue.OrganizationID, &issue.Kind, &issue.Subject, &issue.ProjectID, &issue.ServiceID, &severity, &statusValue, &issue.Title, &issue.Detail, &issue.Remediation, &issue.Action, &issue.ActionParams, &issue.Occurrences, &issue.FirstSeen, &issue.LastSeen, &issue.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan attention issue: %w", err)
-		}
-		issue.Severity = AttentionSeverity(severity)
-		issue.Status = AttentionStatus(statusValue)
-		issues = append(issues, &issue)
+	issues := make([]*AttentionIssue, 0, len(rows))
+	for _, row := range rows {
+		issues = append(issues, mapAttentionIssue(row))
 	}
-	return issues, rows.Err()
+	return issues, nil
 }
 
 func (r *postgresAttentionRepository) CountOpen(ctx context.Context, orgID string) (int, error) {
-	var count int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM attention_issues WHERE organization_id = $1 AND status = 'open'`, orgID).Scan(&count)
+	count, err := r.queries.CountOpenAttentionIssues(ctx, orgID)
 	if err != nil {
 		return 0, fmt.Errorf("count open issues: %w", err)
 	}
-	return count, nil
+	return int(count), nil
 }
 
 func (r *postgresAttentionRepository) SetStatus(ctx context.Context, id, orgID string, status AttentionStatus) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE attention_issues SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND organization_id = $3`, string(status), id, orgID)
+	affected, err := r.queries.SetAttentionIssueStatus(ctx, store.SetAttentionIssueStatusParams{
+		ID:             id,
+		OrganizationID: orgID,
+		Status:         string(status),
+	})
 	if err != nil {
 		return fmt.Errorf("set issue status: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
 	}
 	if affected != 1 {
 		return fmt.Errorf("attention issue not found")
@@ -91,24 +113,19 @@ func (r *postgresAttentionRepository) SetStatus(ctx context.Context, id, orgID s
 
 func (r *postgresAttentionRepository) ResolveMissing(ctx context.Context, orgID string, live []string) error {
 	if len(live) == 0 {
-		_, err := r.db.ExecContext(ctx, `UPDATE attention_issues SET status = 'resolved', updated_at = CURRENT_TIMESTAMP WHERE organization_id = $1 AND status = 'open'`, orgID)
-		return err
+		return r.queries.ResolveAllOpenAttentionIssues(ctx, orgID)
 	}
-	placeholders := ""
-	args := []any{orgID}
-	for index, key := range live {
-		if index > 0 {
-			placeholders += ","
-		}
-		placeholders += fmt.Sprintf("$%d", index+2)
-		args = append(args, key)
-	}
-	_, err := r.db.ExecContext(ctx, `UPDATE attention_issues SET status = 'resolved', updated_at = CURRENT_TIMESTAMP WHERE organization_id = $1 AND status = 'open' AND (kind || ':' || subject) NOT IN (`+placeholders+`)`, args...)
-	return err
+	return r.queries.ResolveMissingAttentionIssues(ctx, store.ResolveMissingAttentionIssuesParams{
+		OrganizationID: orgID,
+		Column2:        live,
+	})
 }
 
 func (r *postgresAttentionRepository) AppendDetail(ctx context.Context, id, line string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE attention_issues SET detail = right(detail || $1, 8192), updated_at = CURRENT_TIMESTAMP WHERE id = $2`, "\n"+line, id)
+	err := r.queries.AppendAttentionIssueDetail(ctx, store.AppendAttentionIssueDetailParams{
+		ID:      id,
+		Column2: line,
+	})
 	if err != nil {
 		return fmt.Errorf("append issue detail: %w", err)
 	}
@@ -116,27 +133,9 @@ func (r *postgresAttentionRepository) AppendDetail(ctx context.Context, id, line
 }
 
 func (r *postgresAttentionRepository) ClearResolved(ctx context.Context, orgID string) (int64, error) {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM attention_issues WHERE organization_id = $1 AND status = 'resolved'`, orgID)
+	deleted, err := r.queries.ClearResolvedAttentionIssues(ctx, orgID)
 	if err != nil {
 		return 0, fmt.Errorf("clear resolved attention issues: %w", err)
 	}
-	deleted, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("count cleared attention issues: %w", err)
-	}
 	return deleted, nil
-}
-
-func (r *postgresAttentionRepository) scanRow(row *sql.Row) (*AttentionIssue, error) {
-	var issue AttentionIssue
-	var severity, status string
-	if err := row.Scan(&issue.ID, &issue.OrganizationID, &issue.Kind, &issue.Subject, &issue.ProjectID, &issue.ServiceID, &severity, &status, &issue.Title, &issue.Detail, &issue.Remediation, &issue.Action, &issue.ActionParams, &issue.Occurrences, &issue.FirstSeen, &issue.LastSeen, &issue.UpdatedAt); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("scan attention issue: %w", err)
-	}
-	issue.Severity = AttentionSeverity(severity)
-	issue.Status = AttentionStatus(status)
-	return &issue, nil
 }

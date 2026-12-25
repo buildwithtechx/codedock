@@ -61,7 +61,7 @@ func TestE2EProjectAndServiceLifecycle(t *testing.T) {
 		"replicas":    1,
 	}
 
-	res, body, err = h.post("/api/environments/"+envID+"/apps", serviceReq, nil)
+	res, body, err = h.post("/api/environments/"+envID+"/services", serviceReq, nil)
 	if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated) {
 		t.Fatalf("expected create service to succeed, got status %d, body %v", res.StatusCode, body)
 	}

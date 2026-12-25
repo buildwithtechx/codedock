@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/audit"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/users"
 )
 

@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"codedock/backend/internal/backups/storage"
 )
 
 type S3DestinationConfig struct {
@@ -22,7 +24,7 @@ type S3DestinationConfig struct {
 	PathPrefix      string
 }
 
-var s3HTTPClient = &http.Client{Timeout: 30 * time.Second}
+var s3HTTPClient = storage.NewSafeS3HTTPClient()
 
 type S3Error struct {
 	Status  int
@@ -125,16 +127,17 @@ func signedS3Request(ctx context.Context, dest S3DestinationConfig, method, key 
 	amzDateFull := now.Format("20060102T150405Z")
 	amzDateShort := now.Format("20060102")
 
-	endpoint := strings.TrimPrefix(dest.Endpoint, "https://")
-	endpoint = strings.TrimPrefix(endpoint, "http://")
-	endpoint = strings.TrimRight(endpoint, "/")
+	parsedEndpoint, err := storage.ParseAndValidateS3Endpoint(dest.Endpoint)
+	if err != nil {
+		return nil, err
+	}
 
 	region := dest.Region
 	if region == "" {
 		region = "auto"
 	}
 
-	host := endpoint
+	host := parsedEndpoint.Host
 	pathStr := canonicalPath(dest.Bucket, key)
 
 	signedHeaders := "content-type;host;x-amz-content-sha256;x-amz-date"
@@ -148,11 +151,7 @@ func signedS3Request(ctx context.Context, dest S3DestinationConfig, method, key 
 	signingKey := getSigningKey(dest.SecretAccessKey, amzDateShort, region, "s3")
 	signature := hmacHex(signingKey, stringToSign)
 
-	urlStr := dest.Endpoint
-	if !strings.HasPrefix(urlStr, "http") {
-		urlStr = "https://" + urlStr
-	}
-	urlStr = strings.TrimRight(urlStr, "/") + pathStr
+	urlStr := parsedEndpoint.Scheme + "://" + parsedEndpoint.Host + strings.TrimRight(parsedEndpoint.Path, "/") + pathStr
 
 	req, err := http.NewRequestWithContext(ctx, method, urlStr, bytes.NewReader(body))
 	if err != nil {
@@ -170,7 +169,7 @@ func signedS3Request(ctx context.Context, dest S3DestinationConfig, method, key 
 		return nil, err
 	}
 
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		return nil, &S3Error{Status: resp.StatusCode, Message: string(b)}

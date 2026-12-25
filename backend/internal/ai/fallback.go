@@ -61,15 +61,15 @@ func buildLocalFallback(ctx context.Context, req ChatRequest, deps Dependencies)
 		if IsReadOnlyPersona(req.Persona) {
 			return fmt.Sprintf("As **%s**, I operate in strict **read-only** mode to protect environments. Mutating actions (such as modifying `%s`) are disabled. Switch to the **DevOps Co-pilot** or **General Assistant** persona to execute mutations.", PersonaDisplayName(req.Persona), targetServiceName), steps, nil
 		}
-		toolName := "post_apps_by_id_redeploy"
+		toolName := "post_services_by_id_redeploy"
 		title := "Redeploy service " + targetServiceName
 		destructive := false
 		if strings.Contains(lastPrompt, "restart") {
-			toolName = "post_apps_by_id_restart"
+			toolName = "post_services_by_id_restart"
 			title = "Restart service " + targetServiceName
 			destructive = true
 		} else if strings.Contains(lastPrompt, "stop") {
-			toolName = "post_apps_by_id_stop"
+			toolName = "post_services_by_id_stop"
 			title = "Stop service " + targetServiceName
 			destructive = true
 		}

@@ -94,12 +94,24 @@ func (c *ComposeStackAdapter) Config(ctx context.Context, projectID, stackID str
 }
 
 func (c *ComposeStackAdapter) Review(ctx context.Context, projectID string, req any) (any, error) {
-	r, _ := req.(composemod.ComposeStackRequest)
+	r, ok := req.(composemod.ComposeStackRequest)
+	if !ok {
+		return nil, fmt.Errorf("invalid compose stack request")
+	}
+	if r.ProjectID == "" {
+		r.ProjectID = projectID
+	}
 	return c.Cs.Review(ctx, r)
 }
 
 func (c *ComposeStackAdapter) Save(ctx context.Context, projectID string, req any) (any, error) {
-	r, _ := req.(composemod.ComposeStackRequest)
+	r, ok := req.(composemod.ComposeStackRequest)
+	if !ok {
+		return nil, fmt.Errorf("invalid compose stack request")
+	}
+	if r.ProjectID == "" {
+		r.ProjectID = projectID
+	}
 	return c.Cs.Save(ctx, projectID, r)
 }
 
@@ -113,11 +125,11 @@ func (c *ComposeStackAdapter) Cancel(ctx context.Context, projectID, stackID str
 }
 
 func (c *ComposeStackAdapter) Restart(ctx context.Context, projectID, stackID string) error {
-	return nil
+	return c.Cs.Restart(ctx, projectID, stackID)
 }
 
 func (c *ComposeStackAdapter) Stop(ctx context.Context, projectID, stackID string) error {
-	return nil
+	return c.Cs.Stop(ctx, projectID, stackID)
 }
 
 type OneClickAdapter struct {

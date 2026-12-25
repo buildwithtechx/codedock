@@ -67,10 +67,29 @@ describe('Codedock API Client Suite', () => {
     assert.strictEqual(apps[1].status, 'stopped');
   });
 
+  test('listApps extracts data envelope from /api/services', async () => {
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      assert.strictEqual(url.toString(), 'http://localhost:8080/api/services');
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: 'Operation successful',
+          data: [{ id: 'app-env-1', name: 'envelope-app', status: 'running' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const apps = await WorkloadsApi.listApps('http://localhost:8080', 'test-pat');
+    assert.strictEqual(apps.length, 1);
+    assert.strictEqual(apps[0].id, 'app-env-1');
+    assert.strictEqual(apps[0].name, 'envelope-app');
+  });
+
   test('redeployApp triggers deployment', async () => {
     let called = false;
     globalThis.fetch = (async (url: string | URL | Request) => {
-      if (url.toString().includes('/api/apps/app-1/redeploy')) {
+      if (url.toString().includes('/api/services/app-1/redeploy')) {
         called = true;
         return new Response(JSON.stringify({ success: true }), {
           status: 200,

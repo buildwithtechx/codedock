@@ -2,7 +2,6 @@ package clusters
 
 import (
 	"net/http"
-	"sync"
 
 	"github.com/labstack/echo/v4"
 
@@ -10,16 +9,11 @@ import (
 )
 
 type Handler struct {
-	service   Service
-	scalingMu sync.RWMutex
-	scaling   map[string]*ClusterScaling
+	service Service
 }
 
 func NewHandler(service Service) *Handler {
-	return &Handler{
-		service: service,
-		scaling: make(map[string]*ClusterScaling),
-	}
+	return &Handler{service: service}
 }
 
 func (h *Handler) List(c echo.Context) error {

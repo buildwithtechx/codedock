@@ -9,26 +9,75 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
 
+	"codedock/backend/internal/store"
 	"codedock/backend/internal/utils"
 )
 
 type UserRepo struct {
-	db *sqlx.DB
-	mu sync.Mutex
+	db      *sql.DB
+	queries *store.Queries
+	mu      sync.Mutex
 }
 
 var FirstUserSetupLock sync.Mutex
 
 func NewUserRepo(db *sql.DB) *UserRepo {
-	return &UserRepo{db: sqlx.NewDb(db, "pgx")}
+	return &UserRepo{db: db, queries: store.New(db)}
+}
+
+func toNullStringPtr(v *string) sql.NullString {
+	if v == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *v, Valid: true}
+}
+
+func fromNullStringPtr(v sql.NullString) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.String
+	return &s
+}
+
+func toNullTimePtr(v *time.Time) sql.NullTime {
+	if v == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *v, Valid: true}
+}
+
+func fromNullTimePtr(v sql.NullTime) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
+}
+
+func mapUserFields(id, email, name, passwordHash, role string, isActive, emailVerified bool, planType string, stripeCustomerID, stripeSubID, stripePriceID sql.NullString, createdAt, updatedAt time.Time, lastLogin sql.NullTime) User {
+	return User{
+		ID:                   id,
+		Email:                email,
+		Name:                 name,
+		PasswordHash:         passwordHash,
+		Role:                 UserRole(role),
+		IsActive:             isActive,
+		EmailVerified:        emailVerified,
+		PlanType:             planType,
+		StripeCustomerID:     fromNullStringPtr(stripeCustomerID),
+		StripeSubscriptionID: fromNullStringPtr(stripeSubID),
+		StripePriceID:        fromNullStringPtr(stripePriceID),
+		CreatedAt:            createdAt,
+		UpdatedAt:            updatedAt,
+		LastLogin:            fromNullTimePtr(lastLogin),
+	}
 }
 
 func (r *UserRepo) CountUsers(ctx context.Context) (int, error) {
-	var count int
-	err := r.db.GetContext(ctx, &count, "SELECT COUNT(*) FROM users")
-	return count, err
+	count, err := r.queries.CountUsers(ctx)
+	return int(count), err
 }
 
 func (r *UserRepo) CreateUser(ctx context.Context, u *User) error {
@@ -43,53 +92,62 @@ func (r *UserRepo) CreateUser(ctx context.Context, u *User) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO users (id, email, name, password_hash, role, is_active, email_verified, plan_type, stripe_customer_id, stripe_subscription_id, stripe_price_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, u.ID, u.Email, u.Name, u.PasswordHash, u.Role, u.IsActive, u.EmailVerified, u.PlanType, u.StripeCustomerID, u.StripeSubscriptionID, u.StripePriceID, u.CreatedAt, u.UpdatedAt)
-	return err
+	return r.queries.CreateUser(ctx, store.CreateUserParams{
+		ID:                   u.ID,
+		Email:                u.Email,
+		Name:                 u.Name,
+		PasswordHash:         u.PasswordHash,
+		Role:                 string(u.Role),
+		IsActive:             u.IsActive,
+		EmailVerified:        u.EmailVerified,
+		PlanType:             u.PlanType,
+		StripeCustomerID:     toNullStringPtr(u.StripeCustomerID),
+		StripeSubscriptionID: toNullStringPtr(u.StripeSubscriptionID),
+		StripePriceID:        toNullStringPtr(u.StripePriceID),
+		CreatedAt:            u.CreatedAt,
+		UpdatedAt:            u.UpdatedAt,
+	})
 }
 
 func (r *UserRepo) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var u User
-	err := r.db.GetContext(ctx, &u, `SELECT id, email, name, password_hash, role, is_active, email_verified, plan_type, stripe_customer_id, stripe_subscription_id, stripe_price_id, created_at, updated_at, last_login
-		FROM users WHERE email = $1`, email)
+	row, err := r.queries.GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, utils.NewNotFoundError("User", email)
 	}
 	if err != nil {
 		return nil, err
 	}
+	u := mapUserFields(row.ID, row.Email, row.Name, row.PasswordHash, row.Role, row.IsActive, row.EmailVerified, row.PlanType, row.StripeCustomerID, row.StripeSubscriptionID, row.StripePriceID, row.CreatedAt, row.UpdatedAt, row.LastLogin)
 	return &u, nil
 }
 
 func (r *UserRepo) GetUserByStripeCustomerID(ctx context.Context, stripeCustomerID string) (*User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var u User
-	err := r.db.GetContext(ctx, &u, `SELECT id, email, name, password_hash, role, is_active, email_verified, plan_type, stripe_customer_id, stripe_subscription_id, stripe_price_id, created_at, updated_at, last_login
-		FROM users WHERE stripe_customer_id = $1`, stripeCustomerID)
+	row, err := r.queries.GetUserByStripeCustomerID(ctx, sql.NullString{String: stripeCustomerID, Valid: true})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, utils.NewNotFoundError("User by StripeCustomerID", stripeCustomerID)
 	}
 	if err != nil {
 		return nil, err
 	}
+	u := mapUserFields(row.ID, row.Email, row.Name, row.PasswordHash, row.Role, row.IsActive, row.EmailVerified, row.PlanType, row.StripeCustomerID, row.StripeSubscriptionID, row.StripePriceID, row.CreatedAt, row.UpdatedAt, row.LastLogin)
 	return &u, nil
 }
 
 func (r *UserRepo) GetUserByID(ctx context.Context, id string) (*User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var u User
-	err := r.db.GetContext(ctx, &u, `SELECT id, email, name, password_hash, role, is_active, email_verified, plan_type, stripe_customer_id, stripe_subscription_id, stripe_price_id, created_at, updated_at, last_login
-		FROM users WHERE id = $1`, id)
+	row, err := r.queries.GetUserByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, utils.NewNotFoundError("User", id)
 	}
 	if err != nil {
 		return nil, err
 	}
+	u := mapUserFields(row.ID, row.Email, row.Name, row.PasswordHash, row.Role, row.IsActive, row.EmailVerified, row.PlanType, row.StripeCustomerID, row.StripeSubscriptionID, row.StripePriceID, row.CreatedAt, row.UpdatedAt, row.LastLogin)
 	return &u, nil
 }
 
@@ -97,47 +155,56 @@ func (r *UserRepo) ListUsers(ctx context.Context, limit, offset int) ([]User, in
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	var total int
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM users`); err != nil {
-		return nil, 0, err
-	}
-
-	var users []User
-	err := r.db.SelectContext(ctx, &users, `
-		SELECT
-			id, email, name, password_hash, role, is_active, email_verified, plan_type, stripe_customer_id, stripe_subscription_id, stripe_price_id, created_at, updated_at, last_login,
-			(SELECT COUNT(*) FROM projects WHERE organization_id IN (SELECT organization_id FROM organization_members WHERE user_id = users.id)) AS projects_count,
-			(SELECT COUNT(*) FROM app_services WHERE project_id IN (SELECT id FROM projects WHERE organization_id IN (SELECT organization_id FROM organization_members WHERE user_id = users.id)) AND status = 'running') AS services_count,
-			(SELECT COUNT(*) FROM personal_access_tokens WHERE user_id = users.id) AS api_keys_count
-		FROM users
-		ORDER BY created_at ASC
-		LIMIT $1 OFFSET $2`, limit, offset)
+	total, err := r.queries.CountUsers(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	if users == nil {
-		users = make([]User, 0)
+	rows, err := r.queries.ListUsers(ctx, store.ListUsersParams{
+		Limit:  int32(limit),
+		Offset: int32(offset),
+	})
+	if err != nil {
+		return nil, 0, err
 	}
-	return users, total, nil
+	users := make([]User, 0, len(rows))
+	for _, row := range rows {
+		u := mapUserFields(row.ID, row.Email, row.Name, row.PasswordHash, row.Role, row.IsActive, row.EmailVerified, row.PlanType, row.StripeCustomerID, row.StripeSubscriptionID, row.StripePriceID, row.CreatedAt, row.UpdatedAt, row.LastLogin)
+		u.ProjectsCount = int(row.ProjectsCount)
+		u.ServicesCount = int(row.ServicesCount)
+		u.APIKeysCount = int(row.ApiKeysCount)
+		users = append(users, u)
+	}
+	return users, int(total), nil
 }
 
 func (r *UserRepo) UpdateUser(ctx context.Context, u *User) error {
 	u.UpdatedAt = time.Now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx, `UPDATE users SET email = $1, name = $2, password_hash = $3, role = $4, is_active = $5, email_verified = $6, plan_type = $7, stripe_customer_id = $8, stripe_subscription_id = $9, stripe_price_id = $10, last_login = $11, updated_at = $12 WHERE id = $13`,
-		u.Email, u.Name, u.PasswordHash, u.Role, u.IsActive, u.EmailVerified, u.PlanType, u.StripeCustomerID, u.StripeSubscriptionID, u.StripePriceID, u.LastLogin, u.UpdatedAt, u.ID)
-	return err
+	return r.queries.UpdateUser(ctx, store.UpdateUserParams{
+		Email:                u.Email,
+		Name:                 u.Name,
+		PasswordHash:         u.PasswordHash,
+		Role:                 string(u.Role),
+		IsActive:             u.IsActive,
+		EmailVerified:        u.EmailVerified,
+		PlanType:             u.PlanType,
+		StripeCustomerID:     toNullStringPtr(u.StripeCustomerID),
+		StripeSubscriptionID: toNullStringPtr(u.StripeSubscriptionID),
+		StripePriceID:        toNullStringPtr(u.StripePriceID),
+		LastLogin:            toNullTimePtr(u.LastLogin),
+		UpdatedAt:            u.UpdatedAt,
+		ID:                   u.ID,
+	})
 }
 
 func (r *UserRepo) DeleteUser(ctx context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	affected, err := r.queries.DeleteUser(ctx, id)
 	if err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
-	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		return utils.NewNotFoundError("User", id)
 	}
@@ -148,18 +215,23 @@ func (r *UserRepo) CreatePAT(ctx context.Context, pat *PersonalAccessToken) erro
 	if pat.ID == "" {
 		pat.ID = uuid.NewString()
 	}
-	now := time.Now().UTC()
 	if pat.CreatedAt.IsZero() {
-		pat.CreatedAt = now
-	}
-	var expiresAt any
-	if pat.ExpiresAt != nil {
-		expiresAt = *pat.ExpiresAt
+		pat.CreatedAt = time.Now().UTC()
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO personal_access_tokens (id, user_id, name, token_hash, prefix, access_level, project_scope, allowed_projects, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		pat.ID, pat.UserID, pat.Name, pat.TokenHash, pat.Prefix, pat.AccessLevel, pat.ProjectScope, pat.AllowedProjects, expiresAt, pat.CreatedAt)
+	err := r.queries.CreatePersonalAccessToken(ctx, store.CreatePersonalAccessTokenParams{
+		ID:              pat.ID,
+		UserID:          pat.UserID,
+		Name:            pat.Name,
+		TokenHash:       pat.TokenHash,
+		Prefix:          pat.Prefix,
+		AccessLevel:     pat.AccessLevel,
+		ProjectScope:    pat.ProjectScope,
+		AllowedProjects: toNullStringPtr(pat.AllowedProjects),
+		ExpiresAt:       toNullTimePtr(pat.ExpiresAt),
+		CreatedAt:       pat.CreatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create personal access token: %w", err)
 	}
@@ -169,39 +241,23 @@ func (r *UserRepo) CreatePAT(ctx context.Context, pat *PersonalAccessToken) erro
 func (r *UserRepo) ListPATs(ctx context.Context, userID string) ([]*PersonalAccessToken, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
-	rows, err := r.db.QueryContext(ctx, `SELECT id, user_id, name, prefix, access_level, project_scope, allowed_projects, expires_at, created_at FROM personal_access_tokens WHERE user_id = $1 ORDER BY created_at DESC`, userID)
+	rows, err := r.queries.ListPersonalAccessTokensByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list personal access tokens: %w", err)
 	}
-	defer rows.Close()
-
 	var list []*PersonalAccessToken
-	for rows.Next() {
-		var (
-			id, uid, name, prefix, accessLevel, projectScope string
-			allowedProjects                                  *string
-			expiresAt                                        *time.Time
-			createdAt                                        time.Time
-		)
-		if err := rows.Scan(&id, &uid, &name, &prefix, &accessLevel, &projectScope, &allowedProjects, &expiresAt, &createdAt); err != nil {
-			return nil, fmt.Errorf("failed to scan pat: %w", err)
-		}
-
+	for _, row := range rows {
 		list = append(list, &PersonalAccessToken{
-			ID:              id,
-			UserID:          uid,
-			Name:            name,
-			Prefix:          prefix,
-			AccessLevel:     accessLevel,
-			ProjectScope:    projectScope,
-			AllowedProjects: allowedProjects,
-			ExpiresAt:       expiresAt,
-			CreatedAt:       createdAt,
+			ID:              row.ID,
+			UserID:          row.UserID,
+			Name:            row.Name,
+			Prefix:          row.Prefix,
+			AccessLevel:     row.AccessLevel,
+			ProjectScope:    row.ProjectScope,
+			AllowedProjects: fromNullStringPtr(row.AllowedProjects),
+			ExpiresAt:       fromNullTimePtr(row.ExpiresAt),
+			CreatedAt:       row.CreatedAt,
 		})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return list, nil
 }
@@ -209,11 +265,13 @@ func (r *UserRepo) ListPATs(ctx context.Context, userID string) ([]*PersonalAcce
 func (r *UserRepo) DeletePAT(ctx context.Context, id, userID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res, err := r.db.ExecContext(ctx, `DELETE FROM personal_access_tokens WHERE id = $1 AND user_id = $2`, id, userID)
+	affected, err := r.queries.DeletePersonalAccessToken(ctx, store.DeletePersonalAccessTokenParams{
+		ID:     id,
+		UserID: userID,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to delete personal access token: %w", err)
 	}
-	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		return utils.NewNotFoundError("PersonalAccessToken", id)
 	}

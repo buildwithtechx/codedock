@@ -124,6 +124,7 @@ type AppServiceSummary struct {
 	Name          string      `json:"name"`
 	RepositoryURL string      `json:"repositoryUrl"`
 	Branch        string      `json:"branch"`
+	RootDirectory string      `json:"rootDirectory,omitempty"`
 	ImageRef      string      `json:"imageRef,omitempty"`
 	ContainerID   string      `json:"containerId,omitempty"`
 	Status        string      `json:"status"`

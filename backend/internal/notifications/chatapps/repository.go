@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"codedock/backend/internal/store"
 )
 
 type Repository interface {
@@ -31,11 +33,65 @@ type Repository interface {
 }
 
 type repo struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *store.Queries
 }
 
 func NewRepository(db *sql.DB) Repository {
-	return &repo{db: db}
+	if db == nil {
+		return &repo{}
+	}
+	return &repo{db: db, queries: store.New(db)}
+}
+
+func nullStringPtr(s *string) sql.NullString {
+	if s == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
+}
+
+func nullTimePtr(t *time.Time) sql.NullTime {
+	if t == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *t, Valid: true}
+}
+
+func mapChatConnection(row store.ChatAppConnection) *ChatAppConnection {
+	conn := &ChatAppConnection{
+		ID: row.ID, UserID: row.UserID, Provider: ChatAppProvider(row.Provider),
+		Transport: ChatAppTransport(row.Transport), Purpose: ChatAppPurpose(row.Purpose),
+		Name: row.Name, BotUsername: row.BotUsername, CredentialsEncrypted: row.CredentialsEncrypted,
+		Enabled: row.Enabled, Status: ChatAppStatus(row.Status), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+	if row.LastError.Valid {
+		s := row.LastError.String
+		conn.LastError = &s
+	}
+	if row.LastEventAt.Valid {
+		t := row.LastEventAt.Time
+		conn.LastEventAt = &t
+	}
+	if len(row.Config) > 0 {
+		_ = json.Unmarshal(row.Config, &conn.Config)
+	}
+	if conn.Config == nil {
+		conn.Config = make(map[string]any)
+	}
+	return conn
+}
+
+func mapChatIdentity(row store.ChatAppIdentity) *ChatAppIdentity {
+	idt := &ChatAppIdentity{
+		ID: row.ID, ConnectionID: row.ConnectionID, UserID: row.UserID, Provider: ChatAppProvider(row.Provider),
+		ExternalUserID: row.ExternalUserID, ExternalUsername: row.ExternalUsername, Role: row.Role,
+		Active: row.Active, PairedAt: row.PairedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+	if len(row.Permissions) > 0 {
+		_ = json.Unmarshal(row.Permissions, &idt.Permissions)
+	}
+	return idt
 }
 
 func (r *repo) CreateConnection(ctx context.Context, conn *ChatAppConnection) error {
@@ -43,97 +99,39 @@ func (r *repo) CreateConnection(ctx context.Context, conn *ChatAppConnection) er
 	if err != nil {
 		configJSON = []byte("{}")
 	}
-	query := `
-		INSERT INTO chat_app_connections (
-			id, user_id, provider, transport, purpose, name, bot_username,
-			credentials_encrypted, config, enabled, status, last_error, last_event_at, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-	`
 	now := time.Now().UTC()
 	if conn.CreatedAt.IsZero() {
 		conn.CreatedAt = now
 	}
 	conn.UpdatedAt = now
-
-	_, err = r.db.ExecContext(ctx, query,
-		conn.ID, conn.UserID, string(conn.Provider), string(conn.Transport), string(conn.Purpose),
-		conn.Name, conn.BotUsername, conn.CredentialsEncrypted, configJSON, conn.Enabled,
-		string(conn.Status), conn.LastError, conn.LastEventAt, conn.CreatedAt, conn.UpdatedAt,
-	)
-	return err
+	return r.queries.CreateChatAppConnection(ctx, store.CreateChatAppConnectionParams{
+		ID: conn.ID, UserID: conn.UserID, Provider: string(conn.Provider), Transport: string(conn.Transport),
+		Purpose: string(conn.Purpose), Name: conn.Name, BotUsername: conn.BotUsername,
+		CredentialsEncrypted: conn.CredentialsEncrypted, Config: json.RawMessage(configJSON),
+		Enabled: conn.Enabled, Status: string(conn.Status), LastError: nullStringPtr(conn.LastError),
+		LastEventAt: nullTimePtr(conn.LastEventAt), CreatedAt: conn.CreatedAt, UpdatedAt: conn.UpdatedAt,
+	})
 }
 
 func (r *repo) GetConnection(ctx context.Context, id string) (*ChatAppConnection, error) {
-	query := `
-		SELECT id, user_id, provider, transport, purpose, name, bot_username,
-		       credentials_encrypted, config, enabled, status, last_error, last_event_at, created_at, updated_at
-		FROM chat_app_connections WHERE id = $1
-	`
-	var conn ChatAppConnection
-	var provider, transport, purpose, status string
-	var configBytes []byte
-
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&conn.ID, &conn.UserID, &provider, &transport, &purpose, &conn.Name, &conn.BotUsername,
-		&conn.CredentialsEncrypted, &configBytes, &conn.Enabled, &status, &conn.LastError,
-		&conn.LastEventAt, &conn.CreatedAt, &conn.UpdatedAt,
-	)
+	row, err := r.queries.GetChatAppConnectionByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get chat connection: %w", err)
 	}
-
-	conn.Provider = ChatAppProvider(provider)
-	conn.Transport = ChatAppTransport(transport)
-	conn.Purpose = ChatAppPurpose(purpose)
-	conn.Status = ChatAppStatus(status)
-	if len(configBytes) > 0 {
-		_ = json.Unmarshal(configBytes, &conn.Config)
-	}
-	if conn.Config == nil {
-		conn.Config = make(map[string]any)
-	}
-	return &conn, nil
+	return mapChatConnection(row), nil
 }
 
 func (r *repo) ListConnectionsByUser(ctx context.Context, userID string) ([]*ChatAppConnection, error) {
-	query := `
-		SELECT id, user_id, provider, transport, purpose, name, bot_username,
-		       credentials_encrypted, config, enabled, status, last_error, last_event_at, created_at, updated_at
-		FROM chat_app_connections WHERE user_id = $1 ORDER BY created_at DESC
-	`
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.queries.ListChatAppConnectionsByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list chat connections: %w", err)
 	}
-	defer rows.Close()
-
-	var list []*ChatAppConnection
-	for rows.Next() {
-		var conn ChatAppConnection
-		var provider, transport, purpose, status string
-		var configBytes []byte
-
-		if err := rows.Scan(
-			&conn.ID, &conn.UserID, &provider, &transport, &purpose, &conn.Name, &conn.BotUsername,
-			&conn.CredentialsEncrypted, &configBytes, &conn.Enabled, &status, &conn.LastError,
-			&conn.LastEventAt, &conn.CreatedAt, &conn.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		conn.Provider = ChatAppProvider(provider)
-		conn.Transport = ChatAppTransport(transport)
-		conn.Purpose = ChatAppPurpose(purpose)
-		conn.Status = ChatAppStatus(status)
-		if len(configBytes) > 0 {
-			_ = json.Unmarshal(configBytes, &conn.Config)
-		}
-		if conn.Config == nil {
-			conn.Config = make(map[string]any)
-		}
-		list = append(list, &conn)
+	list := make([]*ChatAppConnection, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapChatConnection(row))
 	}
 	return list, nil
 }
@@ -143,25 +141,17 @@ func (r *repo) UpdateConnection(ctx context.Context, conn *ChatAppConnection) er
 	if err != nil {
 		configJSON = []byte("{}")
 	}
-	query := `
-		UPDATE chat_app_connections
-		SET transport = $2, purpose = $3, name = $4, bot_username = $5,
-		    credentials_encrypted = $6, config = $7, enabled = $8, status = $9,
-		    last_error = $10, last_event_at = $11, updated_at = $12
-		WHERE id = $1
-	`
 	conn.UpdatedAt = time.Now().UTC()
-	_, err = r.db.ExecContext(ctx, query,
-		conn.ID, string(conn.Transport), string(conn.Purpose), conn.Name, conn.BotUsername,
-		conn.CredentialsEncrypted, configJSON, conn.Enabled, string(conn.Status),
-		conn.LastError, conn.LastEventAt, conn.UpdatedAt,
-	)
-	return err
+	return r.queries.UpdateChatAppConnection(ctx, store.UpdateChatAppConnectionParams{
+		ID: conn.ID, Transport: string(conn.Transport), Purpose: string(conn.Purpose),
+		Name: conn.Name, BotUsername: conn.BotUsername, CredentialsEncrypted: conn.CredentialsEncrypted,
+		Config: json.RawMessage(configJSON), Enabled: conn.Enabled, Status: string(conn.Status),
+		LastError: nullStringPtr(conn.LastError), LastEventAt: nullTimePtr(conn.LastEventAt), UpdatedAt: conn.UpdatedAt,
+	})
 }
 
 func (r *repo) DeleteConnection(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM chat_app_connections WHERE id = $1`, id)
-	return err
+	return r.queries.DeleteChatAppConnection(ctx, id)
 }
 
 func (r *repo) CreateIdentity(ctx context.Context, identity *ChatAppIdentity) error {
@@ -177,90 +167,40 @@ func (r *repo) CreateIdentity(ctx context.Context, identity *ChatAppIdentity) er
 		identity.PairedAt = now
 	}
 	identity.UpdatedAt = now
-
-	query := `
-		INSERT INTO chat_app_identities (
-			id, connection_id, user_id, provider, external_user_id, external_username,
-			role, permissions, active, paired_at, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-		ON CONFLICT (connection_id, external_user_id) DO UPDATE
-		SET user_id = EXCLUDED.user_id, external_username = EXCLUDED.external_username,
-		    role = EXCLUDED.role, permissions = EXCLUDED.permissions, active = EXCLUDED.active,
-		    paired_at = EXCLUDED.paired_at, updated_at = EXCLUDED.updated_at
-	`
-	_, err = r.db.ExecContext(ctx, query,
-		identity.ID, identity.ConnectionID, identity.UserID, string(identity.Provider),
-		identity.ExternalUserID, identity.ExternalUsername, identity.Role, permsJSON,
-		identity.Active, identity.PairedAt, identity.CreatedAt, identity.UpdatedAt,
-	)
-	return err
+	return r.queries.UpsertChatAppIdentity(ctx, store.UpsertChatAppIdentityParams{
+		ID: identity.ID, ConnectionID: identity.ConnectionID, UserID: identity.UserID,
+		Provider: string(identity.Provider), ExternalUserID: identity.ExternalUserID,
+		ExternalUsername: identity.ExternalUsername, Role: identity.Role, Permissions: json.RawMessage(permsJSON),
+		Active: identity.Active, PairedAt: identity.PairedAt, CreatedAt: identity.CreatedAt, UpdatedAt: identity.UpdatedAt,
+	})
 }
 
 func (r *repo) GetIdentityByExternal(ctx context.Context, connectionID string, extUserID string) (*ChatAppIdentity, error) {
-	query := `
-		SELECT id, connection_id, user_id, provider, external_user_id, external_username,
-		       role, permissions, active, paired_at, created_at, updated_at
-		FROM chat_app_identities
-		WHERE connection_id = $1 AND external_user_id = $2 AND active = TRUE
-	`
-	var idt ChatAppIdentity
-	var provider string
-	var permsBytes []byte
-
-	err := r.db.QueryRowContext(ctx, query, connectionID, extUserID).Scan(
-		&idt.ID, &idt.ConnectionID, &idt.UserID, &provider, &idt.ExternalUserID,
-		&idt.ExternalUsername, &idt.Role, &permsBytes, &idt.Active, &idt.PairedAt,
-		&idt.CreatedAt, &idt.UpdatedAt,
-	)
+	row, err := r.queries.GetActiveChatAppIdentityByExternal(ctx, store.GetActiveChatAppIdentityByExternalParams{
+		ConnectionID:   connectionID,
+		ExternalUserID: extUserID,
+	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get chat identity: %w", err)
 	}
-	idt.Provider = ChatAppProvider(provider)
-	if len(permsBytes) > 0 {
-		_ = json.Unmarshal(permsBytes, &idt.Permissions)
-	}
-	return &idt, nil
+	return mapChatIdentity(row), nil
 }
 
 func (r *repo) ListIdentitiesByConnection(ctx context.Context, connectionID string) ([]*ChatAppIdentity, error) {
-	query := `
-		SELECT id, connection_id, user_id, provider, external_user_id, external_username,
-		       role, permissions, active, paired_at, created_at, updated_at
-		FROM chat_app_identities
-		WHERE connection_id = $1 ORDER BY paired_at DESC
-	`
-	rows, err := r.db.QueryContext(ctx, query, connectionID)
+	rows, err := r.queries.ListChatAppIdentitiesByConnection(ctx, connectionID)
 	if err != nil {
 		return nil, fmt.Errorf("list chat identities: %w", err)
 	}
-	defer rows.Close()
-
-	var list []*ChatAppIdentity
-	for rows.Next() {
-		var idt ChatAppIdentity
-		var provider string
-		var permsBytes []byte
-
-		if err := rows.Scan(
-			&idt.ID, &idt.ConnectionID, &idt.UserID, &provider, &idt.ExternalUserID,
-			&idt.ExternalUsername, &idt.Role, &permsBytes, &idt.Active, &idt.PairedAt,
-			&idt.CreatedAt, &idt.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		idt.Provider = ChatAppProvider(provider)
-		if len(permsBytes) > 0 {
-			_ = json.Unmarshal(permsBytes, &idt.Permissions)
-		}
-		list = append(list, &idt)
+	list := make([]*ChatAppIdentity, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapChatIdentity(row))
 	}
 	return list, nil
 }
 
 func (r *repo) DeleteIdentity(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM chat_app_identities WHERE id = $1`, id)
-	return err
+	return r.queries.DeleteChatAppIdentity(ctx, id)
 }

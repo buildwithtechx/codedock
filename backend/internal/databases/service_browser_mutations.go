@@ -60,18 +60,18 @@ func buildInsertSQL(engine, table string, data map[string]any) (string, error) {
 	isPostgres := engine == "postgresql" || engine == "postgres"
 	for k, v := range data {
 		if isPostgres {
-			cols = append(cols, fmt.Sprintf("\"%s\"", k))
+			cols = append(cols, quotePGIdent(k))
 		} else {
-			cols = append(cols, fmt.Sprintf("`%s`", k))
+			cols = append(cols, quoteMySQLIdent(k))
 		}
 		vals = append(vals, escapeSQLValue(v))
 	}
 
 	switch engine {
 	case "postgresql", "postgres":
-		return fmt.Sprintf("INSERT INTO \"%s\" (%s) VALUES (%s)", table, strings.Join(cols, ", "), strings.Join(vals, ", ")), nil
+		return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", quotePGIdent(table), strings.Join(cols, ", "), strings.Join(vals, ", ")), nil
 	case "mysql", "mariadb":
-		return fmt.Sprintf("INSERT INTO `%s` (%s) VALUES (%s)", table, strings.Join(cols, ", "), strings.Join(vals, ", ")), nil
+		return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", quoteMySQLIdent(table), strings.Join(cols, ", "), strings.Join(vals, ", ")), nil
 	default:
 		return "", fmt.Errorf("inserts not supported for engine: %s", engine)
 	}

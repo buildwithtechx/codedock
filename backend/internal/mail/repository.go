@@ -3,31 +3,38 @@ package mail
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 type repo struct {
-	db    *sqlx.DB
-	mu    sync.Mutex
-	vault Vault
+	db      *sql.DB
+	queries *store.Queries
+	mu      sync.Mutex
+	vault   Vault
 }
 
 func NewRepository(db *sql.DB, v Vault) Repository {
-	return &repo{db: sqlx.NewDb(db, "pgx"), vault: v}
+	if db == nil {
+		return &repo{vault: v}
+	}
+	return &repo{db: db, queries: store.New(db), vault: v}
 }
 
 func (r *repo) Create(ctx context.Context, server *MailServer) error {
 	if server.ID == "" {
 		server.ID = uuid.New().String()
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
-	server.CreatedAt = now
-	server.UpdatedAt = now
+	now := time.Now().UTC()
+	server.CreatedAt = now.Format(time.RFC3339)
+	server.UpdatedAt = now.Format(time.RFC3339)
 	if server.APIToken != "" && r.vault != nil {
 		enc, err := r.vault.Encrypt(server.APIToken)
 		if err != nil {
@@ -37,9 +44,18 @@ func (r *repo) Create(ctx context.Context, server *MailServer) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO mail_servers (id, organization_id, server_id, domain, maild_url, webmail_url, api_token, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		server.ID, server.OrganizationID, server.ServerID, server.Domain, server.MaildURL, server.WebmailURL, server.APIToken, server.CreatedAt, server.UpdatedAt)
+	err := r.queries.CreateMailServer(ctx, store.CreateMailServerParams{
+		ID:             server.ID,
+		OrganizationID: server.OrganizationID,
+		ServerID:       sql.NullString{String: server.ServerID, Valid: server.ServerID != ""},
+		Domain:         server.Domain,
+		Hostname:       server.Hostname,
+		MaildUrl:       server.MaildURL,
+		WebmailUrl:     server.WebmailURL,
+		ApiToken:       server.APIToken,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create mail server: %w", err)
 	}
@@ -47,11 +63,36 @@ func (r *repo) Create(ctx context.Context, server *MailServer) error {
 	return nil
 }
 
+func mapMailServer(
+	id, organizationID string,
+	serverID sql.NullString,
+	domain, hostname, maildURL, webmailURL, apiToken string,
+	createdAt, updatedAt time.Time,
+) *MailServer {
+	return &MailServer{
+		ID:             id,
+		OrganizationID: organizationID,
+		ServerID:       serverID.String,
+		Domain:         domain,
+		Hostname:       hostname,
+		MaildURL:       maildURL,
+		WebmailURL:     webmailURL,
+		APIToken:       apiToken,
+		CreatedAt:      createdAt.UTC().Format(time.RFC3339),
+		UpdatedAt:      updatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
 func (r *repo) GetByID(ctx context.Context, id string) (*MailServer, error) {
-	var server MailServer
-	if err := r.db.GetContext(ctx, &server, `SELECT id, organization_id, server_id, domain, maild_url, webmail_url, api_token, created_at, updated_at FROM mail_servers WHERE id = $1`, id); err != nil {
+	row, err := r.queries.GetMailServerByID(ctx, id)
+	if err != nil {
 		return nil, fmt.Errorf("failed to get mail server: %w", err)
 	}
+	server := mapMailServer(
+		row.ID, row.OrganizationID, row.ServerID,
+		row.Domain, row.Hostname, row.MaildUrl, row.WebmailUrl, row.ApiToken,
+		row.CreatedAt, row.UpdatedAt,
+	)
 	if server.APIToken != "" && r.vault != nil {
 		dec, err := r.vault.Decrypt(server.APIToken)
 		if err != nil {
@@ -59,16 +100,21 @@ func (r *repo) GetByID(ctx context.Context, id string) (*MailServer, error) {
 		}
 		server.APIToken = dec
 	}
-	return &server, nil
+	return server, nil
 }
 
 func (r *repo) ListByOrganization(ctx context.Context, orgID string) ([]*MailServer, error) {
-	servers := []*MailServer{}
-	if err := r.db.SelectContext(ctx, &servers, `SELECT id, organization_id, server_id, domain, maild_url, webmail_url, api_token, created_at, updated_at FROM mail_servers WHERE organization_id = $1 ORDER BY domain`, orgID); err != nil {
+	rows, err := r.queries.ListMailServersByOrganization(ctx, orgID)
+	if err != nil {
 		return nil, fmt.Errorf("failed to list mail servers: %w", err)
 	}
-	for _, server := range servers {
-		server.APIToken = ""
+	servers := make([]*MailServer, 0, len(rows))
+	for _, row := range rows {
+		servers = append(servers, mapMailServer(
+			row.ID, row.OrganizationID, row.ServerID,
+			row.Domain, row.Hostname, row.MaildUrl, row.WebmailUrl, "",
+			row.CreatedAt, row.UpdatedAt,
+		))
 	}
 	return servers, nil
 }
@@ -76,13 +122,9 @@ func (r *repo) ListByOrganization(ctx context.Context, orgID string) ([]*MailSer
 func (r *repo) Delete(ctx context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	result, err := r.db.ExecContext(ctx, `DELETE FROM mail_servers WHERE id = $1`, id)
+	affected, err := r.queries.DeleteMailServer(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete mail server: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("failed to read delete result: %w", err)
 	}
 	if affected == 0 {
 		return sql.ErrNoRows
@@ -91,13 +133,15 @@ func (r *repo) Delete(ctx context.Context, id string) error {
 }
 
 func (r *repo) GetDefaultOrgID(ctx context.Context, userID string) (string, error) {
-	if r.db == nil {
+	if r.queries == nil {
 		return "", nil
 	}
-	var orgID string
-	err := r.db.GetContext(ctx, &orgID, `SELECT id FROM organizations WHERE owner_id = $1 ORDER BY created_at ASC LIMIT 1`, userID)
-	if err != nil {
+	orgID, err := r.queries.GetDefaultOrgIDForUser(ctx, sql.NullString{String: userID, Valid: userID != ""})
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
+	}
+	if err != nil {
+		return "", err
 	}
 	return orgID, nil
 }
@@ -106,11 +150,13 @@ func (r *repo) HasOrgPermission(ctx context.Context, orgID, userID, role, minPer
 	if role == "admin" || role == "owner" {
 		return true
 	}
-	if r.db == nil {
+	if r.queries == nil {
 		return false
 	}
-	var perm string
-	err := r.db.GetContext(ctx, &perm, `SELECT permission FROM organization_members WHERE organization_id = $1 AND user_id = $2`, orgID, userID)
+	perm, err := r.queries.GetMailOrgMemberPermission(ctx, store.GetMailOrgMemberPermissionParams{
+		OrganizationID: orgID,
+		UserID:         sql.NullString{String: userID, Valid: userID != ""},
+	})
 	if err != nil {
 		return false
 	}
@@ -121,9 +167,22 @@ func (r *repo) HasOrgPermission(ctx context.Context, orgID, userID, role, minPer
 }
 
 func (r *repo) LogAction(ctx context.Context, userID, action, resource, ip string, details map[string]string) {
-	if r.db == nil {
+	if r.queries == nil {
 		return
 	}
-	_, _ = r.db.ExecContext(ctx, `INSERT INTO audit_logs (id, user_id, action, resource, ip_address, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.NewString(), userID, action, resource, ip, time.Now().UTC().Format(time.RFC3339))
+	detailsJSON := ""
+	if len(details) > 0 {
+		if b, err := json.Marshal(details); err == nil {
+			detailsJSON = string(b)
+		}
+	}
+	_ = r.queries.InsertMailAuditLog(ctx, store.InsertMailAuditLogParams{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		Action:    action,
+		Resource:  resource,
+		IpAddress: ip,
+		Details:   detailsJSON,
+		CreatedAt: time.Now().UTC(),
+	})
 }

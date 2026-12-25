@@ -44,6 +44,9 @@ func (s *stubComposeStore) Claim(context.Context, string, string, int) error    
 func (s *stubComposeStore) Observe(context.Context, string, string, string, string) error {
 	return nil
 }
+func (s *stubComposeStore) ObserveRevision(context.Context, string, int, string, string, string) error {
+	return nil
+}
 func (s *stubComposeStore) Recover(context.Context) error { return nil }
 
 func TestCanvasServiceAdapterApplyTopology(t *testing.T) {

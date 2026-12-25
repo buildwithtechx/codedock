@@ -213,10 +213,10 @@ describe('CodedockClient SDK', () => {
     });
 
     const client = createCodedockClient({ fetch: mockFetch });
-    await expect(client.clusters.setupScaling('cl-1')).rejects.toThrow(CodedockBillingGateError);
+    await expect(client.clusters.list('proj-1')).rejects.toThrow(CodedockBillingGateError);
 
     try {
-      await client.clusters.setupScaling('cl-1');
+      await client.clusters.list('proj-1');
     } catch (err) {
       expect(err).toBeInstanceOf(CodedockBillingGateError);
       const gateErr = err as CodedockBillingGateError;

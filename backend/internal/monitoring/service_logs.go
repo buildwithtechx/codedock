@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 type LogService struct {

@@ -38,13 +38,31 @@ func (h *DeploymentHandler) ListOrganizationDeployments(c echo.Context) error {
 	if orgID == "" {
 		orgID = c.Param("id")
 	}
+	if orgID == "" {
+		return utils.Error(c, http.StatusBadRequest, "organizationId is required")
+	}
+	projectID := c.QueryParam("projectId")
+	if projectID != "" && h.projectLookup != nil {
+		userID, role, ok := utils.ExtractUser(c)
+		if !ok {
+			return utils.Error(c, http.StatusUnauthorized, "unauthorized")
+		}
+		if role == "token" {
+			boundProjectID, _ := c.Get("project_id").(string)
+			if boundProjectID != projectID {
+				return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+			}
+		} else if role != "admin" && role != "owner" && !h.projectLookup.HasPermission(c.Request().Context(), projectID, userID, role, "") {
+			return utils.Error(c, http.StatusForbidden, "insufficient permissions")
+		}
+	}
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
 	days, _ := strconv.Atoi(c.QueryParam("days"))
 
 	filter := DeploymentListFilter{
 		OrganizationID: orgID,
-		ProjectID:      c.QueryParam("projectId"),
+		ProjectID:      projectID,
 		ServiceID:      c.QueryParam("serviceId"),
 		Status:         c.QueryParam("status"),
 		Search:         c.QueryParam("search"),
@@ -64,15 +82,31 @@ func (h *DeploymentHandler) ListOrganizationDeployments(c echo.Context) error {
 	})
 }
 
+func (h *DeploymentHandler) authorizeDeployment(c echo.Context, id string) (*Deployment, error) {
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return nil, utils.Error(c, http.StatusUnauthorized, "unauthorized")
+	}
+	isAdmin := role == "admin" || role == "owner"
+	dep, err := h.service.GetDeploymentForUser(c.Request().Context(), id, userID, isAdmin)
+	if err != nil || dep == nil {
+		return nil, utils.Error(c, http.StatusNotFound, "deployment not found")
+	}
+	if !isAdmin && h.projectLookup != nil && !h.projectLookup.HasPermission(c.Request().Context(), dep.ProjectID, userID, role, "") {
+		return nil, utils.Error(c, http.StatusForbidden, "insufficient permissions")
+	}
+	return dep, nil
+}
+
 func (h *DeploymentHandler) Get(c echo.Context) error {
 	id := c.Param("id")
 	if id == "" {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	return utils.Success(c, "Deployment retrieved", dep)
@@ -127,9 +161,9 @@ func (h *DeploymentHandler) GetLogs(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	return utils.Success(c, "Logs retrieved", LogsResponse{
@@ -144,9 +178,9 @@ func (h *DeploymentHandler) ExplainFailure(c echo.Context) error {
 		return utils.Error(c, http.StatusBadRequest, "missing id parameter")
 	}
 
-	dep, err := h.service.GetDeployment(c.Request().Context(), id)
+	dep, err := h.authorizeDeployment(c, id)
 	if err != nil || dep == nil {
-		return utils.Error(c, http.StatusNotFound, "deployment not found")
+		return err
 	}
 
 	if h.aiExplainer != nil {
@@ -156,10 +190,14 @@ func (h *DeploymentHandler) ExplainFailure(c echo.Context) error {
 		}
 	}
 
+	explanation := "Deployment failed during execution. Inspect build logs for detailed error stack."
+	if dep.Status == DeploymentStatusReady || dep.Status == DeploymentStatusActive || dep.Status == DeploymentStatusSuccess {
+		explanation = "Deployment succeeded; no failure to diagnose."
+	}
 	return utils.Success(c, "Analysis completed", FailureExplanation{
 		DeploymentID: dep.ID,
 		RootCause:    dep.ResourceIssue,
-		Explanation:  "Deployment failed during execution. Inspect build logs for detailed error stack.",
+		Explanation:  explanation,
 	})
 }
 

@@ -37,7 +37,7 @@ COPY apps/dashboard/embed.go ./apps/dashboard/
 COPY --from=dashboard-builder /app/apps/dashboard/dist ./apps/dashboard/dist
 
 ARG VERSION=dev
-RUN cd backend && CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s -X codedock/backend/internal/version.Version=${VERSION}" -o /codedockd ./cmd/codedockd
+RUN cd backend && CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s -X codedock/backend/internal/version.Version=${VERSION}" -o /codedockd .
 
 FROM alpine:3.21 AS production
 WORKDIR /codedock

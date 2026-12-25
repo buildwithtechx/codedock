@@ -9,12 +9,13 @@ import (
 )
 
 type RoutesConfig struct {
-	Handler         *Handler
-	ManagedHandler  *managed.ManagedHandler
-	TakeoverHandler *takeover.TakeoverHandler
-	NetworksHandler *networks.ServerNetworksHandler
-	WSHandler       *ServerMetricsWSHandler
-	Middleware      RouteMiddleware
+	Handler          *Handler
+	ManagedHandler   *managed.ManagedHandler
+	WorkloadsHandler *managed.WorkloadsHandler
+	TakeoverHandler  *takeover.TakeoverHandler
+	NetworksHandler  *networks.ServerNetworksHandler
+	WSHandler        *ServerMetricsWSHandler
+	Middleware       RouteMiddleware
 }
 
 type RouteMiddleware struct {
@@ -52,10 +53,6 @@ func RegisterRoutes(apiGroup, authGroup *echo.Group, cfg RoutesConfig) {
 		authGroup.POST("/servers/:id/managed/runtime-api/enable", cfg.Handler.EnableManagedRuntime, mw.ServerWrite)
 		authGroup.POST("/servers/:id/managed/runtime-api/credential", cfg.Handler.GetManagedRuntimeCredential, mw.ServerWrite)
 		authGroup.POST("/servers/:id/managed/runtime-api/rotate", cfg.Handler.RotateManagedRuntimeCredential, mw.ServerWrite)
-		authGroup.GET("/servers/:id/managed/workloads", cfg.Handler.GetManagedWorkloads, mw.ServerRead)
-		authGroup.POST("/servers/:id/managed/workloads", cfg.Handler.CreateManagedWorkload, mw.ServerWrite)
-		authGroup.POST("/servers/:id/managed/workloads/control", cfg.Handler.ControlManagedWorkload, mw.ServerWrite)
-		authGroup.POST("/servers/:id/managed/workloads/logs", cfg.Handler.GetManagedWorkloadLogs, mw.ServerRead)
 	}
 
 	if cfg.NetworksHandler != nil {
@@ -68,6 +65,13 @@ func RegisterRoutes(apiGroup, authGroup *echo.Group, cfg RoutesConfig) {
 
 	if cfg.TakeoverHandler != nil {
 		takeover.RegisterRoutes(authGroup, apiGroup, cfg.TakeoverHandler, mw.Admin)
+	}
+
+	if cfg.WorkloadsHandler != nil {
+		authGroup.GET("/servers/:id/managed/workloads", cfg.WorkloadsHandler.ListWorkloads, mw.ServerRead)
+		authGroup.POST("/servers/:id/managed/workloads", cfg.WorkloadsHandler.CreateWorkload, mw.ServerWrite)
+		authGroup.POST("/servers/:id/managed/workloads/control", cfg.WorkloadsHandler.ControlWorkload, mw.ServerWrite)
+		authGroup.POST("/servers/:id/managed/workloads/logs", cfg.WorkloadsHandler.WorkloadLogs, mw.ServerRead)
 	}
 
 	if cfg.ManagedHandler != nil {

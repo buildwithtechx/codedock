@@ -204,9 +204,14 @@ func (r *repo) RedeployApp(ctx context.Context, appID, username, provider string
 	if r.db == nil {
 		return "", fmt.Errorf("database unavailable")
 	}
+	var projectID, orgID string
+	err := r.db.QueryRowContext(ctx, `SELECT s.project_id, p.organization_id FROM app_services s JOIN projects p ON p.id = s.project_id WHERE s.id = $1`, appID).Scan(&projectID, &orgID)
+	if err != nil {
+		return "", err
+	}
 	depID := "dep_" + uuid.NewString()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO deployments (id, service_id, status, commit_message, trigger) VALUES ($1, $2, 'BUILDING', $3, $4)`,
-		depID, appID, "Chat Command Redeploy by "+username, "Chat: "+provider)
+	_, err = r.db.ExecContext(ctx, `INSERT INTO deployments (id, project_id, organization_id, service_id, status, commit_message, trigger) VALUES ($1, $2, $3, $4, 'BUILDING', $5, $6)`,
+		depID, projectID, orgID, appID, "Chat Command Redeploy by "+username, "Chat: "+provider)
 	return depID, err
 }
 

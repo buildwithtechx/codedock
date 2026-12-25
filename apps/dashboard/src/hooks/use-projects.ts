@@ -215,13 +215,11 @@ export const useMigrateCommandEnv = () => {
   return useMutation({
     mutationFn: (payload: {
       projectId: string;
-      environment: string;
-      serviceId?: string;
+      variables: Record<string, string>;
       commands: Record<string, string>;
     }) =>
       projectSettingsService.migrateCommandEnv(payload.projectId, {
-        environment: payload.environment,
-        serviceId: payload.serviceId,
+        variables: payload.variables,
         commands: payload.commands,
       }),
     onSuccess: async () => {

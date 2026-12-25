@@ -87,7 +87,7 @@ jobs:
           # 1. Build the server daemon (codedockd)
           for GOARCH in amd64 arm64; do
             echo "Building codedockd for linux/$GOARCH..."
-            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.codedockVersion=$VERSION" -o dist/codedockd_linux_$GOARCH ./cmd/codedockd
+            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.codedockVersion=$VERSION" -o dist/codedockd_linux_$GOARCH ./backend
             tar -czf dist/codedockd_linux_$GOARCH.tar.gz -C dist codedockd_linux_$GOARCH
             rm dist/codedockd_linux_$GOARCH
           done
@@ -96,7 +96,7 @@ jobs:
           # macOS
           for GOARCH in amd64 arm64; do
             echo "Building codedock for darwin/$GOARCH..."
-            GOOS=darwin GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock ./cmd/codedock
+            GOOS=darwin GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock ./cli
             tar -czf dist/codedock_darwin_$GOARCH.tar.gz -C dist codedock
             rm dist/codedock
           done
@@ -104,7 +104,7 @@ jobs:
           # Linux
           for GOARCH in amd64 arm64; do
             echo "Building codedock for linux/$GOARCH..."
-            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock ./cmd/codedock
+            GOOS=linux GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock ./cli
             tar -czf dist/codedock_linux_$GOARCH.tar.gz -C dist codedock
             rm dist/codedock
           done
@@ -112,7 +112,7 @@ jobs:
           # Windows
           for GOARCH in amd64 arm64; do
             echo "Building codedock for windows/$GOARCH..."
-            GOOS=windows GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock.exe ./cmd/codedock
+            GOOS=windows GOARCH=$GOARCH go build -ldflags="-s -w -X main.version=$VERSION" -o dist/codedock.exe ./cli
             tar -czf dist/codedock_windows_$GOARCH.tar.gz -C dist codedock.exe
             rm dist/codedock.exe
           done

@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"github.com/labstack/echo/v4"
 )
 

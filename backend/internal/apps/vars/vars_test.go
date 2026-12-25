@@ -55,12 +55,32 @@ func (m *mockService) DeleteVariable(ctx context.Context, id string) error {
 	return nil
 }
 
+type mockAccess struct {
+	allowed map[string]bool
+}
+
+func (m *mockAccess) HasPermission(context.Context, string, string, string, string) bool {
+	return len(m.allowed) > 0
+}
+
+func (m *mockAccess) AccessibleServiceIDs(context.Context, string, string) (map[string]bool, error) {
+	return m.allowed, nil
+}
+
 func TestVariableRoutes(t *testing.T) {
 	e := echo.New()
 	svc := newMockService()
-	h := NewVariableHandler(svc, nil)
+	h := NewVariableHandler(svc, &mockAccess{allowed: map[string]bool{"srv-1": true}})
 
-	g := e.Group("")
+	g := e.Group("", func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			c.Set("user", struct {
+				UserID string
+				Role   string
+			}{UserID: "user-1", Role: "member"})
+			return next(c)
+		}
+	})
 	RegisterRoutes(g, h)
 
 	// Create

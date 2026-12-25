@@ -5,106 +5,118 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/jmoiron/sqlx"
+	"codedock/backend/internal/store"
 )
 
 type repo struct {
-	db *sqlx.DB
-	mu sync.Mutex
+	queries *store.Queries
+	mu      sync.Mutex
 }
 
 func NewRepository(db *sql.DB) Repository {
-	return &repo{db: sqlx.NewDb(db, "pgx")}
+	return &repo{queries: store.New(db)}
 }
 
-const aiSettingsColumns = `id, default_provider, openai_key, openai_model, anthropic_key, anthropic_model, google_key, google_model, mistral_key, mistral_model, groq_key, groq_model, deepseek_key, deepseek_model, xai_key, xai_model, moonshot_key, moonshot_model, created_at, updated_at`
-
-func aiSettingsPlaceholders() string {
-	columns := strings.Split(aiSettingsColumns, ",")
-	placeholders := make([]string, len(columns))
-	for i := range placeholders {
-		placeholders[i] = "$" + strconv.Itoa(i+1)
+func parseTimeOrDefault(value string, fallback time.Time) time.Time {
+	if value == "" {
+		return fallback
 	}
-	return strings.Join(placeholders, ", ")
+	if t, err := time.Parse(time.RFC3339Nano, value); err == nil {
+		return t.UTC()
+	}
+	return fallback
 }
 
-func scanAISettings(scanner interface{ Scan(dest ...any) error }, cfg *AISettings) error {
-	return scanner.Scan(
-		&cfg.ID, &cfg.DefaultProvider,
-		&cfg.OpenAIKey, &cfg.OpenAIModel, &cfg.AnthropicKey, &cfg.AnthropicModel, &cfg.GoogleKey, &cfg.GoogleModel, &cfg.MistralKey, &cfg.MistralModel, &cfg.GroqKey, &cfg.GroqModel, &cfg.DeepSeekKey, &cfg.DeepSeekModel, &cfg.XAIKey, &cfg.XAIModel, &cfg.MoonshotKey, &cfg.MoonshotModel,
-		&cfg.CreatedAt, &cfg.UpdatedAt,
-	)
+func fromAISettingsRow(row store.GetAISettingsRow) *AISettings {
+	return &AISettings{
+		ID:              row.ID,
+		DefaultProvider: row.DefaultProvider,
+		OpenAIKey:       row.OpenaiKey,
+		OpenAIModel:     row.OpenaiModel,
+		AnthropicKey:    row.AnthropicKey,
+		AnthropicModel:  row.AnthropicModel,
+		GoogleKey:       row.GoogleKey,
+		GoogleModel:     row.GoogleModel,
+		MistralKey:      row.MistralKey,
+		MistralModel:    row.MistralModel,
+		GroqKey:         row.GroqKey,
+		GroqModel:       row.GroqModel,
+		DeepSeekKey:     row.DeepseekKey,
+		DeepSeekModel:   row.DeepseekModel,
+		XAIKey:          row.XaiKey,
+		XAIModel:        row.XaiModel,
+		MoonshotKey:     row.MoonshotKey,
+		MoonshotModel:   row.MoonshotModel,
+		CreatedAt:       row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:       row.UpdatedAt.UTC().Format(time.RFC3339),
+	}
 }
 
-func aiSettingsArgs(cfg *AISettings) []any {
-	return []any{
-		cfg.ID, cfg.DefaultProvider,
-		cfg.OpenAIKey, cfg.OpenAIModel, cfg.AnthropicKey, cfg.AnthropicModel, cfg.GoogleKey, cfg.GoogleModel, cfg.MistralKey, cfg.MistralModel, cfg.GroqKey, cfg.GroqModel, cfg.DeepSeekKey, cfg.DeepSeekModel, cfg.XAIKey, cfg.XAIModel, cfg.MoonshotKey, cfg.MoonshotModel,
-		cfg.CreatedAt, cfg.UpdatedAt,
+func toUpsertAISettingsParams(cfg *AISettings, createdAt, updatedAt time.Time) store.UpsertAISettingsParams {
+	return store.UpsertAISettingsParams{
+		ID:              cfg.ID,
+		DefaultProvider: cfg.DefaultProvider,
+		OpenaiKey:       cfg.OpenAIKey,
+		OpenaiModel:     cfg.OpenAIModel,
+		AnthropicKey:    cfg.AnthropicKey,
+		AnthropicModel:  cfg.AnthropicModel,
+		GoogleKey:       cfg.GoogleKey,
+		GoogleModel:     cfg.GoogleModel,
+		MistralKey:      cfg.MistralKey,
+		MistralModel:    cfg.MistralModel,
+		GroqKey:         cfg.GroqKey,
+		GroqModel:       cfg.GroqModel,
+		DeepseekKey:     cfg.DeepSeekKey,
+		DeepseekModel:   cfg.DeepSeekModel,
+		XaiKey:          cfg.XAIKey,
+		XaiModel:        cfg.XAIModel,
+		MoonshotKey:     cfg.MoonshotKey,
+		MoonshotModel:   cfg.MoonshotModel,
+		CreatedAt:       createdAt,
+		UpdatedAt:       updatedAt,
 	}
 }
 
 func (r *repo) GetAISettings(ctx context.Context) (*AISettings, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var cfg AISettings
-	err := scanAISettings(r.db.QueryRowContext(ctx, `SELECT `+aiSettingsColumns+` FROM ai_settings WHERE id = 'global' LIMIT 1`), &cfg)
+	row, err := r.queries.GetAISettings(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
+		now := time.Now().UTC()
+		formatted := now.Format(time.RFC3339)
 		defaultSettings := &AISettings{
 			ID:              "global",
 			DefaultProvider: ProviderNone,
-			CreatedAt:       time.Now().UTC().Format(time.RFC3339),
-			UpdatedAt:       time.Now().UTC().Format(time.RFC3339),
+			CreatedAt:       formatted,
+			UpdatedAt:       formatted,
 		}
-		query := fmt.Sprintf(`INSERT INTO ai_settings (%s) VALUES (%s)`, aiSettingsColumns, aiSettingsPlaceholders())
-		_, _ = r.db.ExecContext(ctx, query, aiSettingsArgs(defaultSettings)...)
+		params := store.CreateAISettingsParams(toUpsertAISettingsParams(defaultSettings, now, now))
+		_ = r.queries.CreateAISettings(ctx, params)
 		return defaultSettings, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get ai settings: %w", err)
 	}
-	return &cfg, nil
+	return fromAISettingsRow(row), nil
 }
 
 func (r *repo) UpdateAISettings(ctx context.Context, cfg *AISettings) error {
 	if cfg.ID == "" {
 		cfg.ID = "global"
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC()
+	formatted := now.Format(time.RFC3339)
 	if cfg.CreatedAt == "" {
-		cfg.CreatedAt = now
+		cfg.CreatedAt = formatted
 	}
-	cfg.UpdatedAt = now
+	cfg.UpdatedAt = formatted
+	createdAt := parseTimeOrDefault(cfg.CreatedAt, now)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	query := fmt.Sprintf(`INSERT INTO ai_settings (%s)
-	          VALUES (%s)
-	          ON CONFLICT(id) DO UPDATE SET
-	          default_provider = excluded.default_provider,
-	          openai_key = excluded.openai_key,
-	          openai_model = excluded.openai_model,
-	          anthropic_key = excluded.anthropic_key,
-	          anthropic_model = excluded.anthropic_model,
-	          google_key = excluded.google_key,
-	          google_model = excluded.google_model,
-	          mistral_key = excluded.mistral_key,
-	          mistral_model = excluded.mistral_model,
-	          groq_key = excluded.groq_key,
-	          groq_model = excluded.groq_model,
-	          deepseek_key = excluded.deepseek_key,
-	          deepseek_model = excluded.deepseek_model,
-	          xai_key = excluded.xai_key,
-	          xai_model = excluded.xai_model,
-	          moonshot_key = excluded.moonshot_key,
-	          moonshot_model = excluded.moonshot_model,
-	          updated_at = excluded.updated_at`, aiSettingsColumns, aiSettingsPlaceholders())
-	_, err := r.db.ExecContext(ctx, query, aiSettingsArgs(cfg)...)
-	if err != nil {
+	if err := r.queries.UpsertAISettings(ctx, toUpsertAISettingsParams(cfg, createdAt, now)); err != nil {
 		return fmt.Errorf("failed to update ai settings: %w", err)
 	}
 	return nil

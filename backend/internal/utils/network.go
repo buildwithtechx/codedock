@@ -6,7 +6,7 @@ import (
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 )
 
 func GetDataDir() string {

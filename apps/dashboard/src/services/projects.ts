@@ -96,7 +96,7 @@ export const projectsService = {
 export const projectSettingsService = {
   listWebhooks: async (serviceId: string): Promise<BaseResponse<ServiceWebhook[]>> => {
     try {
-      return await apiClient.get<BaseResponse<ServiceWebhook[]>>(`/apps/${serviceId}/webhooks`);
+      return await apiClient.get<BaseResponse<ServiceWebhook[]>>(`/services/${serviceId}/webhooks`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -108,7 +108,7 @@ export const projectSettingsService = {
   ): Promise<BaseResponse<ServiceWebhook>> => {
     try {
       return await apiClient.post<BaseResponse<ServiceWebhook>>(
-        `/apps/${serviceId}/webhooks`,
+        `/services/${serviceId}/webhooks`,
         payload
       );
     } catch (error) {
@@ -118,7 +118,7 @@ export const projectSettingsService = {
 
   deleteWebhook: async (serviceId: string, id: string): Promise<void> => {
     try {
-      await apiClient.delete(`/apps/${serviceId}/webhooks/${id}`);
+      await apiClient.delete(`/services/${serviceId}/webhooks/${id}`);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -235,14 +235,16 @@ export const projectSettingsService = {
 
   migrateCommandEnv: async (
     projectId: string,
-    payload: { environment: string; serviceId?: string; commands: Record<string, string> }
+    payload: {
+      variables: Record<string, string>;
+      commands: Record<string, string>;
+    }
   ): Promise<Record<string, string>> => {
     try {
-      const response = await apiClient.post<{ data: { commands: Record<string, string> } }>(
-        `/projects/${encodeURIComponent(projectId)}/env/migrate-commands`,
-        payload
-      );
-      return response?.data?.commands || {};
+      await apiClient.post(`/projects/${encodeURIComponent(projectId)}/env`, {
+        variables: payload.variables,
+      });
+      return payload.commands;
     } catch (error) {
       throw handleApiError(error);
     }

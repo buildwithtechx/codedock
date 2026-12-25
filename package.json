@@ -23,7 +23,7 @@
     "build": "npm run build:dashboard && npm run build:daemon",
     "test:wrapper": "npm run test --workspace=codedock",
     "verify:package": "node scripts/verify-package.mjs",
-    "build:daemon": "go build -ldflags \"-s -w\" -o bin/codedockd ./backend/cmd/codedockd",
+    "build:daemon": "go build -ldflags \"-s -w\" -o bin/codedockd ./backend",
     "build:cli": "go build -ldflags \"-s -w\" -o bin/codedock ./cli",
     "build:dashboard": "npm run build --workspace=@codedock/dashboard",
     "dev:desktop": "npm run dev --workspace=@codedock/desktop",

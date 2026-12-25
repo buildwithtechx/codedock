@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/client"
@@ -21,7 +20,7 @@ func NewDockerfileBuilder(dockerClient *client.Client) *DockerfileBuilder {
 }
 
 func (d *DockerfileBuilder) Build(ctx context.Context, opts BuildOptions) (string, error) {
-	imageTag := fmt.Sprintf("codedock-app-%s:latest", strings.ToLower(opts.ProjectID))
+	imageTag := buildImageTag(opts)
 	if opts.LogWriter != nil {
 		fmt.Fprintf(opts.LogWriter, "📦 [Dockerfile] Packaging build context from %s...\n", opts.SourceDir)
 	}
@@ -39,11 +38,18 @@ func (d *DockerfileBuilder) Build(ctx context.Context, opts BuildOptions) (strin
 		buildArgs[k] = &val
 	}
 
+	cacheFrom := []string{imageTag}
+	if opts.ServiceID != "" {
+		latestTag := buildImageTag(BuildOptions{ServiceID: opts.ServiceID})
+		if latestTag != imageTag {
+			cacheFrom = append(cacheFrom, latestTag)
+		}
+	}
 	buildOptions := types.ImageBuildOptions{
 		Tags:       []string{imageTag},
 		Dockerfile: dockerfilePath,
 		Remove:     true,
-		CacheFrom:  []string{imageTag},
+		CacheFrom:  cacheFrom,
 		BuildArgs:  buildArgs,
 	}
 	resp, err := d.dockerClient.ImageBuild(ctx, tarContext, buildOptions)

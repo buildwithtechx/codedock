@@ -8,41 +8,107 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
+
+	"codedock/backend/internal/store"
 )
 
 func (r *repo) CreateRecord(ctx context.Context, rec *BackupRecord) error {
 	if rec.ID == "" {
 		rec.ID = uuid.New().String()
 	}
+	now := time.Now().UTC()
 	if rec.StartedAt == "" {
-		rec.StartedAt = time.Now().UTC().Format(time.RFC3339)
+		rec.StartedAt = now.Format(time.RFC3339)
 	}
 	if rec.Status == "" {
 		rec.Status = RecordStatusRunning
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO backup_records (id, backup_config_id, database_id, s3_destination_id, sftp_destination_id, parent_record_id, status, file_path, file_size_bytes, s3_url, sftp_url, logs, started_at, completed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		rec.ID, rec.BackupConfigID, rec.DatabaseID, rec.S3DestinationID, rec.SFTPDestinationID, rec.ParentRecordID, string(rec.Status), rec.FilePath, rec.FileSizeBytes, rec.S3URL, rec.SFTPURL, rec.Logs, rec.StartedAt, nullIfEmpty(rec.CompletedAt))
+	err := r.queries.CreateBackupRecord(ctx, store.CreateBackupRecordParams{
+		ID:                rec.ID,
+		BackupConfigID:    rec.BackupConfigID,
+		DatabaseID:        nullableStr(rec.DatabaseID),
+		S3DestinationID:   nullableStr(rec.S3DestinationID),
+		SftpDestinationID: nullableStr(rec.SFTPDestinationID),
+		ParentRecordID:    nullableStr(rec.ParentRecordID),
+		Status:            string(rec.Status),
+		FilePath:          rec.FilePath,
+		FileSizeBytes:     rec.FileSizeBytes,
+		S3Url:             rec.S3URL,
+		SftpUrl:           nullableStr(rec.SFTPURL),
+		Logs:              rec.Logs,
+		StartedAt:         nullTimeFromStr(rec.StartedAt),
+		CompletedAt:       nullTimeFromStr(rec.CompletedAt),
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create backup record: %w", err)
 	}
 	return nil
 }
 
+func nullTimeFromStr(s string) sql.NullTime {
+	if s == "" {
+		return sql.NullTime{}
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return sql.NullTime{Time: t, Valid: true}
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return sql.NullTime{Time: t, Valid: true}
+	}
+	return sql.NullTime{}
+}
+
+func completedAtString(v any) string {
+	switch t := v.(type) {
+	case string:
+		return t
+	case []byte:
+		return string(t)
+	case time.Time:
+		return t.UTC().Format(time.RFC3339)
+	default:
+		return ""
+	}
+}
+
+func mapBackupRecordRow(row store.GetBackupRecordByIDRow) *BackupRecord {
+	var startedAt string
+	if row.StartedAt.Valid {
+		startedAt = row.StartedAt.Time.UTC().Format(time.RFC3339)
+	}
+	return &BackupRecord{
+		ID:                row.ID,
+		BackupConfigID:    row.BackupConfigID,
+		DatabaseID:        row.DatabaseID,
+		S3DestinationID:   row.S3DestinationID,
+		SFTPDestinationID: row.SftpDestinationID,
+		ParentRecordID:    row.ParentRecordID,
+		Status:            RecordStatus(row.Status),
+		FilePath:          row.FilePath,
+		FileSizeBytes:     row.FileSizeBytes,
+		S3URL:             row.S3Url,
+		SFTPURL:           row.SftpUrl,
+		Logs:              row.Logs,
+		StartedAt:         startedAt,
+		CompletedAt:       completedAtString(row.CompletedAt),
+		ProtectedUntil:    row.ProtectedUntil,
+		SHA256:            row.Sha256,
+		VerifiedAt:        row.VerifiedAt,
+	}
+}
+
 func (r *repo) ListRecordsByConfig(ctx context.Context, backupConfigID string) ([]*BackupRecord, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var list []*BackupRecord
-	err := r.db.SelectContext(ctx, &list, `SELECT id, backup_config_id, COALESCE(database_id, '') as database_id, COALESCE(s3_destination_id, '') as s3_destination_id, COALESCE(sftp_destination_id, '') as sftp_destination_id, COALESCE(parent_record_id, '') as parent_record_id, status, COALESCE(file_path, '') as file_path, file_size_bytes, COALESCE(s3_url, '') as s3_url, COALESCE(sftp_url, '') as sftp_url, COALESCE(logs, '') as logs, started_at, COALESCE(completed_at::text, '') as completed_at, protected_until, sha256, verified_at
-		FROM backup_records WHERE backup_config_id = $1 ORDER BY started_at DESC`, backupConfigID)
+	rows, err := r.queries.ListBackupRecordsByConfig(ctx, backupConfigID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list backup records: %w", err)
 	}
-	if list == nil {
-		list = make([]*BackupRecord, 0)
+	list := make([]*BackupRecord, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapBackupRecordRow(store.GetBackupRecordByIDRow(row)))
 	}
 	return list, nil
 }
@@ -50,14 +116,13 @@ func (r *repo) ListRecordsByConfig(ctx context.Context, backupConfigID string) (
 func (r *repo) ListRecordsByDatabase(ctx context.Context, databaseID string) ([]*BackupRecord, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var list []*BackupRecord
-	err := r.db.SelectContext(ctx, &list, `SELECT id, backup_config_id, COALESCE(database_id, '') as database_id, COALESCE(s3_destination_id, '') as s3_destination_id, COALESCE(sftp_destination_id, '') as sftp_destination_id, COALESCE(parent_record_id, '') as parent_record_id, status, COALESCE(file_path, '') as file_path, file_size_bytes, COALESCE(s3_url, '') as s3_url, COALESCE(sftp_url, '') as sftp_url, COALESCE(logs, '') as logs, started_at, COALESCE(completed_at::text, '') as completed_at, protected_until, sha256, verified_at
-		FROM backup_records WHERE database_id = $1 ORDER BY started_at DESC`, databaseID)
+	rows, err := r.queries.ListBackupRecordsByDatabase(ctx, nullableStr(databaseID))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list backup records by database: %w", err)
 	}
-	if list == nil {
-		list = make([]*BackupRecord, 0)
+	list := make([]*BackupRecord, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapBackupRecordRow(store.GetBackupRecordByIDRow(row)))
 	}
 	return list, nil
 }
@@ -68,44 +133,46 @@ func (r *repo) ListAllRecords(ctx context.Context, limit int) ([]*BackupRecord, 
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	var list []*BackupRecord
-	err := r.db.SelectContext(ctx, &list, `SELECT id, backup_config_id, COALESCE(database_id, '') as database_id, COALESCE(s3_destination_id, '') as s3_destination_id, COALESCE(sftp_destination_id, '') as sftp_destination_id, COALESCE(parent_record_id, '') as parent_record_id, status, COALESCE(file_path, '') as file_path, file_size_bytes, COALESCE(s3_url, '') as s3_url, COALESCE(sftp_url, '') as sftp_url, COALESCE(logs, '') as logs, started_at, COALESCE(completed_at::text, '') as completed_at, protected_until, sha256, verified_at
-		FROM backup_records WHERE EXISTS (SELECT 1 FROM backup_configs WHERE backup_configs.id = backup_records.backup_config_id) ORDER BY started_at DESC LIMIT $1`, limit)
+	rows, err := r.queries.ListAllBackupRecords(ctx, int32(limit))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list all backup records: %w", err)
 	}
-	if list == nil {
-		list = make([]*BackupRecord, 0)
+	list := make([]*BackupRecord, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapBackupRecordRow(store.GetBackupRecordByIDRow(row)))
 	}
 	return list, nil
 }
 
 func (r *repo) GetRecordByID(ctx context.Context, id string) (*BackupRecord, error) {
-	var rec BackupRecord
-	err := r.db.GetContext(ctx, &rec, `
-		SELECT id, backup_config_id, COALESCE(database_id, '') as database_id, COALESCE(s3_destination_id, '') as s3_destination_id, COALESCE(sftp_destination_id, '') as sftp_destination_id, COALESCE(parent_record_id, '') as parent_record_id, status, COALESCE(file_path, '') as file_path, file_size_bytes, COALESCE(s3_url, '') as s3_url, COALESCE(sftp_url, '') as sftp_url, COALESCE(logs, '') as logs, started_at, COALESCE(completed_at::text, '') as completed_at, protected_until, sha256, verified_at
-		FROM backup_records WHERE id = $1`, id)
+	row, err := r.queries.GetBackupRecordByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrBackupRecordNotFound
 		}
 		return nil, err
 	}
-	return &rec, nil
+	return mapBackupRecordRow(row), nil
 }
 
 func (r *repo) UpdateRecord(ctx context.Context, rec *BackupRecord) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res, err := r.db.ExecContext(ctx, `
-		UPDATE backup_records
-		SET sha256 = $1, verified_at = $2, status = $3, file_path = $4, s3_url = $5, sftp_url = $6, s3_destination_id = $7, sftp_destination_id = $8, parent_record_id = $9, logs = $10, file_size_bytes = $11, completed_at = $12
-		WHERE id = $13 AND (status!='expiring' OR $14 IN ('expired','failed'))`,
-		rec.SHA256, rec.VerifiedAt, string(rec.Status), rec.FilePath, rec.S3URL, rec.SFTPURL, rec.S3DestinationID, rec.SFTPDestinationID, rec.ParentRecordID, rec.Logs, rec.FileSizeBytes, nullIfEmpty(rec.CompletedAt), rec.ID, string(rec.Status))
-	if err != nil {
-		return err
-	}
-	rows, err := res.RowsAffected()
+	rows, err := r.queries.UpdateBackupRecord(ctx, store.UpdateBackupRecordParams{
+		Sha256:            rec.SHA256,
+		VerifiedAt:        rec.VerifiedAt,
+		Status:            string(rec.Status),
+		FilePath:          rec.FilePath,
+		S3Url:             rec.S3URL,
+		SftpUrl:           nullableStr(rec.SFTPURL),
+		S3DestinationID:   nullableStr(rec.S3DestinationID),
+		SftpDestinationID: nullableStr(rec.SFTPDestinationID),
+		ParentRecordID:    nullableStr(rec.ParentRecordID),
+		Logs:              rec.Logs,
+		FileSizeBytes:     rec.FileSizeBytes,
+		CompletedAt:       nullTimeFromStr(rec.CompletedAt),
+		ID:                rec.ID,
+	})
 	if err != nil {
 		return err
 	}
@@ -115,21 +182,13 @@ func (r *repo) UpdateRecord(ctx context.Context, rec *BackupRecord) error {
 	return nil
 }
 
-func nullIfEmpty(value string) any {
-	if value == "" {
-		return nil
-	}
-	return value
-}
-
 func (r *repo) DeleteRecord(ctx context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	result, err := r.db.ExecContext(ctx, "DELETE FROM backup_records WHERE id=$1 AND protected_until<=$2 AND status NOT IN ('running','completed')", id, time.Now().Unix())
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
+	count, err := r.queries.DeleteBackupRecord(ctx, store.DeleteBackupRecordParams{
+		ID:             id,
+		ProtectedUntil: time.Now().Unix(),
+	})
 	if err != nil {
 		return err
 	}
@@ -140,22 +199,24 @@ func (r *repo) DeleteRecord(ctx context.Context, id string) error {
 }
 
 func (r *repo) ListRecordsByConfigs(ctx context.Context, configIDs []string, limit int) ([]*BackupRecord, error) {
-	list := make([]*BackupRecord, 0)
 	if len(configIDs) == 0 {
-		return list, nil
+		return []*BackupRecord{}, nil
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	query, args, err := sqlx.In(`SELECT id, backup_config_id, COALESCE(database_id, '') AS database_id, COALESCE(s3_destination_id, '') AS s3_destination_id, COALESCE(sftp_destination_id, '') AS sftp_destination_id, COALESCE(parent_record_id, '') AS parent_record_id, status, COALESCE(file_path, '') AS file_path, file_size_bytes, COALESCE(s3_url, '') AS s3_url, COALESCE(sftp_url, '') AS sftp_url, COALESCE(logs, '') AS logs, started_at, COALESCE(completed_at::text, '') AS completed_at, protected_until, sha256, verified_at FROM backup_records WHERE backup_config_id IN (?) ORDER BY started_at DESC LIMIT ?`, configIDs, limit)
-	if err != nil {
-		return nil, fmt.Errorf("prepare scoped backup query: %w", err)
-	}
-	query = r.db.Rebind(query)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := r.db.SelectContext(ctx, &list, query, args...); err != nil {
+	rows, err := r.queries.ListBackupRecordsByConfigs(ctx, store.ListBackupRecordsByConfigsParams{
+		Column1: configIDs,
+		Limit:   int32(limit),
+	})
+	if err != nil {
 		return nil, fmt.Errorf("list accessible backup records: %w", err)
+	}
+	list := make([]*BackupRecord, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, mapBackupRecordRow(store.GetBackupRecordByIDRow(row)))
 	}
 	return list, nil
 }

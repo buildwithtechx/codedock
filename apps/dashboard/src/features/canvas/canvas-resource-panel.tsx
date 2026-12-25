@@ -1,5 +1,4 @@
 import type { Node } from '@xyflow/react';
-import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
 import {
   useExecuteResourceAction,
@@ -7,7 +6,6 @@ import {
   useObserveCanvasResource,
 } from '#/hooks/use-canvas';
 import { ClusterDatabaseScaling } from './cluster-database-scaling';
-import { TopologyScalingSetup } from './topology-scaling-setup';
 
 export function CanvasResourcePanel({
   node,
@@ -18,14 +16,13 @@ export function CanvasResourcePanel({
   onClose: () => void;
   environmentId: string;
 }) {
-  const [setupModalOpen, setSetupModalOpen] = useState(false);
   const serviceId = typeof node.data.serviceId === 'string' ? node.data.serviceId : '';
   const databaseId = typeof node.data.databaseId === 'string' ? node.data.databaseId : '';
   const projectId = typeof node.data.projectId === 'string' ? node.data.projectId : '';
   const clusterId = typeof node.data.clusterId === 'string' ? node.data.clusterId : '';
   const engine = typeof node.data.engine === 'string' ? node.data.engine : 'postgres';
   const instances = typeof node.data.instances === 'number' ? node.data.instances : 1;
-  const path = serviceId ? `/apps/${serviceId}` : databaseId ? `/databases/${databaseId}` : '';
+  const path = serviceId ? `/services/${serviceId}` : databaseId ? `/databases/${databaseId}` : '';
   const details = useGetCanvasResourceDetails(node.id, path);
   const metrics = useObserveCanvasResource(environmentId, node.id, {
     enabled: Boolean(path || node.data.stackId),
@@ -75,14 +72,7 @@ export function CanvasResourcePanel({
           databaseId={databaseId}
           currentInstances={instances}
           engine={engine}
-          onOpenSetup={() => setSetupModalOpen(true)}
-        />
-      )}
-      {clusterId && (
-        <TopologyScalingSetup
-          clusterId={clusterId}
-          isOpen={setupModalOpen}
-          onClose={() => setSetupModalOpen(false)}
+          onOpenSetup={() => {}}
         />
       )}
       {!!node.data.stackId && (

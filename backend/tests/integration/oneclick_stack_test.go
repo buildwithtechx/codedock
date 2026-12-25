@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	cdkdb "codedock/backend/database"
 	composemod "codedock/backend/internal/compose"
-	cdkdb "codedock/backend/internal/db"
 	compose "codedock/backend/internal/docker"
 	"codedock/backend/internal/environments"
 	"codedock/backend/internal/projects"

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
+	"codedock/backend/configs"
 	"codedock/backend/internal/apps"
-	"codedock/backend/internal/config"
 	"codedock/backend/internal/databases"
 	"codedock/backend/internal/mcp"
 	"codedock/backend/internal/projects"
@@ -112,6 +112,6 @@ func buildInstanceContext(ctx context.Context, currentPath string, mentions []Re
 		}
 	}
 
-	sb.WriteString("\n### Guidelines\n- Reference real projects, services, IDs, and statuses from this instance.\n- Provide clickable Markdown links to dashboard routes when helpful (e.g. `[Projects](/projects)`).\n- Use MCP tools to inspect logs, check stats, or trigger actions (`post_apps_by_id_redeploy`, `post_apps_by_id_restart`, `post_apps_by_id_stop`).\n")
+	sb.WriteString("\n### Guidelines\n- Reference real projects, services, IDs, and statuses from this instance.\n- Provide clickable Markdown links to dashboard routes when helpful (e.g. `[Projects](/projects)`).\n- Use MCP tools to inspect logs, check stats, or trigger actions (`post_services_by_id_redeploy`, `post_services_by_id_restart`, `post_services_by_id_stop`).\n")
 	return sb.String()
 }

@@ -4,7 +4,6 @@ import type {
   ClusterNode,
   ClusterOperation,
   ClusterReview,
-  ClusterScaling,
   ComputeCluster,
 } from '#/interfaces/clusters';
 import type {
@@ -141,37 +140,6 @@ export const clustersService = {
     );
   },
 
-  getScaling: async (clusterId: string): Promise<ClusterScaling> => {
-    const res = await apiClient.get<{ data: ClusterScaling }>(
-      `/system/compute-clusters/${encodeURIComponent(clusterId)}/scaling`
-    );
-    return res.data;
-  },
-
-  setupScaling: async (clusterId: string): Promise<ClusterScaling> => {
-    const res = await apiClient.post<{ data: ClusterScaling }>(
-      `/system/compute-clusters/${encodeURIComponent(clusterId)}/scaling/setup`,
-      {}
-    );
-    return res.data;
-  },
-
-  retryScaling: async (clusterId: string): Promise<ClusterScaling> => {
-    const res = await apiClient.post<{ data: ClusterScaling }>(
-      `/system/compute-clusters/${encodeURIComponent(clusterId)}/scaling/retry`,
-      {}
-    );
-    return res.data;
-  },
-
-  removeScaling: async (clusterId: string): Promise<ClusterScaling> => {
-    const res = await apiClient.post<{ data: ClusterScaling }>(
-      `/system/compute-clusters/${encodeURIComponent(clusterId)}/scaling/remove`,
-      {}
-    );
-    return res.data;
-  },
-
   reviewDatabaseScale: async (
     projectId: string,
     clusterId: string,
@@ -202,5 +170,5 @@ export const clustersService = {
   },
 };
 
-export type { ClusterNode, ClusterScaling, ComputeCluster };
+export type { ClusterNode, ComputeCluster };
 export * from '#/interfaces/clusters';

@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"codedock/backend/internal/config"
+	"codedock/backend/configs"
 	"codedock/backend/internal/users"
 	"codedock/backend/internal/version"
 	"github.com/labstack/echo/v4"
