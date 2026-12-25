@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/main.exe ./backend/cmd/codedockd"
+  cmd = "go build -o ./tmp/main.exe ./backend/cmd"
   entrypoint = ["./tmp/main.exe"]
   include_dir = ["backend", "types"]
   include_ext = ["go", "tpl", "tmpl", "html"]

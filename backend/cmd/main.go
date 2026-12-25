@@ -15,7 +15,7 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/joho/godotenv"
 
-	"codedock/backend/cmd/codedockd/commands"
+	"codedock/backend/cmd/commands"
 	"codedock/backend/internal/app"
 	"codedock/backend/internal/config"
 	deploy "codedock/backend/internal/deployments"
