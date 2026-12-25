@@ -1,10 +1,13 @@
 import type { CodedockDatabase } from '../interfaces';
-import { apiRequest } from './client';
+import { apiRequest, unwrapArray, unwrapData } from './client';
 
 export const DatabasesApi = {
   async listDatabases(url: string, token: string): Promise<CodedockDatabase[]> {
-    const res = await apiRequest<CodedockDatabase[]>(url, token, '/api/databases');
-    return Array.isArray(res) ? res : [];
+    const res = await apiRequest<unknown>(url, token, '/api/databases');
+    return unwrapArray<CodedockDatabase>(res).map((db) => ({
+      ...db,
+      type: db.type || db.engine || '',
+    }));
   },
 
   async restartDatabase(url: string, token: string, databaseId: string): Promise<void> {
@@ -30,11 +33,12 @@ export const DatabasesApi = {
     token: string,
     databaseId: string
   ): Promise<{ connectionString?: string; password?: string; username?: string }> {
-    return await apiRequest(
+    const res = await apiRequest<unknown>(
       url,
       token,
       `/api/databases/${encodeURIComponent(databaseId)}/credentials/reveal`,
       { method: 'POST' }
     );
+    return unwrapData<{ connectionString?: string; password?: string; username?: string }>(res);
   },
 };

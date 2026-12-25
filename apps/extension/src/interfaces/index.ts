@@ -56,10 +56,19 @@ export interface CodedockApp {
   updatedAt?: string;
 }
 
+export interface CodedockOrganization {
+  id: string;
+  name: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CodedockDatabase {
   id: string;
   name: string;
   type: 'postgres' | 'mysql' | 'redis' | 'mongodb' | 'mariadb' | string;
+  engine?: string;
+  username?: string;
   status: 'running' | 'stopped' | 'failed' | string;
   projectId?: string;
   port?: number;

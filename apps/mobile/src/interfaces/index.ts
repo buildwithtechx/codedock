@@ -7,6 +7,13 @@ export interface CodedockConnection {
   version?: string;
 }
 
+export interface CodedockOrganization {
+  id: string;
+  name: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CodedockProject {
   id: string;
   name: string;

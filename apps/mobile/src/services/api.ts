@@ -4,6 +4,7 @@ import type {
   CodedockDatabase,
   CodedockDeployment,
   CodedockMeta,
+  CodedockOrganization,
   CodedockProject,
   CodedockServer,
   UserProfile,
@@ -12,6 +13,46 @@ import { env } from '@/env';
 import { cleanUrl } from '@/utils';
 
 export const DEFAULT_CLOUD_URL = env.EXPO_PUBLIC_CODEDOCK_CLOUD_URL;
+
+interface ApiEnvelope<T> {
+  status?: string;
+  message?: string;
+  data?: T;
+}
+
+function isEnvelope(value: unknown): value is ApiEnvelope<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'data' in value &&
+    ('status' in value || 'message' in value)
+  );
+}
+
+function unwrapData<T>(payload: unknown): T {
+  if (isEnvelope(payload)) {
+    return payload.data as T;
+  }
+  return payload as T;
+}
+
+function unwrapList<T>(payload: unknown, keys: string[] = []): T[] {
+  const inner = unwrapData<unknown>(payload);
+  if (Array.isArray(inner)) return inner as T[];
+  if (inner && typeof inner === 'object') {
+    const record = inner as Record<string, unknown>;
+    for (const key of ['records', 'items', ...keys]) {
+      if (Array.isArray(record[key])) return record[key] as T[];
+    }
+  }
+  if (payload && typeof payload === 'object') {
+    const record = payload as Record<string, unknown>;
+    for (const key of ['records', 'items', ...keys]) {
+      if (Array.isArray(record[key])) return record[key] as T[];
+    }
+  }
+  return [];
+}
 
 function createClient(url: string, token: string = '') {
   return axios.create({
@@ -38,7 +79,7 @@ export const MobileApi = {
   }> {
     const client = createClient(url);
     const { data } = await client.post('/api/auth/device/code', { clientName });
-    return data.data;
+    return unwrapData(data);
   },
 
   async pollDeviceToken(
@@ -53,27 +94,31 @@ export const MobileApi = {
   }> {
     const client = createClient(url);
     const { data } = await client.post('/api/auth/device/token', { deviceCode });
-    return data.data;
+    return unwrapData(data);
   },
+
   async getMeta(url: string): Promise<CodedockMeta> {
     const client = createClient(url);
-    const { data } = await client.get<CodedockMeta>('/api/meta');
-    return data;
+    const { data } = await client.get<unknown>('/api/meta');
+    return unwrapData<CodedockMeta>(data);
   },
 
   async getMe(url: string, token: string): Promise<UserProfile> {
     const client = createClient(url, token);
-    const { data } = await client.get<UserProfile>('/api/auth/me');
-    return data;
+    const { data } = await client.get<unknown>('/api/auth/me');
+    return unwrapData<UserProfile>(data);
+  },
+
+  async listOrganizations(url: string, token: string): Promise<CodedockOrganization[]> {
+    const client = createClient(url, token);
+    const { data } = await client.get<unknown>('/api/organizations');
+    return unwrapList<CodedockOrganization>(data);
   },
 
   async listProjects(url: string, token: string): Promise<CodedockProject[]> {
     const client = createClient(url, token);
-    const { data } = await client.get<any>('/api/projects');
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.projects)) return data.projects;
-    if (Array.isArray(data?.data)) return data.data;
-    return [];
+    const { data } = await client.get<unknown>('/api/projects');
+    return unwrapList<CodedockProject>(data, ['projects']);
   },
 
   async listApps(url: string, token: string, projectId?: string): Promise<CodedockApp[]> {
@@ -81,11 +126,8 @@ export const MobileApi = {
     const endpoint = projectId
       ? `/api/projects/${encodeURIComponent(projectId)}/services`
       : '/api/services';
-    const { data } = await client.get<any>(endpoint);
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.services)) return data.services;
-    if (Array.isArray(data?.data)) return data.data;
-    return [];
+    const { data } = await client.get<unknown>(endpoint);
+    return unwrapList<CodedockApp>(data, ['services']);
   },
 
   async redeployApp(url: string, token: string, appId: string): Promise<void> {
@@ -105,8 +147,8 @@ export const MobileApi = {
 
   async listDatabases(url: string, token: string): Promise<CodedockDatabase[]> {
     const client = createClient(url, token);
-    const { data } = await client.get<CodedockDatabase[]>('/api/databases');
-    return Array.isArray(data) ? data : [];
+    const { data } = await client.get<unknown>('/api/databases');
+    return unwrapList<CodedockDatabase>(data);
   },
 
   async restartDatabase(url: string, token: string, dbId: string): Promise<void> {
@@ -130,32 +172,51 @@ export const MobileApi = {
     dbId: string
   ): Promise<{ password?: string }> {
     const client = createClient(url, token);
-    const { data } = await client.post<{ password?: string }>(
+    const { data } = await client.post<unknown>(
       `/api/databases/${encodeURIComponent(dbId)}/credentials/reveal`
     );
-    return data;
+    return unwrapData<{ password?: string }>(data) ?? {};
   },
 
   async listServers(url: string, token: string): Promise<CodedockServer[]> {
     const client = createClient(url, token);
-    const { data } = await client.get<CodedockServer[]>('/api/servers');
-    return Array.isArray(data) ? data : [];
+    const { data } = await client.get<unknown>('/api/servers');
+    return unwrapList<CodedockServer>(data);
   },
 
   async listDeployments(
     url: string,
     token: string,
-    limit: number = 20
+    limit: number = 20,
+    organizationId?: string
   ): Promise<CodedockDeployment[]> {
+    let orgId = organizationId?.trim();
+    if (!orgId) {
+      const orgs = await MobileApi.listOrganizations(url, token);
+      orgId = orgs[0]?.id;
+    }
+    if (!orgId) {
+      return [];
+    }
+
     const client = createClient(url, token);
-    const { data } = await client.get<CodedockDeployment[]>(`/api/deployments?limit=${limit}`);
-    return Array.isArray(data) ? data : [];
+    const { data } = await client.get<unknown>('/api/deployments', {
+      params: { organizationId: orgId, limit },
+    });
+    return unwrapList<CodedockDeployment>(data);
   },
 
   async getDeploymentLogs(url: string, token: string, id: string): Promise<string> {
     const client = createClient(url, token);
-    const { data } = await client.get<string>(`/api/deployments/${encodeURIComponent(id)}/logs`);
-    return typeof data === 'string' ? data : JSON.stringify(data);
+    const { data } = await client.get<unknown>(`/api/deployments/${encodeURIComponent(id)}/logs`);
+    const inner = unwrapData<unknown>(data);
+    if (typeof inner === 'string') return inner;
+    if (inner && typeof inner === 'object') {
+      const record = inner as { buildLogs?: unknown; logs?: unknown };
+      if (typeof record.buildLogs === 'string') return record.buildLogs;
+      if (typeof record.logs === 'string') return record.logs;
+    }
+    return '';
   },
 
   async registerDeviceToken(
@@ -173,14 +234,12 @@ export const MobileApi = {
 
   async askAiCopilot(url: string, token: string, prompt: string): Promise<string> {
     const client = createClient(url, token);
-    const { data } = await client.post<{ data?: { reply?: string }; reply?: string }>(
-      '/api/ai/assistant/chat',
-      {
-        messages: [{ role: 'user', content: prompt }],
-        mode: 'agent',
-        currentPath: '/mobile',
-      }
-    );
-    return data?.data?.reply || data?.reply || 'No response returned from Codedock Copilot.';
+    const { data } = await client.post<unknown>('/api/ai/chat', {
+      messages: [{ role: 'user', content: prompt }],
+      mode: 'agent',
+      currentPath: '/mobile',
+    });
+    const result = unwrapData<{ reply?: string }>(data);
+    return result?.reply || 'No response returned from Codedock Copilot.';
   },
 };

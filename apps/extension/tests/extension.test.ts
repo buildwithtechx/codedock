@@ -1,16 +1,51 @@
 import * as assert from 'node:assert';
-
-// You can import and use all API from the 'vscode' module
-// as well as import your extension to test it
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 
-// import * as myExtension from '../../extension';
+interface ExtensionManifest {
+  publisher: string;
+  name: string;
+  contributes: {
+    commands: Array<{ command: string }>;
+    views: Record<string, Array<{ id: string }>>;
+  };
+}
 
 suite('Extension Test Suite', () => {
-  vscode.window.showInformationMessage('Start all tests.');
+  const packageJsonPath = path.resolve(__dirname, '../../package.json');
+  const manifest = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as ExtensionManifest;
+  const extensionId = `${manifest.publisher}.${manifest.name}`;
 
-  test('Sample test', () => {
-    assert.strictEqual(-1, [1, 2, 3].indexOf(5));
-    assert.strictEqual(-1, [1, 2, 3].indexOf(0));
+  test('Extension activates cleanly', async () => {
+    const ext = vscode.extensions.getExtension(extensionId);
+    assert.ok(ext, `Extension ${extensionId} should be discoverable`);
+    await ext.activate();
+    assert.strictEqual(ext.isActive, true, `Extension ${extensionId} should be active`);
+  });
+
+  test('All contributed commands are registered', async () => {
+    const ext = vscode.extensions.getExtension(extensionId);
+    assert.ok(ext, `Extension ${extensionId} should be discoverable`);
+    if (!ext.isActive) {
+      await ext.activate();
+    }
+
+    const registeredCommands = new Set(await vscode.commands.getCommands(true));
+    for (const cmd of manifest.contributes.commands) {
+      assert.ok(
+        registeredCommands.has(cmd.command),
+        `Expected command "${cmd.command}" to be registered`
+      );
+    }
+  });
+
+  test('Expected sidebar views are declared in package.json', () => {
+    const sidebarViews = (manifest.contributes.views['codedock-sidebar'] || []).map((v) => v.id);
+    assert.deepStrictEqual(sidebarViews, [
+      'codedock.views.workloads',
+      'codedock.views.servers',
+      'codedock.views.deployments',
+    ]);
   });
 });

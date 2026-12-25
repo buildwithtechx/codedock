@@ -2,6 +2,59 @@ export function cleanBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Unwraps the standard backend `{ status, message, data }` envelope when present,
+ * otherwise returns the raw payload as-is.
+ */
+export function unwrapData<T>(payload: unknown): T {
+  if (
+    isRecord(payload) &&
+    'data' in payload &&
+    payload.data !== undefined &&
+    payload.data !== null
+  ) {
+    return payload.data as T;
+  }
+  return payload as T;
+}
+
+/**
+ * Extracts an array from raw arrays, `{ data: [...] }`, paginated
+ * `{ data: { records: [...] } }`, or `{ data: { items: [...] } }` responses.
+ */
+export function unwrapArray<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) {
+    return payload as T[];
+  }
+  if (!isRecord(payload)) {
+    return [];
+  }
+
+  if (Array.isArray(payload.data)) {
+    return payload.data as T[];
+  }
+  if (isRecord(payload.data)) {
+    if (Array.isArray(payload.data.records)) {
+      return payload.data.records as T[];
+    }
+    if (Array.isArray(payload.data.items)) {
+      return payload.data.items as T[];
+    }
+  }
+  if (Array.isArray(payload.records)) {
+    return payload.records as T[];
+  }
+  if (Array.isArray(payload.items)) {
+    return payload.items as T[];
+  }
+
+  return [];
+}
+
 export async function apiRequest<T>(
   url: string,
   token: string,

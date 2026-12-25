@@ -226,7 +226,7 @@ export function registerAppCommands(
 
       let targetUrl = conn.url;
       if (node?.app?.id) {
-        targetUrl = `${conn.url}/apps/${encodeURIComponent(node.app.id)}`;
+        targetUrl = `${conn.url}/services/${encodeURIComponent(node.app.id)}`;
       }
 
       vscode.env.openExternal(vscode.Uri.parse(targetUrl));

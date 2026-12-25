@@ -1,22 +1,15 @@
 import type { CodedockApp, CodedockProject, ServiceVariable } from '../interfaces';
-import { apiRequest } from './client';
+import { apiRequest, unwrapArray } from './client';
 
 export const WorkloadsApi = {
   async listProjects(url: string, token: string): Promise<CodedockProject[]> {
-    const res = await apiRequest<CodedockProject[]>(url, token, '/api/projects');
-    return Array.isArray(res) ? res : [];
+    const res = await apiRequest<unknown>(url, token, '/api/projects');
+    return unwrapArray<CodedockProject>(res);
   },
 
   async listApps(url: string, token: string): Promise<CodedockApp[]> {
-    const res = await apiRequest<CodedockApp[] | { data?: CodedockApp[] }>(
-      url,
-      token,
-      '/api/services'
-    );
-    if (Array.isArray(res)) {
-      return res;
-    }
-    return Array.isArray(res?.data) ? res.data : [];
+    const res = await apiRequest<unknown>(url, token, '/api/services');
+    return unwrapArray<CodedockApp>(res);
   },
 
   async redeployApp(url: string, token: string, appId: string): Promise<void> {
@@ -38,11 +31,11 @@ export const WorkloadsApi = {
   },
 
   async getAppVariables(url: string, token: string, serviceId: string): Promise<ServiceVariable[]> {
-    const res = await apiRequest<ServiceVariable[]>(
+    const res = await apiRequest<unknown>(
       url,
       token,
       `/api/services/${encodeURIComponent(serviceId)}/variables`
     );
-    return Array.isArray(res) ? res : [];
+    return unwrapArray<ServiceVariable>(res);
   },
 };

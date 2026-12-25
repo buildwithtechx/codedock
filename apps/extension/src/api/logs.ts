@@ -1,4 +1,13 @@
-import { cleanBaseUrl } from './client';
+import { cleanBaseUrl, unwrapData } from './client';
+
+function emitLine(rawLine: string, onLine: (line: string) => void): void {
+  const trimmed = rawLine.trim();
+  if (trimmed.startsWith('data:')) {
+    onLine(trimmed.replace(/^data:\s*/, ''));
+  } else if (trimmed && !trimmed.startsWith(':')) {
+    onLine(trimmed);
+  }
+}
 
 export function streamRuntimeLogs(
   url: string,
@@ -17,13 +26,31 @@ export function streamRuntimeLogs(
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token.trim()}`,
-          Accept: 'text/event-stream',
+          Accept: 'text/event-stream, application/json',
         },
         signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
         throw new Error(`Log stream failed (${response.status}: ${response.statusText})`);
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const json = await response.json();
+        const data = unwrapData<unknown>(json);
+        const text =
+          typeof data === 'string'
+            ? data
+            : typeof data === 'object' && data !== null && 'logs' in data
+              ? String((data as { logs?: unknown }).logs ?? '')
+              : '';
+        for (const line of text.split('\n')) {
+          if (line.trim()) {
+            onLine(line);
+          }
+        }
+        return;
       }
 
       const reader = response.body.getReader();
@@ -39,14 +66,12 @@ export function streamRuntimeLogs(
         buffer = lines.pop() ?? '';
 
         for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith('data:')) {
-            const data = trimmed.replace(/^data:\s*/, '');
-            onLine(data);
-          } else if (trimmed && !trimmed.startsWith(':')) {
-            onLine(trimmed);
-          }
+          emitLine(line, onLine);
         }
+      }
+
+      if (!controller.signal.aborted && buffer.trim()) {
+        emitLine(buffer, onLine);
       }
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
