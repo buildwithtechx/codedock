@@ -80,11 +80,11 @@ export function NavItem({
       search={item.search as never}
       aria-current={isActive ? 'page' : undefined}
       className={`group flex items-center rounded-lg font-medium text-[13px] transition-colors ${
-        collapsed ? 'mx-auto size-9 justify-center' : 'h-8 gap-2.5 px-2.5'
+        collapsed ? 'mx-auto size-8.5 justify-center' : 'h-7.5 gap-2.5 px-2.5'
       } ${
         isActive
-          ? 'bg-sidebar-accent text-sidebar-foreground'
-          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+          : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
       }`}
       target={item.external ? '_blank' : undefined}
       rel={item.external ? 'noopener noreferrer' : undefined}
@@ -93,7 +93,7 @@ export function NavItem({
         <item.icon
           className={`size-4 shrink-0 transition-colors ${
             isActive
-              ? 'text-sidebar-foreground'
+              ? 'text-sidebar-accent-foreground'
               : 'text-muted-foreground group-hover:text-sidebar-foreground'
           }`}
         />

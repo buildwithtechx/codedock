@@ -186,11 +186,13 @@ export const SettingsLayout = () => {
               aria-current={isActive ? 'page' : undefined}
               className={`flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 font-medium text-[13px] transition-colors ${
                 isActive
-                  ? 'bg-sidebar-accent text-sidebar-foreground'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                  : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
               }`}
             >
-              <span className={isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'}>
+              <span
+                className={isActive ? 'text-sidebar-accent-foreground' : 'text-muted-foreground'}
+              >
                 {tab.icon}
               </span>
               {tab.label}
@@ -208,6 +210,13 @@ export const SettingsLayout = () => {
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
+                id="settings-nav-search"
+                name="settings-nav-search"
+                autoComplete="off"
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-form-type="other"
+                role="searchbox"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
                 placeholder="Search settings…"
@@ -230,7 +239,7 @@ export const SettingsLayout = () => {
             ) : (
               filteredGroups.map((group) => (
                 <div key={group.label} className="space-y-0.5">
-                  <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground/70">
+                  <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground">
                     {group.label}
                   </p>
                   {group.tabs.map((tab) => {
@@ -243,13 +252,13 @@ export const SettingsLayout = () => {
                         aria-current={isActive ? 'page' : undefined}
                         className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium text-[13px] transition-colors ${
                           isActive
-                            ? 'bg-sidebar-accent text-sidebar-foreground'
-                            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+                            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                            : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
                         }`}
                       >
                         <span
                           className={`shrink-0 ${
-                            isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'
+                            isActive ? 'text-sidebar-accent-foreground' : 'text-muted-foreground'
                           }`}
                         >
                           {tab.icon}

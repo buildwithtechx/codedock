@@ -141,9 +141,17 @@ export function AiProviderCard({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">API Key</Label>
+            <Label htmlFor={`ai-api-key-${provider.id}`} className="text-xs">
+              API Key
+            </Label>
             <Input
+              id={`ai-api-key-${provider.id}`}
+              name={`ai-api-key-${provider.id}`}
               type="password"
+              autoComplete="new-password"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              data-form-type="other"
               placeholder={`API key for ${provider.name}`}
               value={currentKey}
               onChange={(e) => onKeyChange(e.target.value)}

@@ -244,17 +244,17 @@ export function AppSidebar({
           aria-label="Primary navigation"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-0.5"
         >
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {sections.map((section, idx) => (
               <div
                 key={section.label}
                 className={cn(
                   'space-y-0.5',
-                  navCollapsed && idx > 0 && 'border-sidebar-border/50 border-t pt-1.5'
+                  navCollapsed && idx > 0 && 'border-sidebar-border border-t pt-1.5'
                 )}
               >
                 {!navCollapsed && (
-                  <p className="px-2.5 pb-0.5 font-medium text-[11px] text-muted-foreground/70">
+                  <p className="px-2.5 pb-0.5 font-medium text-[11px] text-muted-foreground">
                     {section.label}
                   </p>
                 )}

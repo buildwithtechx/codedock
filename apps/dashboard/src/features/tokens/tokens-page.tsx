@@ -82,11 +82,13 @@ export function TokensLayout() {
               aria-current={isActive ? 'page' : undefined}
               className={`flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 font-medium text-[13px] transition-colors ${
                 isActive
-                  ? 'bg-sidebar-accent text-sidebar-foreground'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                  : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
               }`}
             >
-              <span className={isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'}>
+              <span
+                className={isActive ? 'text-sidebar-accent-foreground' : 'text-muted-foreground'}
+              >
                 {tab.icon}
               </span>
               {tab.label}
@@ -100,9 +102,7 @@ export function TokensLayout() {
         hideRailWhenStacked
         rail={
           <nav aria-label="Keys and tokens navigation" className="space-y-0.5">
-            <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground/70">
-              Credentials
-            </p>
+            <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground">Credentials</p>
             {visibleTabs.map((tab) => {
               const isActive = tab.id === activeTab;
               return (
@@ -113,13 +113,13 @@ export function TokensLayout() {
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium text-[13px] transition-colors ${
                     isActive
-                      ? 'bg-sidebar-accent text-sidebar-foreground'
-                      : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+                      ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
                   }`}
                 >
                   <span
                     className={`shrink-0 ${
-                      isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'
+                      isActive ? 'text-sidebar-accent-foreground' : 'text-muted-foreground'
                     }`}
                   >
                     {tab.icon}
