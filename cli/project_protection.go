@@ -113,11 +113,14 @@ var routeProtectionUnlockCmd = &cobra.Command{
 		yes, _ := cmd.Flags().GetBool("yes")
 
 		if !yes {
-			fmt.Printf("Make %s public without password challenge? (y/N): ", hostname)
+			if flagJSON {
+				return fmt.Errorf("unlock requires --yes when using --json")
+			}
+			fmt.Fprintf(os.Stderr, "Make %s public without password challenge? (y/N): ", hostname)
 			var resp string
 			fmt.Scanln(&resp)
 			if strings.ToLower(strings.TrimSpace(resp)) != "y" {
-				fmt.Println("Cancelled")
+				fmt.Fprintln(os.Stderr, "Cancelled")
 				return nil
 			}
 		}

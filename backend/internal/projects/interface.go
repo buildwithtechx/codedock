@@ -34,6 +34,9 @@ type ProjectSettingsRepository interface {
 	DeleteToken(ctx context.Context, id, projectID string) error
 	GetTokenByHash(ctx context.Context, tokenHash string) (*ProjectToken, error)
 	UpdateTokenLastUsed(ctx context.Context, id string) error
+	ListMembers(ctx context.Context, projectID string) ([]*ProjectMember, error)
+	AddMember(ctx context.Context, projectID, email, permission string) (*ProjectMember, error)
+	RemoveMember(ctx context.Context, projectID, memberID string) error
 }
 
 // OrganizationRepository checks user membership inside organizations.

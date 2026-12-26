@@ -1,8 +1,17 @@
 package deployments
 
-import "testing"
+import (
+	"testing"
+
+	config "codedock/backend/configs"
+)
 
 func TestBuildTraefikLabelsRoutesEveryHostOnOnePort(t *testing.T) {
+	cfg := config.Get()
+	prev := cfg.Traefik.DockerHost
+	cfg.Traefik.DockerHost = ""
+	t.Cleanup(func() { cfg.Traefik.DockerHost = prev })
+
 	manager := &ContainerManager{}
 	labels := manager.buildTraefikLabels("svc", []RouteHost{
 		{Host: "web.example.com"},
@@ -32,6 +41,12 @@ func TestBuildTraefikLabelsRoutesEveryHostOnOnePort(t *testing.T) {
 	}
 	if labels["traefik.http.routers.svc-1.tls"] != "true" || labels["traefik.http.routers.svc-1.tls.certresolver"] != "letsencrypt" {
 		t.Errorf("alias tls labels missing: %#v", labels)
+	}
+
+	cfg.Traefik.DockerHost = "tcp://remote-docker:2376"
+	remoteLabels := manager.buildTraefikLabels("svc", []RouteHost{{Host: "web.example.com"}}, 3000, "", nil)
+	if mw := remoteLabels["traefik.http.routers.svc.middlewares"]; mw != "" {
+		t.Errorf("expected no local file-provider middleware for external Traefik host, got %q", mw)
 	}
 }
 

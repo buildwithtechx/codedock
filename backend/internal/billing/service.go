@@ -15,11 +15,12 @@ import (
 )
 
 type BillingService struct {
-	userRepo         UserRepository
-	pendingMu        sync.Mutex
-	pendingCheckouts map[string][]*PendingCheckout
-	sessionNew       func(params *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
-	sessionExpire    func(id string, params *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error)
+	userRepo             UserRepository
+	pendingMu            sync.Mutex
+	pendingCheckouts     map[string][]*PendingCheckout
+	sessionNew           func(params *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
+	sessionExpire        func(id string, params *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error)
+	customSessionHandler bool
 }
 
 func NewBillingService(userRepo UserRepository) *BillingService {
@@ -38,6 +39,7 @@ func (s *BillingService) SetSessionHandlers(
 ) {
 	s.sessionNew = newFn
 	s.sessionExpire = expireFn
+	s.customSessionHandler = newFn != nil
 }
 
 func (s *BillingService) GetConfig(ctx context.Context) (any, error) {
@@ -101,7 +103,7 @@ func (s *BillingService) CreateCheckoutSession(
 	}
 	s.pendingMu.Unlock()
 
-	if stripe.Key == "" && s.sessionNew == nil {
+	if stripe.Key == "" && !s.customSessionHandler {
 		return "", ErrBillingNotConfigured
 	}
 
@@ -115,8 +117,10 @@ func (s *BillingService) CreateCheckoutSession(
 		if err != nil {
 			return "", err
 		}
-	} else {
+	} else if s.customSessionHandler && stripe.Key == "" {
 		customerID = "cus_mock_" + userID
+	} else {
+		return "", errors.New("billing user repository is not configured")
 	}
 
 	idempotencyKey := opts.IdempotencyKey

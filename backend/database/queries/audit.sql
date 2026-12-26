@@ -21,13 +21,19 @@ SELECT organization_id, enabled, retention_days, updated_at
 FROM audit_settings
 WHERE organization_id = $1;
 
--- name: UpsertAuditSettings :exec
+-- name: UpsertAuditSettings :one
 INSERT INTO audit_settings (organization_id, enabled, retention_days, updated_at)
-VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+VALUES (
+    $1,
+    $2,
+    CASE WHEN sqlc.arg(retention_days)::int > 0 THEN sqlc.arg(retention_days)::int ELSE 90 END,
+    CURRENT_TIMESTAMP
+)
 ON CONFLICT (organization_id) DO UPDATE SET
     enabled = EXCLUDED.enabled,
-    retention_days = EXCLUDED.retention_days,
-    updated_at = CURRENT_TIMESTAMP;
+    retention_days = CASE WHEN sqlc.arg(retention_days)::int > 0 THEN sqlc.arg(retention_days)::int ELSE audit_settings.retention_days END,
+    updated_at = CURRENT_TIMESTAMP
+RETURNING retention_days;
 
 -- name: ResolveAuditResourceNames :many
 SELECT resources.id, resources.name, resources.type

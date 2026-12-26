@@ -580,13 +580,19 @@ func (q *Queries) SearchAuditServerIDsByName(ctx context.Context, arg SearchAudi
 	return items, nil
 }
 
-const upsertAuditSettings = `-- name: UpsertAuditSettings :exec
+const upsertAuditSettings = `-- name: UpsertAuditSettings :one
 INSERT INTO audit_settings (organization_id, enabled, retention_days, updated_at)
-VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+VALUES (
+    $1,
+    $2,
+    CASE WHEN $3::int > 0 THEN $3::int ELSE 90 END,
+    CURRENT_TIMESTAMP
+)
 ON CONFLICT (organization_id) DO UPDATE SET
     enabled = EXCLUDED.enabled,
-    retention_days = EXCLUDED.retention_days,
+    retention_days = CASE WHEN $3::int > 0 THEN $3::int ELSE audit_settings.retention_days END,
     updated_at = CURRENT_TIMESTAMP
+RETURNING retention_days
 `
 
 type UpsertAuditSettingsParams struct {
@@ -595,7 +601,9 @@ type UpsertAuditSettingsParams struct {
 	RetentionDays  int32  `json:"retention_days"`
 }
 
-func (q *Queries) UpsertAuditSettings(ctx context.Context, arg UpsertAuditSettingsParams) error {
-	_, err := q.db.ExecContext(ctx, upsertAuditSettings, arg.OrganizationID, arg.Enabled, arg.RetentionDays)
-	return err
+func (q *Queries) UpsertAuditSettings(ctx context.Context, arg UpsertAuditSettingsParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, upsertAuditSettings, arg.OrganizationID, arg.Enabled, arg.RetentionDays)
+	var retention_days int32
+	err := row.Scan(&retention_days)
+	return retention_days, err
 }

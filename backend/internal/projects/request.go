@@ -32,6 +32,7 @@ type CreateTokenRequest struct {
 }
 
 type AddMemberRequest struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
+	Email      string `json:"email"`
+	Permission string `json:"permission,omitempty"`
+	Role       string `json:"role,omitempty"`
 }

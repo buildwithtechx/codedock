@@ -103,8 +103,10 @@ jobs:
         working-directory: apps/mobile
       - run: npm run typecheck:mobile
       - run: npm run typecheck:extension
+      - run: npm run typecheck --workspace=@codedock/desktop
       - run: npm run test:mobile
       - run: npm run test:extension
+      - run: npm run test --workspace=@codedock/desktop
       - name: Validate Expo mobile configuration
         run: npx expo config --type public
         working-directory: apps/mobile
@@ -116,5 +118,31 @@ jobs:
           name: vscode-codedock-extension
           path: apps/extension/*.vsix
           retention-days: 14
+
+  desktop-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libgtk-3-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev \
+            patchelf
+      - name: Check desktop Rust tests
+        working-directory: apps/desktop/src-tauri
+        run: |
+          mkdir -p ../../dashboard/dist
+          test -f ../../dashboard/dist/index.html || printf '<!doctype html><title>Codedock</title>' > ../../dashboard/dist/index.html
+          cargo check --tests
 
 

@@ -303,13 +303,14 @@ func TestLeasePendingCommandsRequeuesExpiredAndInactiveSessions(t *testing.T) {
 	if len(leased) != 2 {
 		t.Fatalf("expected 2 recovered commands, got %d (%+v)", len(leased), leased)
 	}
-	gotIDs := leased[0].ID + "," + leased[1].ID
-	if gotIDs != "cmd-exp,cmd-rev" {
-		t.Fatalf("expected cmd-exp,cmd-rev, got %s", gotIDs)
-	}
+	gotSet := map[string]bool{}
 	for _, c := range leased {
+		gotSet[c.ID] = true
 		if c.SessionID != "s-replacement" || c.Status != "leased" {
 			t.Fatalf("expected command %s leased by s-replacement, got status=%s session=%s", c.ID, c.Status, c.SessionID)
 		}
+	}
+	if !gotSet["cmd-exp"] || !gotSet["cmd-rev"] {
+		t.Fatalf("expected cmd-exp and cmd-rev, got %v", gotSet)
 	}
 }

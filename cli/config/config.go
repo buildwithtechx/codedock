@@ -106,6 +106,11 @@ func Save(cfg *Config) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
+	if strings.TrimSpace(os.Getenv("CODEDOCK_CONFIG")) == "" {
+		if err := os.Chmod(dir, 0700); err != nil {
+			return fmt.Errorf("failed to set config directory permissions: %w", err)
+		}
+	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

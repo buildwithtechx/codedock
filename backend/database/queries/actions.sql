@@ -159,7 +159,10 @@ WHERE c.id = p.id
       $3::text IS NULL
       OR EXISTS (
           SELECT 1 FROM action_runner_sessions s
-          WHERE s.id = $3 AND s.runner_id = $1
+          WHERE s.id = $3
+            AND s.runner_id = $1
+            AND s.status NOT IN ('expired', 'closed', 'revoked')
+            AND s.expires_at > $4
       )
   )
 RETURNING c.id, c.runner_id, c.session_id, c.run_id, c.job_id, c.kind, c.payload_json, c.status, c.result_json, c.leased_at, c.completed_at, c.created_at, c.updated_at;

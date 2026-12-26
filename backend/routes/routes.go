@@ -2,6 +2,7 @@ package routes
 
 import (
 	"database/sql"
+	"strconv"
 	"strings"
 
 	"github.com/docker/docker/client"
@@ -186,14 +187,58 @@ func registerErrorPageRoute(router *echo.Echo, settingsSvc *settingsmodule.Setti
 }
 
 func prefersJSON(accept string) bool {
-	if accept == "" {
+	if strings.TrimSpace(accept) == "" {
 		return false
 	}
-	lower := strings.ToLower(accept)
-	jsonIdx := strings.Index(lower, "application/json")
-	if jsonIdx == -1 {
+	exactJSON, appWild, anyWild := -1.0, -1.0, -1.0
+	exactHTML, textWild := -1.0, -1.0
+	for _, part := range strings.Split(accept, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		segments := strings.Split(part, ";")
+		mediaType := strings.ToLower(strings.TrimSpace(segments[0]))
+		q := 1.0
+		for _, param := range segments[1:] {
+			param = strings.TrimSpace(param)
+			if k, v, ok := strings.Cut(param, "="); ok && strings.EqualFold(strings.TrimSpace(k), "q") {
+				if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && parsed >= 0 && parsed <= 1 {
+					q = parsed
+				} else {
+					q = 0
+				}
+			}
+		}
+		switch mediaType {
+		case "application/json":
+			exactJSON = q
+		case "application/*":
+			appWild = q
+		case "*/*":
+			anyWild = q
+		case "text/html":
+			exactHTML = q
+		case "text/*":
+			textWild = q
+		}
+	}
+	effective := func(exact, typeWild float64) float64 {
+		if exact >= 0 {
+			return exact
+		}
+		if typeWild >= 0 {
+			return typeWild
+		}
+		if anyWild >= 0 {
+			return anyWild
+		}
+		return 0
+	}
+	jsonQ := effective(exactJSON, appWild)
+	htmlQ := effective(exactHTML, textWild)
+	if jsonQ <= 0 {
 		return false
 	}
-	htmlIdx := strings.Index(lower, "text/html")
-	return htmlIdx == -1 || jsonIdx < htmlIdx
+	return jsonQ > htmlQ
 }

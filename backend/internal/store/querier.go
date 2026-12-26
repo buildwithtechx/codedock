@@ -139,6 +139,7 @@ type Querier interface {
 	DeletePasskeyCredential(ctx context.Context, arg DeletePasskeyCredentialParams) (int64, error)
 	DeletePersonalAccessToken(ctx context.Context, arg DeletePersonalAccessTokenParams) (int64, error)
 	DeleteProject(ctx context.Context, id string) error
+	DeleteProjectMember(ctx context.Context, arg DeleteProjectMemberParams) (int64, error)
 	DeleteProjectToken(ctx context.Context, arg DeleteProjectTokenParams) (int64, error)
 	DeleteRegistry(ctx context.Context, arg DeleteRegistryParams) (int64, error)
 	DeleteRouteProtection(ctx context.Context, arg DeleteRouteProtectionParams) error
@@ -157,6 +158,7 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id string) (int64, error)
 	DeleteUserGitProvider(ctx context.Context, arg DeleteUserGitProviderParams) error
 	FindFoundingAdmin(ctx context.Context) (FindFoundingAdminRow, error)
+	FindUserIDByEmail(ctx context.Context, lower string) (string, error)
 	GetAISettings(ctx context.Context) (GetAISettingsRow, error)
 	GetActionRun(ctx context.Context, id string) (ActionRun, error)
 	GetActionRunner(ctx context.Context, id string) (ActionRunner, error)
@@ -245,6 +247,8 @@ type Querier interface {
 	GetProjectIDByServiceID(ctx context.Context, id string) (string, error)
 	GetProjectIDByServiceVolumeID(ctx context.Context, id string) (string, error)
 	GetProjectIDByServiceWebhookID(ctx context.Context, id string) (string, error)
+	GetProjectMemberByEmail(ctx context.Context, arg GetProjectMemberByEmailParams) (ProjectMember, error)
+	GetProjectMemberByUserID(ctx context.Context, arg GetProjectMemberByUserIDParams) (ProjectMember, error)
 	// Deployments (internal/deployments/repository_deployment.go)
 	GetProjectOrganizationIDForDeployment(ctx context.Context, id string) (sql.NullString, error)
 	GetProjectTokenByHash(ctx context.Context, tokenHash string) (GetProjectTokenByHashRow, error)
@@ -369,6 +373,8 @@ type Querier interface {
 	ListPendingServiceRuntimes(ctx context.Context) ([]string, error)
 	ListPersonalAccessTokensByUser(ctx context.Context, userID string) ([]ListPersonalAccessTokensByUserRow, error)
 	ListProjectEnvVarsForEnvironment(ctx context.Context, arg ListProjectEnvVarsForEnvironmentParams) ([]ListProjectEnvVarsForEnvironmentRow, error)
+	// Project members (internal/projects/repository_settings.go)
+	ListProjectMembers(ctx context.Context, projectID string) ([]ProjectMember, error)
 	ListProjectTokensByProject(ctx context.Context, projectID string) ([]ListProjectTokensByProjectRow, error)
 	ListProjectsByOrganization(ctx context.Context, arg ListProjectsByOrganizationParams) ([]ListProjectsByOrganizationRow, error)
 	ListProjectsWithoutOrganization(ctx context.Context, arg ListProjectsWithoutOrganizationParams) ([]ListProjectsWithoutOrganizationRow, error)
@@ -499,7 +505,7 @@ type Querier interface {
 	UpsertAISettings(ctx context.Context, arg UpsertAISettingsParams) error
 	UpsertAdvisoryFeed(ctx context.Context, arg UpsertAdvisoryFeedParams) error
 	UpsertAttentionIssue(ctx context.Context, arg UpsertAttentionIssueParams) error
-	UpsertAuditSettings(ctx context.Context, arg UpsertAuditSettingsParams) error
+	UpsertAuditSettings(ctx context.Context, arg UpsertAuditSettingsParams) (int32, error)
 	UpsertAutoscalingPolicy(ctx context.Context, arg UpsertAutoscalingPolicyParams) error
 	UpsertChatAppIdentity(ctx context.Context, arg UpsertChatAppIdentityParams) error
 	UpsertGithubApp(ctx context.Context, arg UpsertGithubAppParams) error
@@ -513,6 +519,7 @@ type Querier interface {
 	UpsertNotificationSubscription(ctx context.Context, arg UpsertNotificationSubscriptionParams) error
 	UpsertOAuthProvider(ctx context.Context, arg UpsertOAuthProviderParams) error
 	UpsertProjectEnvVarForEnvironment(ctx context.Context, arg UpsertProjectEnvVarForEnvironmentParams) error
+	UpsertProjectMember(ctx context.Context, arg UpsertProjectMemberParams) (ProjectMember, error)
 	// Refresh token revocations (internal/auth/repository_token.go)
 	UpsertRefreshToken(ctx context.Context, arg UpsertRefreshTokenParams) error
 	UpsertSelfHostedConfig(ctx context.Context, arg UpsertSelfHostedConfigParams) error

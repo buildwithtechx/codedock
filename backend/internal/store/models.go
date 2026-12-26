@@ -975,6 +975,17 @@ type Project struct {
 	UpdatedAt               time.Time      `json:"updated_at"`
 }
 
+type ProjectMember struct {
+	ID         string         `json:"id"`
+	ProjectID  string         `json:"project_id"`
+	UserID     sql.NullString `json:"user_id"`
+	Email      string         `json:"email"`
+	Permission string         `json:"permission"`
+	Status     string         `json:"status"`
+	InvitedAt  time.Time      `json:"invited_at"`
+	AcceptedAt sql.NullTime   `json:"accepted_at"`
+}
+
 type ProjectSecurity struct {
 	ProjectID    string          `json:"project_id"`
 	DeploymentID string          `json:"deployment_id"`

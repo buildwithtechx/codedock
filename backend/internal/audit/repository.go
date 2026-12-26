@@ -207,14 +207,7 @@ func (r *AuditLogRepo) UpdateSettings(ctx context.Context, settings *AuditSettin
 	if settings.RetentionDays < 0 || settings.RetentionDays > math.MaxInt32 {
 		return fmt.Errorf("%w: must be between 1 and %d", ErrInvalidRetentionDays, math.MaxInt32)
 	}
-	if settings.RetentionDays == 0 {
-		existing, err := r.GetSettings(ctx, settings.OrganizationID)
-		if err != nil {
-			return err
-		}
-		settings.RetentionDays = existing.RetentionDays
-	}
-	err := r.queries.UpsertAuditSettings(ctx, store.UpsertAuditSettingsParams{
+	retentionDays, err := r.queries.UpsertAuditSettings(ctx, store.UpsertAuditSettingsParams{
 		OrganizationID: settings.OrganizationID,
 		Enabled:        settings.Enabled,
 		RetentionDays:  int32(settings.RetentionDays),
@@ -222,5 +215,6 @@ func (r *AuditLogRepo) UpdateSettings(ctx context.Context, settings *AuditSettin
 	if err != nil {
 		return fmt.Errorf("failed to update audit settings: %w", err)
 	}
+	settings.RetentionDays = int(retentionDays)
 	return nil
 }

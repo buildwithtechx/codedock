@@ -229,7 +229,7 @@ type ActionWorkflow struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
 	Trigger   string    `json:"trigger,omitempty"`
-	Enabled   bool      `json:"enabled,omitempty"`
+	Enabled   bool      `json:"enabled"`
 	Status    string    `json:"status,omitempty"`
 	CreatedAt time.Time `json:"createdAt,omitempty"`
 }
@@ -250,7 +250,7 @@ type ActionRunner struct {
 	Name    string `json:"name"`
 	Mode    string `json:"mode,omitempty"`
 	Status  string `json:"status"`
-	Enabled bool   `json:"enabled,omitempty"`
+	Enabled bool   `json:"enabled"`
 }
 
 type IngressConnection struct {

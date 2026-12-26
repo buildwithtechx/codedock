@@ -48,10 +48,12 @@ func registerUserRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 func registerProjectRoutes(apiGroup, authGroup *echo.Group, d Deps) {
 	projectHandler := projects.NewHandler(d.ProjectService, d.ProjectSettingsService, d.OrgService)
 	projectSettingsHandler := projects.NewProjectSettingsHandler(d.ProjectSettingsService)
+	projectSettingsHandler.SetProjectRepo(d.ProjectRepo)
 
 	projects.RegisterRoutes(authGroup, projects.RoutesConfig{
 		Handler:         projectHandler,
 		SettingsHandler: projectSettingsHandler,
+		ProjectAuth:     d.RequireProjectRole(""),
 		ProjectAdmin:    d.RequireProjectRole(organizations.MemberPermissionAdmin),
 	})
 

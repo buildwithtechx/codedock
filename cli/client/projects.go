@@ -8,52 +8,66 @@ import (
 )
 
 func (c *Client) ListProjects() ([]*ProjectConfig, error) {
-	resp, err := c.sendRequest("GET", "/projects", nil)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != nethttp.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("failed to list projects (status %d): %s", resp.StatusCode, string(body))
-	}
-
-	var result struct {
-		Data json.RawMessage `json:"data"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
-	}
-
-	var list []*ProjectConfig
-	if len(result.Data) == 0 || string(result.Data) == "null" {
-		return []*ProjectConfig{}, nil
-	}
-	if result.Data[0] == '[' {
-		if err := json.Unmarshal(result.Data, &list); err != nil {
+	const pageSize = 100
+	var all []*ProjectConfig
+	for page := 1; page <= 100; page++ {
+		path := fmt.Sprintf("/projects?page=%d&limit=%d", page, pageSize)
+		resp, err := c.sendRequest("GET", path, nil)
+		if err != nil {
 			return nil, err
 		}
-		return list, nil
+		if resp.StatusCode != nethttp.StatusOK {
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			return nil, fmt.Errorf("failed to list projects (status %d): %s", resp.StatusCode, string(body))
+		}
+
+		var result struct {
+			Data json.RawMessage `json:"data"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+		resp.Body.Close()
+
+		if len(result.Data) == 0 || string(result.Data) == "null" {
+			break
+		}
+		if result.Data[0] == '[' {
+			var list []*ProjectConfig
+			if err := json.Unmarshal(result.Data, &list); err != nil {
+				return nil, err
+			}
+			return list, nil
+		}
+		var paginated struct {
+			Records    []*ProjectConfig `json:"records"`
+			Items      []*ProjectConfig `json:"items"`
+			Projects   []*ProjectConfig `json:"projects"`
+			TotalPages int              `json:"totalPages"`
+		}
+		if err := json.Unmarshal(result.Data, &paginated); err != nil {
+			return nil, err
+		}
+		var pageItems []*ProjectConfig
+		switch {
+		case paginated.Records != nil:
+			pageItems = paginated.Records
+		case paginated.Items != nil:
+			pageItems = paginated.Items
+		case paginated.Projects != nil:
+			pageItems = paginated.Projects
+		}
+		all = append(all, pageItems...)
+		if paginated.TotalPages <= 0 || page >= paginated.TotalPages || len(pageItems) == 0 {
+			break
+		}
 	}
-	var paginated struct {
-		Records  []*ProjectConfig `json:"records"`
-		Items    []*ProjectConfig `json:"items"`
-		Projects []*ProjectConfig `json:"projects"`
-	}
-	if err := json.Unmarshal(result.Data, &paginated); err != nil {
-		return nil, err
-	}
-	switch {
-	case paginated.Records != nil:
-		return paginated.Records, nil
-	case paginated.Items != nil:
-		return paginated.Items, nil
-	case paginated.Projects != nil:
-		return paginated.Projects, nil
-	default:
+	if all == nil {
 		return []*ProjectConfig{}, nil
 	}
+	return all, nil
 }
 
 func (c *Client) CreateProject(req *CreateProjectRequest) (*ProjectConfig, error) {

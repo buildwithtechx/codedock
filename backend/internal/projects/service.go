@@ -12,9 +12,14 @@ import (
 	"codedock/backend/internal/utils"
 )
 
+type ProjectMemberLookup interface {
+	GetMemberByUserID(ctx context.Context, projectID, userID string) (*ProjectMember, error)
+}
+
 type Service struct {
-	projectRepo ProjectRepository
-	orgRepo     OrganizationRepository
+	projectRepo  ProjectRepository
+	orgRepo      OrganizationRepository
+	memberLookup ProjectMemberLookup
 }
 
 func NewService(pr ProjectRepository, orgRepo OrganizationRepository) *Service {
@@ -22,6 +27,10 @@ func NewService(pr ProjectRepository, orgRepo OrganizationRepository) *Service {
 		projectRepo: pr,
 		orgRepo:     orgRepo,
 	}
+}
+
+func (s *Service) SetProjectMemberLookup(lookup ProjectMemberLookup) {
+	s.memberLookup = lookup
 }
 
 func (s *Service) CreateProject(ctx context.Context, name, description string) (*ProjectConfig, error) {
@@ -95,6 +104,23 @@ func isActiveMemberStatus(status organizations.MemberStatus) bool {
 func (s *Service) HasPermission(ctx context.Context, projectID, userID string, userRole users.UserRole, minPermission organizations.MemberPermission) bool {
 	if userRole == users.UserRoleOwner || userRole == users.UserRoleAdmin {
 		return true
+	}
+	if s.memberLookup != nil && projectID != "" && userID != "" {
+		if pm, err := s.memberLookup.GetMemberByUserID(ctx, projectID, userID); err == nil && pm != nil {
+			if isActiveMemberStatus(organizations.MemberStatus(pm.Status)) {
+				switch minPermission {
+				case organizations.MemberPermissionOwner:
+					return organizations.MemberPermission(pm.Permission) == organizations.MemberPermissionOwner
+				case organizations.MemberPermissionAdmin:
+					return organizations.MemberPermission(pm.Permission) == organizations.MemberPermissionOwner ||
+						organizations.MemberPermission(pm.Permission) == organizations.MemberPermissionAdmin
+				case organizations.MemberPermissionMember, "":
+					return true
+				default:
+					return false
+				}
+			}
+		}
 	}
 	project, err := s.projectRepo.Get(ctx, projectID)
 	if err != nil || project == nil || project.OrganizationID == "" {

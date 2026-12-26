@@ -50,6 +50,7 @@ func initDomainServices(s *appServices, cfg Config) (*appServices, error) {
 
 	// Core Services
 	s.projectService = projectsmod.NewService(s.projectRepo, s.orgRepo)
+	s.projectService.SetProjectMemberLookup(s.projectSettingsRepo)
 	volumeRepo := appsmod.NewServiceVolumeRepo(cfg.DB)
 	s.appService = appsmod.NewService(s.appRepo, s.serviceVarRepo, volumeRepo)
 	s.databaseService = databases.NewService(s.dbRepo, databases.NewDockerDeployer(cfg.DockerClient, s.dbRepo, volumeOperations))
