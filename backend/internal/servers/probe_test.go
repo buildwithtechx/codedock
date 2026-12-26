@@ -84,10 +84,27 @@ fail
 ===SSH_VERSION===
 `
 	gotMissing := parseComponentProbe(missing, &Server{ID: "s2", IsLocal: false})
+	if len(gotMissing) != 5 {
+		t.Fatalf("expected 5 component statuses, got %d", len(gotMissing))
+	}
+	missingByName := map[string]ServerComponentStatus{}
 	for _, c := range gotMissing {
-		if c.Installed || c.Healthy || c.Version != "" {
-			t.Fatalf("expected missing component %s to be false/empty, got %+v", c.Name, c)
+		missingByName[c.Name] = c
+	}
+	for _, name := range []string{"docker", "traefik", "git", "nixpacks"} {
+		c, ok := missingByName[name]
+		if !ok {
+			t.Fatalf("missing expected component %q", name)
 		}
+		if c.Installed || c.Healthy || c.Version != "" {
+			t.Fatalf("expected missing component %s to be false/empty, got %+v", name, c)
+		}
+	}
+	if !missingByName["ssh-bridge"].Healthy {
+		t.Fatalf("expected ssh-bridge healthy after successful probe connection, got %+v", missingByName["ssh-bridge"])
+	}
+	if missingByName["ssh-bridge"].Installed || missingByName["ssh-bridge"].Version != "" {
+		t.Fatalf("expected ssh client tool absent when SSH_VERSION empty, got %+v", missingByName["ssh-bridge"])
 	}
 }
 
@@ -124,12 +141,25 @@ LISTEN 0 128 0.0.0.0:22 0.0.0.0:*
 	}
 }
 
+type dispatchHostRunner struct {
+	last string
+}
+
+func (f *dispatchHostRunner) Run(_ context.Context, _ *Server, cmd string) (string, error) {
+	f.last = cmd
+	if cmd == componentProbeScript {
+		return "===DOCKER_CLI===\npresent\n===DOCKER_VERSION===\n28.0.0\n===DOCKER_HEALTH===\nok\n", nil
+	}
+	if cmd == portScanScript {
+		return "===FORMAT:SS===\nLISTEN 0 4096 0.0.0.0:8080 0.0.0.0:* users:((\"codedockd\",pid=1,fd=3))\n", nil
+	}
+	return "", nil
+}
+
 func TestGetComponentsAndScanPortsHandlersUseHostRunner(t *testing.T) {
 	srv := &Server{ID: "srv-1", IsLocal: false, Status: ServerStatusOnline}
 	h := NewHandler(fakeComponentService{server: srv}, nil)
-	runner := &fakeHostRunner{
-		output: "===DOCKER_CLI===\npresent\n===DOCKER_VERSION===\n28.0.0\n===DOCKER_HEALTH===\nok\n===FORMAT:SS===\nLISTEN 0 4096 0.0.0.0:8080 0.0.0.0:* users:((\"codedockd\",pid=1,fd=3))\n",
-	}
+	runner := &dispatchHostRunner{}
 	h.SetHostRunner(runner)
 
 	e := echo.New()
@@ -141,6 +171,9 @@ func TestGetComponentsAndScanPortsHandlersUseHostRunner(t *testing.T) {
 	c.Set("user", struct{ UserID string }{UserID: "u-1"})
 	if err := h.GetComponents(c); err != nil {
 		t.Fatal(err)
+	}
+	if runner.last != componentProbeScript {
+		t.Fatalf("expected component probe script to run")
 	}
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -163,6 +196,9 @@ func TestGetComponentsAndScanPortsHandlersUseHostRunner(t *testing.T) {
 	c2.Set("user", struct{ UserID string }{UserID: "u-1"})
 	if err := h.ScanPorts(c2); err != nil {
 		t.Fatal(err)
+	}
+	if runner.last != portScanScript {
+		t.Fatalf("expected port scan script to run")
 	}
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec2.Code, rec2.Body.String())

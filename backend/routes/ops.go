@@ -125,6 +125,7 @@ func registerBackupRoutes(authGroup *echo.Group, d Deps) {
 	backupHandler.SetOperations(&adapters.BackupOperationsAdapter{Service: d.OperationService})
 	backupmodule.RegisterRoutes(authGroup, backupHandler, backupmodule.RouteMiddleware{
 		Admin:          d.AuthGuard.RequireRole("admin"),
+		BackupRead:     d.AuthGuard.RequireScope("backup:read"),
 		BackupWrite:    d.AuthGuard.RequireScope("backup:write"),
 		DatabaseManage: d.AuthGuard.RequireScope("database:manage"),
 	})

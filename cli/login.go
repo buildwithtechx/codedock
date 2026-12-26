@@ -44,7 +44,7 @@ var loginCmd = &cobra.Command{
 		reader := bufio.NewReader(os.Stdin)
 
 		if serverURL == "" {
-			fmt.Print("Codedock Server URL (e.g. https://api.yourdomain.com): ")
+			fmt.Fprint(os.Stderr, "Codedock Server URL (e.g. https://api.yourdomain.com): ")
 			input, _ := reader.ReadString('\n')
 			serverURL = strings.TrimSpace(input)
 		}
@@ -68,9 +68,9 @@ var loginCmd = &cobra.Command{
 		if loginLocal {
 			internalToken := os.Getenv("CODEDOCK_INTERNAL_TOKEN")
 			if internalToken == "" {
-				fmt.Print("Internal Operator Token: ")
+				fmt.Fprint(os.Stderr, "Internal Operator Token: ")
 				byteToken, err := term.ReadPassword(int(syscall.Stdin))
-				fmt.Println()
+				fmt.Fprintln(os.Stderr)
 				if err != nil {
 					return fmt.Errorf("failed to read internal token: %w", err)
 				}
@@ -107,15 +107,15 @@ var loginCmd = &cobra.Command{
 		password := loginPassword
 
 		if email == "" {
-			fmt.Print("Email (or leave blank to paste a token): ")
+			fmt.Fprint(os.Stderr, "Email (or leave blank to paste a token): ")
 			input, _ := reader.ReadString('\n')
 			email = strings.TrimSpace(input)
 		}
 
 		if email == "" {
-			fmt.Print("Personal Access Token / API Token: ")
+			fmt.Fprint(os.Stderr, "Personal Access Token / API Token: ")
 			byteToken, err := term.ReadPassword(int(syscall.Stdin))
-			fmt.Println()
+			fmt.Fprintln(os.Stderr)
 			if err != nil {
 				return fmt.Errorf("failed to read token: %w", err)
 			}
@@ -137,9 +137,9 @@ var loginCmd = &cobra.Command{
 		}
 
 		if password == "" {
-			fmt.Print("Password: ")
+			fmt.Fprint(os.Stderr, "Password: ")
 			bytePassword, err := term.ReadPassword(int(syscall.Stdin))
-			fmt.Println()
+			fmt.Fprintln(os.Stderr)
 			if err != nil {
 				return fmt.Errorf("error reading password: %w", err)
 			}
@@ -152,9 +152,9 @@ var loginCmd = &cobra.Command{
 
 		authResp, err := apiClient.Login(email, password)
 		if err != nil && strings.Contains(err.Error(), "2FA code required") {
-			fmt.Print("Enter 2FA Code: ")
+			fmt.Fprint(os.Stderr, "Enter 2FA Code: ")
 			byteTotp, readErr := term.ReadPassword(int(syscall.Stdin))
-			fmt.Println()
+			fmt.Fprintln(os.Stderr)
 			if readErr != nil {
 				return fmt.Errorf("failed to read 2FA code: %w", readErr)
 			}

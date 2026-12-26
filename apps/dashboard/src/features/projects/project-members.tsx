@@ -1,11 +1,11 @@
-import { Loader2, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@codedock/ui/button';
 import { Input } from '@codedock/ui/input';
 import { Label } from '@codedock/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@codedock/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@codedock/ui/table';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { useGetProfile } from '#/hooks/use-profile';
 import { useAddMember, useListMembers, useRemoveMember } from '#/hooks/use-projects';
 
@@ -13,12 +13,15 @@ export function ProjectMembers({ projectId }: { projectId: string }) {
   const { data: members, isLoading } = useListMembers(projectId);
   const { data: profile } = useGetProfile();
 
+  const instanceRole = String(profile?.data?.role ?? '');
+  const isInstanceAdmin = instanceRole === 'owner' || instanceRole === 'admin';
   const currentUserRole =
     members?.data?.find(
-      (m: any) => m.email === profile?.data?.email || m.user_id === profile?.data?.id
+      (m) => m.email === profile?.data?.email || (m.userId && m.userId === profile?.data?.id)
     )?.permission || 'member';
 
-  const canManage = String(currentUserRole) === 'owner' || String(currentUserRole) === 'admin';
+  const canManage =
+    isInstanceAdmin || String(currentUserRole) === 'owner' || String(currentUserRole) === 'admin';
 
   const { mutateAsync: addMember, isPending: isAdding } = useAddMember();
   const { mutateAsync: removeMember, isPending: isRemoving } = useRemoveMember();
@@ -55,8 +58,8 @@ export function ProjectMembers({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
-        <h2 className="font-medium text-lg">Project Members</h2>
-        <p className="text-gray-500 text-sm">
+        <h2 className="text-lg font-medium">Project Members</h2>
+        <p className="text-sm text-gray-500">
           Manage who has access to this project. Members will only be able to view and manage
           resources within this project.
         </p>
@@ -126,18 +129,20 @@ export function ProjectMembers({ projectId }: { projectId: string }) {
                 </TableCell>
               </TableRow>
             ) : (
-              members?.data?.map((member: any) => (
+              members?.data?.map((member) => (
                 <TableRow key={member.id}>
                   <TableCell>{member.email}</TableCell>
                   <TableCell className="capitalize">{member.permission}</TableCell>
-                  <TableCell>{new Date(member.created_at).toLocaleDateString()}</TableCell>
+                  <TableCell>
+                    {member.invitedAt ? new Date(member.invitedAt).toLocaleDateString() : '—'}
+                  </TableCell>
                   <TableCell>
                     {canManage && (
                       <Button
                         variant="ghost"
                         size="sm"
                         className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                        onClick={() => handleRemove(member.user_id)}
+                        onClick={() => handleRemove(member.id)}
                         disabled={isRemoving}
                       >
                         <Trash2 className="h-4 w-4" />

@@ -17,7 +17,7 @@ func ErrorPagesMiddlewareEnabled() bool {
 }
 
 // BuildTraefikErrorPagesYAML renders the Traefik dynamic configuration that routes
-// /_codedock/errors to codedockd, defines gateway and catch-all error middlewares,
+// /_codedock/errors to codedockd, defines gateway and 503 catch-all error middlewares,
 // and installs lowest-priority HTTP/HTTPS catch-all routers.
 func BuildTraefikErrorPagesYAML(backendPort int) string {
 	if backendPort <= 0 {
@@ -36,7 +36,6 @@ func BuildTraefikErrorPagesYAML(backendPort int) string {
     codedock-catchall-errors:
       errors:
         status:
-          - "404"
           - "502"
           - "503"
           - "504"

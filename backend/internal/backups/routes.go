@@ -6,6 +6,7 @@ import (
 
 type RouteMiddleware struct {
 	Admin          echo.MiddlewareFunc
+	BackupRead     echo.MiddlewareFunc
 	BackupWrite    echo.MiddlewareFunc
 	DatabaseManage echo.MiddlewareFunc
 }
@@ -26,27 +27,27 @@ func RegisterRoutes(authGroup *echo.Group, h *Handler, mw RouteMiddleware) {
 	}
 
 	// Backup policies
-	authGroup.GET("/backups", h.List)
-	authGroup.POST("/backups", h.Create)
-	authGroup.GET("/backups/:id", h.Get)
+	authGroup.GET("/backups", h.List, withMw(mw.BackupRead)...)
+	authGroup.POST("/backups", h.Create, withMw(mw.BackupWrite)...)
+	authGroup.GET("/backups/:id", h.Get, withMw(mw.BackupRead)...)
 	authGroup.PUT("/backups/:id", h.Update, withMw(mw.BackupWrite)...)
-	authGroup.DELETE("/backups/:id", h.Delete)
-	authGroup.POST("/backups/:id/trigger", h.Trigger)
-	authGroup.POST("/backups/:id/restore", h.Restore)
+	authGroup.DELETE("/backups/:id", h.Delete, withMw(mw.BackupWrite)...)
+	authGroup.POST("/backups/:id/trigger", h.Trigger, withMw(mw.BackupWrite)...)
+	authGroup.POST("/backups/:id/restore", h.Restore, withMw(mw.BackupWrite)...)
 	authGroup.POST("/backups/:id/runs", h.StartRun, withMw(mw.BackupWrite)...)
 
 	// Backup records
-	authGroup.GET("/backups/:id/records", h.ListRecords)
-	authGroup.GET("/backups/:id/records/:recordId/download", h.DownloadRecord)
-	authGroup.DELETE("/backups/:id/records/:recordId", h.DeleteRecord)
-	authGroup.GET("/backup-records", h.ListAllRecords)
+	authGroup.GET("/backups/:id/records", h.ListRecords, withMw(mw.BackupRead)...)
+	authGroup.GET("/backups/:id/records/:recordId/download", h.DownloadRecord, withMw(mw.BackupRead)...)
+	authGroup.DELETE("/backups/:id/records/:recordId", h.DeleteRecord, withMw(mw.BackupWrite)...)
+	authGroup.GET("/backup-records", h.ListAllRecords, withMw(mw.BackupRead)...)
 	authGroup.PUT("/backup-records/:recordId/protection", h.ProtectRecord, withMw(mw.BackupWrite)...)
 	authGroup.POST("/backup-records/:recordId/restore/review", h.PrepareRestore, withMw(mw.BackupWrite)...)
 	authGroup.POST("/backup-operations/:operationId/apply", h.ApplyRestore, withMw(mw.BackupWrite)...)
 
 	// Volume restore
-	authGroup.GET("/backup-records/:recordId/volume-restore", h.VolumeRestoreTarget)
-	authGroup.DELETE("/backup-records/:recordId/volume-restore", h.CancelVolumeRestore)
+	authGroup.GET("/backup-records/:recordId/volume-restore", h.VolumeRestoreTarget, withMw(mw.BackupRead)...)
+	authGroup.DELETE("/backup-records/:recordId/volume-restore", h.CancelVolumeRestore, withMw(mw.BackupWrite)...)
 
 	// S3 destinations
 	authGroup.GET("/s3-destinations", h.ListS3Destinations, withMw(mw.Admin)...)

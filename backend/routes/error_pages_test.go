@@ -66,4 +66,15 @@ func TestErrorPageRouteReturnsHTMLAndJSON(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "preview.example.com") {
 		t.Fatalf("expected query host preview HTML, got code=%d body=%s", rec.Code, rec.Body.String())
 	}
+
+	// Quality-weight negotiation
+	if prefersJSON("application/json;q=0.5, text/html;q=0.9") {
+		t.Fatalf("expected text/html with higher q-value to win")
+	}
+	if !prefersJSON("text/html;q=0.2, application/json;q=0.8") {
+		t.Fatalf("expected application/json with higher q-value to win")
+	}
+	if prefersJSON("application/json;q=0") {
+		t.Fatalf("expected q=0 to reject JSON")
+	}
 }

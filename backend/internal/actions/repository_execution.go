@@ -239,19 +239,29 @@ func (r *PostgresRepository) CreateCommand(ctx context.Context, cmd *ActionComma
 }
 
 func (r *PostgresRepository) LeasePendingCommands(ctx context.Context, runnerID, sessionID string, limit int32, now time.Time) ([]*ActionCommandRecord, error) {
-	if _, err := r.queries.RequeueExpiredActionCommands(ctx, store.RequeueExpiredActionCommandsParams{
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	q := r.queries.WithTx(tx)
+	if _, err := q.RequeueExpiredActionCommands(ctx, store.RequeueExpiredActionCommandsParams{
 		RunnerID:  runnerID,
 		UpdatedAt: now,
 	}); err != nil {
 		return nil, err
 	}
-	rows, err := r.queries.LeasePendingActionCommands(ctx, store.LeasePendingActionCommandsParams{
+	rows, err := q.LeasePendingActionCommands(ctx, store.LeasePendingActionCommandsParams{
 		RunnerID:  runnerID,
 		Limit:     limit,
 		SessionID: nullStr(sessionID),
 		LeasedAt:  sql.NullTime{Time: now, Valid: true},
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	out := make([]*ActionCommandRecord, 0, len(rows))

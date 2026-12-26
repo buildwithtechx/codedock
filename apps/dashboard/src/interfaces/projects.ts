@@ -59,8 +59,13 @@ export type ListMembersResponse = BaseResponse<ProjectMember[]>;
 export type ListTokensResponse = BaseResponse<ProjectToken[]>;
 
 export interface CreateProjectTokenResult {
+  id: string;
+  name: string;
   token: string;
-  projectToken: ProjectToken;
+  scopes: string[];
+  ipAllowlist?: string[];
+  expiresAt?: string | null;
+  createdAt: string;
 }
 
 export interface CanvasObserveResult {

@@ -78,7 +78,7 @@ docker version --format '{{.Server.Version}}' 2>/dev/null || true
 echo "===DOCKER_HEALTH==="
 docker info >/dev/null 2>&1 && echo "ok" || echo "fail"
 echo "===TRAEFIK_IMAGE==="
-docker ps --filter "name=traefik" --format '{{.Image}}' 2>/dev/null || true
+docker ps -a --filter "name=traefik" --format '{{.Image}}' 2>/dev/null || true
 echo "===TRAEFIK_STATE==="
 docker ps --filter "name=traefik" --filter "status=running" --format '{{.State}}' 2>/dev/null || true
 echo "===GIT_VERSION==="
@@ -189,12 +189,11 @@ func parseComponentProbe(output string, server *Server) []ServerComponentStatus 
 	if idx := strings.Index(sshRaw, ","); idx > 0 {
 		sshVersion = strings.TrimSpace(sshRaw[:idx])
 	}
-	sshHealthy := server.IsLocal || sshVersion != ""
+	// If probeComponents ran and returned, the SSH runner connection itself succeeded.
+	sshHealthy := true
 	sshMsg := "Host reachable via local control plane"
-	if !server.IsLocal && sshHealthy {
+	if !server.IsLocal {
 		sshMsg = "Host reachable over SSH"
-	} else if !sshHealthy {
-		sshMsg = "SSH version could not be determined"
 	}
 
 	return []ServerComponentStatus{

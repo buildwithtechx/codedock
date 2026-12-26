@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Button } from '@codedock/ui/button';
+import { useState } from 'react';
 import { useClusterDatabaseBackups, useClusterDatabaseCredentials } from '#/hooks/use-clusters';
 import type { ClusterDatabase, DatabaseAction } from '#/interfaces/databases';
 export function ClusterDatabaseCard({
@@ -57,9 +57,9 @@ export function ClusterDatabaseCard({
       </div>
       {credentials.error && <p role="alert">{credentials.error.message}</p>}
       {credentials.data && (
-        <div className="space-y-1 rounded bg-muted p-3">
+        <div className="bg-muted space-y-1 rounded p-3">
           <p className="text-sm">Private cluster DNS; use from workloads in this cluster.</p>
-          <pre className="overflow-auto whitespace-pre-wrap text-xs">
+          <pre className="overflow-auto text-xs whitespace-pre-wrap">
             {JSON.stringify(credentials.data.data, null, 2)}
           </pre>
           <Button variant="ghost" onClick={() => credentials.reset()}>
@@ -70,9 +70,10 @@ export function ClusterDatabaseCard({
       {showBackups && (
         <div>
           {backups.error && <p role="alert">{backups.error.message}</p>}
-          {backups.data?.data.map((backup) => (
-            <p key={backup.name} className="text-xs">
-              {backup.name} / {backup.phase} / {backup.stoppedAt ?? backup.startedAt} {backup.error}
+          {backups.data?.data.map((backup, idx) => (
+            <p key={backup.name ?? backup.uid ?? idx} className="text-xs">
+              {backup.name ?? 'backup'} / {backup.phase ?? 'unknown'} /{' '}
+              {backup.stoppedAt ?? backup.startedAt ?? '—'} {backup.error ?? ''}
             </p>
           ))}
         </div>

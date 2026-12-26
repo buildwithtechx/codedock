@@ -75,9 +75,10 @@ export interface ClusterDatabaseCredentials {
 }
 
 export interface ClusterDatabaseBackup {
-  name: string;
-  phase: string;
-  startedAt: string;
-  stoppedAt: string;
-  error: string;
+  name: string | null;
+  uid?: string | null;
+  phase: string | null;
+  startedAt: string | null;
+  stoppedAt: string | null;
+  error: string | null;
 }

@@ -113,25 +113,38 @@ describe('Codedock API Client Suite', () => {
     assert.strictEqual(envOrgs[0].id, 'org-2');
   });
 
-  test('listProjects unwraps paginated data.records envelope', async () => {
+  test('listProjects unwraps paginated data.records envelope across pages', async () => {
+    const requested: string[] = [];
     globalThis.fetch = (async (url: string | URL | Request) => {
-      assert.strictEqual(url.toString(), 'http://localhost:8080/api/projects');
+      const target = url.toString();
+      requested.push(target);
+      if (target === 'http://localhost:8080/api/projects?page=1&limit=100') {
+        return jsonResponse({
+          status: 'success',
+          message: 'Operation successful',
+          data: {
+            records: [{ id: 'proj-1', name: 'Core API' }],
+            total: 2,
+            page: 1,
+            totalPages: 2,
+          },
+        });
+      }
+      assert.strictEqual(target, 'http://localhost:8080/api/projects?page=2&limit=100');
       return jsonResponse({
         status: 'success',
         message: 'Operation successful',
         data: {
-          records: [
-            { id: 'proj-1', name: 'Core API' },
-            { id: 'proj-2', name: 'Web App' },
-          ],
+          records: [{ id: 'proj-2', name: 'Web App' }],
           total: 2,
-          page: 1,
-          totalPages: 1,
+          page: 2,
+          totalPages: 2,
         },
       });
     }) as typeof fetch;
 
     const projects = await WorkloadsApi.listProjects('http://localhost:8080', 'test-pat');
+    assert.strictEqual(requested.length, 2);
     assert.strictEqual(projects.length, 2);
     assert.strictEqual(projects[0].id, 'proj-1');
     assert.strictEqual(projects[1].name, 'Web App');

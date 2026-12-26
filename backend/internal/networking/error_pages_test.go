@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	config "codedock/backend/configs"
 )
 
 func TestRenderErrorPageDefaultsAndStatuses(t *testing.T) {
@@ -99,6 +101,11 @@ func TestRenderErrorPageCustomOverrideAndValidation(t *testing.T) {
 }
 
 func TestEnsureTraefikErrorPagesWritesAndUpdatesIdempotently(t *testing.T) {
+	cfg := config.Get()
+	prevDockerHost := cfg.Traefik.DockerHost
+	cfg.Traefik.DockerHost = ""
+	t.Cleanup(func() { cfg.Traefik.DockerHost = prevDockerHost })
+
 	dir := t.TempDir()
 	if err := EnsureTraefikErrorPages(dir, 9090); err != nil {
 		t.Fatalf("first EnsureTraefikErrorPages failed: %v", err)
@@ -122,6 +129,9 @@ func TestEnsureTraefikErrorPagesWritesAndUpdatesIdempotently(t *testing.T) {
 		if !strings.Contains(content, want) {
 			t.Errorf("generated yaml missing %q:\n%s", want, content)
 		}
+	}
+	if strings.Contains(content, `"404"`) {
+		t.Errorf("catchall should not advertise 404 when codedock-noop emits 503:\n%s", content)
 	}
 
 	// Re-running with same port is a no-op.

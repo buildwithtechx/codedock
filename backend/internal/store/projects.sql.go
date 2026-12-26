@@ -243,6 +243,24 @@ func (q *Queries) DeleteProject(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteProjectMember = `-- name: DeleteProjectMember :execrows
+DELETE FROM project_members
+WHERE project_id = $1 AND id = $2
+`
+
+type DeleteProjectMemberParams struct {
+	ProjectID string `json:"project_id"`
+	ID        string `json:"id"`
+}
+
+func (q *Queries) DeleteProjectMember(ctx context.Context, arg DeleteProjectMemberParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteProjectMember, arg.ProjectID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteProjectToken = `-- name: DeleteProjectToken :execrows
 DELETE FROM project_tokens
 WHERE id = $1 AND project_id = $2
@@ -269,6 +287,20 @@ WHERE environment_id = $1
 func (q *Queries) DeleteTopologyDependenciesByEnvironment(ctx context.Context, environmentID string) error {
 	_, err := q.db.ExecContext(ctx, deleteTopologyDependenciesByEnvironment, environmentID)
 	return err
+}
+
+const findUserIDByEmail = `-- name: FindUserIDByEmail :one
+SELECT id
+FROM users
+WHERE lower(email) = lower($1)
+LIMIT 1
+`
+
+func (q *Queries) FindUserIDByEmail(ctx context.Context, lower string) (string, error) {
+	row := q.db.QueryRowContext(ctx, findUserIDByEmail, lower)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getFallbackOrganizationID = `-- name: GetFallbackOrganizationID :one
@@ -465,6 +497,62 @@ func (q *Queries) GetProjectDefaultEnvironmentID(ctx context.Context, projectID 
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getProjectMemberByEmail = `-- name: GetProjectMemberByEmail :one
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1 AND lower(email) = lower($2)
+LIMIT 1
+`
+
+type GetProjectMemberByEmailParams struct {
+	ProjectID string `json:"project_id"`
+	Lower     string `json:"lower"`
+}
+
+func (q *Queries) GetProjectMemberByEmail(ctx context.Context, arg GetProjectMemberByEmailParams) (ProjectMember, error) {
+	row := q.db.QueryRowContext(ctx, getProjectMemberByEmail, arg.ProjectID, arg.Lower)
+	var i ProjectMember
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.UserID,
+		&i.Email,
+		&i.Permission,
+		&i.Status,
+		&i.InvitedAt,
+		&i.AcceptedAt,
+	)
+	return i, err
+}
+
+const getProjectMemberByUserID = `-- name: GetProjectMemberByUserID :one
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1 AND user_id = $2
+LIMIT 1
+`
+
+type GetProjectMemberByUserIDParams struct {
+	ProjectID string         `json:"project_id"`
+	UserID    sql.NullString `json:"user_id"`
+}
+
+func (q *Queries) GetProjectMemberByUserID(ctx context.Context, arg GetProjectMemberByUserIDParams) (ProjectMember, error) {
+	row := q.db.QueryRowContext(ctx, getProjectMemberByUserID, arg.ProjectID, arg.UserID)
+	var i ProjectMember
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.UserID,
+		&i.Email,
+		&i.Permission,
+		&i.Status,
+		&i.InvitedAt,
+		&i.AcceptedAt,
+	)
+	return i, err
 }
 
 const getProjectTokenByHash = `-- name: GetProjectTokenByHash :one
@@ -788,6 +876,47 @@ func (q *Queries) ListProjectEnvVarsForEnvironment(ctx context.Context, arg List
 	for rows.Next() {
 		var i ListProjectEnvVarsForEnvironmentRow
 		if err := rows.Scan(&i.Key, &i.EncryptedValue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectMembers = `-- name: ListProjectMembers :many
+
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1
+ORDER BY invited_at ASC
+`
+
+// Project members (internal/projects/repository_settings.go)
+func (q *Queries) ListProjectMembers(ctx context.Context, projectID string) ([]ProjectMember, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectMembers, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectMember{}
+	for rows.Next() {
+		var i ProjectMember
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.UserID,
+			&i.Email,
+			&i.Permission,
+			&i.Status,
+			&i.InvitedAt,
+			&i.AcceptedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1483,4 +1612,50 @@ func (q *Queries) UpsertProjectEnvVarForEnvironment(ctx context.Context, arg Ups
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const upsertProjectMember = `-- name: UpsertProjectMember :one
+INSERT INTO project_members (id, project_id, user_id, email, permission, status, invited_at, accepted_at)
+VALUES ($1, $2, $3, lower($4), $5, $6, $7, $8)
+ON CONFLICT (project_id, lower(email))
+DO UPDATE SET
+    user_id = COALESCE(EXCLUDED.user_id, project_members.user_id),
+    permission = EXCLUDED.permission
+RETURNING id, project_id, user_id, email, permission, status, invited_at, accepted_at
+`
+
+type UpsertProjectMemberParams struct {
+	ID         string         `json:"id"`
+	ProjectID  string         `json:"project_id"`
+	UserID     sql.NullString `json:"user_id"`
+	Lower      string         `json:"lower"`
+	Permission string         `json:"permission"`
+	Status     string         `json:"status"`
+	InvitedAt  time.Time      `json:"invited_at"`
+	AcceptedAt sql.NullTime   `json:"accepted_at"`
+}
+
+func (q *Queries) UpsertProjectMember(ctx context.Context, arg UpsertProjectMemberParams) (ProjectMember, error) {
+	row := q.db.QueryRowContext(ctx, upsertProjectMember,
+		arg.ID,
+		arg.ProjectID,
+		arg.UserID,
+		arg.Lower,
+		arg.Permission,
+		arg.Status,
+		arg.InvitedAt,
+		arg.AcceptedAt,
+	)
+	var i ProjectMember
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.UserID,
+		&i.Email,
+		&i.Permission,
+		&i.Status,
+		&i.InvitedAt,
+		&i.AcceptedAt,
+	)
+	return i, err
 }

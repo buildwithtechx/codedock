@@ -109,3 +109,37 @@ func (s *ProjectSettingsService) DeleteToken(ctx context.Context, id, projectID 
 	}
 	return s.repo.DeleteToken(ctx, id, projectID)
 }
+
+func (s *ProjectSettingsService) ListMembers(ctx context.Context, projectID string) ([]*ProjectMember, error) {
+	if projectID == "" {
+		return nil, ErrProjectIDRequired
+	}
+	return s.repo.ListMembers(ctx, projectID)
+}
+
+func (s *ProjectSettingsService) AddMember(ctx context.Context, projectID, email, permission string) (*ProjectMember, error) {
+	if projectID == "" {
+		return nil, ErrProjectIDRequired
+	}
+	normalizedEmail := strings.ToLower(strings.TrimSpace(email))
+	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
+		return nil, ErrInvalidMemberEmail
+	}
+	perm := strings.ToLower(strings.TrimSpace(permission))
+	if perm == "" {
+		perm = string(MemberPermissionMember)
+	}
+	switch perm {
+	case string(MemberPermissionOwner), string(MemberPermissionAdmin), string(MemberPermissionMember):
+	default:
+		return nil, ErrInvalidMemberPermission
+	}
+	return s.repo.AddMember(ctx, projectID, normalizedEmail, perm)
+}
+
+func (s *ProjectSettingsService) RemoveMember(ctx context.Context, projectID, memberID string) error {
+	if projectID == "" || memberID == "" {
+		return ErrProjectIDRequired
+	}
+	return s.repo.RemoveMember(ctx, projectID, memberID)
+}

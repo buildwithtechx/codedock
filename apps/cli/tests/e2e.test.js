@@ -83,7 +83,7 @@ async function startReleaseServer(t, routes) {
   return `http://127.0.0.1:${address.port}`;
 }
 
-test('wrapper forwards stdout, args, and exit codes via CODEDOCK_BINARY_PATH', async (t) => {
+test('wrapper forwards stdout, args, and exit codes via CODEDOCK_BINARY_PATH', { skip: process.platform === 'win32' }, async (t) => {
   const dir = await createTempDir(t, 'codedock-e2e-bin-');
   const fakeBin = join(dir, 'fake-codedock');
   await fs.writeFile(
@@ -115,7 +115,7 @@ test('wrapper fails loudly when CODEDOCK_BINARY_PATH does not exist', async (t) 
   assert.match(result.stderr, /CODEDOCK_BINARY_PATH does not exist/);
 });
 
-test('install verifies sha256 checksum, extracts binary, sets +x, and executes cleanly', async (t) => {
+test('install verifies sha256 checksum, extracts binary, sets +x, and executes cleanly', { skip: process.platform === 'win32' }, async (t) => {
   const pkgDir = await createIsolatedCliPackage(t);
   const { version } = JSON.parse(await fs.readFile(join(pkgDir, 'package.json'), 'utf8'));
   const release = await buildMockRelease(t, version, '#!/bin/sh\necho "mock-cli:$@"\n');
@@ -159,7 +159,7 @@ test('install verifies sha256 checksum, extracts binary, sets +x, and executes c
   assert.equal(runResult.stdout.trim(), 'mock-cli:version');
 });
 
-test('install refuses to extract binary when checksum does not match', async (t) => {
+test('install refuses to extract binary when checksum does not match', { skip: process.platform === 'win32' }, async (t) => {
   const pkgDir = await createIsolatedCliPackage(t);
   const { version } = JSON.parse(await fs.readFile(join(pkgDir, 'package.json'), 'utf8'));
   const release = await buildMockRelease(t, version, '#!/bin/sh\necho "tampered"\n');
@@ -189,7 +189,7 @@ test('install refuses to extract binary when checksum does not match', async (t)
   assert.equal(existsSync(join(pkgDir, 'bin', release.binary)), false);
 });
 
-test('install refuses to extract binary when checksum entry is missing', async (t) => {
+test('install refuses to extract binary when checksum entry is missing', { skip: process.platform === 'win32' }, async (t) => {
   const pkgDir = await createIsolatedCliPackage(t);
   const { version } = JSON.parse(await fs.readFile(join(pkgDir, 'package.json'), 'utf8'));
   const release = await buildMockRelease(t, version, '#!/bin/sh\necho "unlisted"\n');

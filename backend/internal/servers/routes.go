@@ -56,7 +56,7 @@ func RegisterRoutes(apiGroup, authGroup *echo.Group, cfg RoutesConfig) {
 	}
 
 	if cfg.NetworksHandler != nil {
-		networks.RegisterRoutes(authGroup, cfg.NetworksHandler, mw.Admin)
+		networks.RegisterRoutes(authGroup, cfg.NetworksHandler, mw.Admin, mw.ServerRead)
 	}
 
 	if cfg.WSHandler != nil {

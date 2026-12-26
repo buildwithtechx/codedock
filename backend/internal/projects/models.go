@@ -89,11 +89,30 @@ type ProjectToken struct {
 }
 
 type ProjectMember struct {
-	ID        string    `json:"id" db:"id"`
-	ProjectID string    `json:"projectId" db:"project_id"`
-	UserID    string    `json:"userId" db:"user_id"`
-	Email     string    `json:"email" db:"email"`
-	Name      string    `json:"name" db:"name"`
-	Role      string    `json:"role" db:"role"`
-	CreatedAt time.Time `json:"createdAt" db:"created_at"`
+	ID         string     `json:"id" db:"id"`
+	ProjectID  string     `json:"projectId" db:"project_id"`
+	UserID     string     `json:"userId,omitempty" db:"user_id"`
+	Email      string     `json:"email" db:"email"`
+	Permission string     `json:"permission" db:"permission"`
+	Status     string     `json:"status" db:"status"`
+	InvitedAt  time.Time  `json:"invitedAt" db:"invited_at"`
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty" db:"accepted_at"`
+}
+
+type RollbackCapacityUI struct {
+	Window             int     `json:"window"`
+	Source             string  `json:"source"`
+	Explicit           *int    `json:"explicit"`
+	SnapshotSizeBytes  *int64  `json:"snapshotSizeBytes"`
+	MeasuredAt         *string `json:"measuredAt"`
+	DiskFreeBytes      *int64  `json:"diskFreeBytes"`
+	DiskTotalBytes     *int64  `json:"diskTotalBytes"`
+	MaxWindow          int     `json:"maxWindow"`
+	DiskBudgetFraction float64 `json:"diskBudgetFraction"`
+	Strategy           string  `json:"strategy"`
+}
+
+type UpdateRollbackSettingsRequest struct {
+	DefaultRollbackStrategy *string `json:"defaultRollbackStrategy,omitempty"`
+	RollbackWindow          *int    `json:"rollbackWindow,omitempty"`
 }

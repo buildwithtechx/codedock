@@ -304,6 +304,45 @@ UPDATE project_tokens
 SET last_used_at = $1
 WHERE id = $2;
 
+-- Project members (internal/projects/repository_settings.go)
+
+-- name: ListProjectMembers :many
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1
+ORDER BY invited_at ASC;
+
+-- name: GetProjectMemberByEmail :one
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1 AND lower(email) = lower($2)
+LIMIT 1;
+
+-- name: FindUserIDByEmail :one
+SELECT id
+FROM users
+WHERE lower(email) = lower($1)
+LIMIT 1;
+
+-- name: UpsertProjectMember :one
+INSERT INTO project_members (id, project_id, user_id, email, permission, status, invited_at, accepted_at)
+VALUES ($1, $2, $3, lower($4), $5, $6, $7, $8)
+ON CONFLICT (project_id, lower(email))
+DO UPDATE SET
+    user_id = COALESCE(EXCLUDED.user_id, project_members.user_id),
+    permission = EXCLUDED.permission
+RETURNING id, project_id, user_id, email, permission, status, invited_at, accepted_at;
+
+-- name: GetProjectMemberByUserID :one
+SELECT id, project_id, user_id, email, permission, status, invited_at, accepted_at
+FROM project_members
+WHERE project_id = $1 AND user_id = $2
+LIMIT 1;
+
+-- name: DeleteProjectMember :execrows
+DELETE FROM project_members
+WHERE project_id = $1 AND id = $2;
+
 -- Canvas summary server targets (internal/projects/canvas/repository.go)
 
 -- name: ListCanvasServerTargets :many
