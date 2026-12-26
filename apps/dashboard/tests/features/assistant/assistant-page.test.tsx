@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssistantPage } from '#/features/assistant/assistant-page';
 
 const mockOpenSidebar = vi.fn();
+const mockSetPersona = vi.fn();
+const mockSelectThread = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
@@ -11,34 +13,63 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-vi.mock('#/stores/ai-sidebar-store', () => ({
-  useAiSidebarStore: (selector: (s: { openSidebar: () => void }) => unknown) =>
-    selector({ openSidebar: mockOpenSidebar }),
+vi.mock('#/hooks/use-ai', () => ({
+  useAiProviderStatus: () => ({
+    status: { activeProviderId: null, activeModel: '' },
+  }),
 }));
 
-describe('AssistantPage (Hero AI Agents Workspace)', () => {
+vi.mock('#/stores/ai-sidebar-store', () => ({
+  useAiSidebarStore: (
+    selector: (s: {
+      isOpen: boolean;
+      openSidebar: () => void;
+      setPersona: (id: string) => void;
+      selectThread: (id: string) => void;
+      threads: Array<{ id: string; title: string; messages: unknown[] }>;
+    }) => unknown
+  ) =>
+    selector({
+      isOpen: false,
+      openSidebar: mockOpenSidebar,
+      setPersona: mockSetPersona,
+      selectThread: mockSelectThread,
+      threads: [],
+    }),
+}));
+
+describe('AssistantPage (AI Agents Workspace)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders hero title, badges, and zero-lockin action section', () => {
+  it('renders single page header, specialist agents, and right rail cards', () => {
     render(<AssistantPage />);
 
-    expect(screen.getByRole('heading', { name: /Put your agents/i })).toBeDefined();
-    expect(screen.getByText('Codex')).toBeDefined();
-    expect(screen.getByText('Claude Code')).toBeDefined();
-    expect(screen.getByText('or your own API')).toBeDefined();
-    expect(screen.getByText('Run agents with zero lock-in')).toBeDefined();
-    expect(screen.getByText('Open Assistant Co-pilot')).toBeDefined();
-    expect(screen.getByText('Manage servers')).toBeDefined();
-    expect(screen.getByText('Configure AI models ↗')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'AI Agents' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: /Put your agents/i })).toBeNull();
+    expect(screen.getByText('General Assistant')).toBeDefined();
+    expect(screen.getByText('Logs Investigator')).toBeDefined();
+    expect(screen.getByText('Security Reviewer')).toBeDefined();
+    expect(screen.getByText('DevOps Co-pilot')).toBeDefined();
+    expect(screen.getByText('Model provider')).toBeDefined();
+    expect(screen.getByText('Recent conversations')).toBeDefined();
+    expect(screen.getByText('Quick links')).toBeDefined();
   });
 
-  it('triggers assistant co-pilot drawer on button click', () => {
+  it('opens co-pilot pre-selected on clicked specialist persona', () => {
     render(<AssistantPage />);
 
-    const openBtn = screen.getByRole('button', { name: /Open Assistant Co-pilot/i });
-    fireEvent.click(openBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Logs Investigator/i }));
+
+    expect(mockSetPersona).toHaveBeenCalledWith('logs');
+    expect(mockOpenSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  it('triggers assistant co-pilot drawer on header button click', () => {
+    render(<AssistantPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Open co-pilot/i }));
 
     expect(mockOpenSidebar).toHaveBeenCalledTimes(1);
   });
@@ -51,20 +82,12 @@ describe('AssistantPage (Hero AI Agents Workspace)', () => {
     expect(screen.getByRole('tab', { name: /Investigate/i })).toBeDefined();
     expect(screen.getByRole('tab', { name: /Automate/i })).toBeDefined();
 
-    // Default tab is Deploy
-    expect(screen.getByText('Deploy my API from GitHub and connect its domain.')).toBeDefined();
-    expect(screen.getByText('Your API is live.')).toBeDefined();
-
-    // Click Investigate tab
     fireEvent.click(screen.getByRole('tab', { name: /Investigate/i }));
     expect(screen.getByText('The latest deploy failed. Find the cause and fix it.')).toBeDefined();
-    expect(screen.getByText('Found the cause. Fix ready to review.')).toBeDefined();
 
-    // Click Automate tab
     fireEvent.click(screen.getByRole('tab', { name: /Automate/i }));
     expect(
       screen.getByText('When my app goes down, investigate and send me a report.')
     ).toBeDefined();
-    expect(screen.getByText('The next incident has an agent on it.')).toBeDefined();
   });
 });

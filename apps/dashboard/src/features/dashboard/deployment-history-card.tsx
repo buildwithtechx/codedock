@@ -8,7 +8,9 @@ import {
 import { Link } from '@tanstack/react-router';
 import {
   Ban,
+  Check,
   Clock,
+  Copy,
   ExternalLink,
   GitBranch,
   MoreVertical,
@@ -78,6 +80,7 @@ function buildDuration(deployment: OrganizationDeployment) {
 
 export function DeploymentHistoryCard({ deployment }: { deployment: OrganizationDeployment }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copiedSha, setCopiedSha] = useState(false);
   const [pinned, setPinned] = useState(Boolean(deployment.pinned));
   const trigger = useTrigger();
   const rollback = useRollback();
@@ -164,10 +167,18 @@ export function DeploymentHistoryCard({ deployment }: { deployment: Organization
             </span>
           )}
           <span
-            className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 font-medium text-xs ${statusPill(deployment.status)}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-medium text-xs ${statusPill(deployment.status)}`}
           >
+            {successfulStatuses.has(normalized) && (
+              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            )}
             {statusLabel(deployment.status)}
           </span>
+          {deployment.trigger && (
+            <span className="inline-flex shrink-0 items-center rounded-md border border-border/60 bg-background px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground">
+              {deployment.trigger}
+            </span>
+          )}
           {pinned && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs">
               <Pin className="h-3 w-3 fill-current" />
@@ -214,9 +225,23 @@ export function DeploymentHistoryCard({ deployment }: { deployment: Organization
         className={`relative col-start-2 flex shrink-0 items-center gap-2 ${menuOpen ? 'z-30' : 'z-10'}`}
       >
         {commitHash && (
-          <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-muted-foreground text-xs">
-            {commitHash}
-          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(deployment.commitHash || commitHash);
+              setCopiedSha(true);
+              setTimeout(() => setCopiedSha(false), 1500);
+            }}
+            title="Copy commit SHA"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 py-1 font-mono text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <span>{commitHash}</span>
+            {copiedSha ? (
+              <Check className="size-3 text-emerald-500" />
+            ) : (
+              <Copy className="size-3 opacity-70" />
+            )}
+          </button>
         )}
         <DropdownMenu onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>

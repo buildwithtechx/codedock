@@ -74,7 +74,7 @@ export function AssistantIntroPreview() {
   const ResultIconComp = example.resultIcon;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[540px] rounded-2xl border border-border/50 bg-card shadow-sm">
+    <div className="w-full min-w-0 rounded-2xl border border-border/60 bg-card">
       <div className="px-5 pt-5 sm:px-6 sm:pt-6">
         <p className="mb-3 font-medium text-muted-foreground text-xs">Explore an example</p>
         <div

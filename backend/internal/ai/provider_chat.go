@@ -38,15 +38,15 @@ func resolveProviderEndpoint(settings *AISettings, overrideProvider, overrideMod
 	case "anthropic":
 		ep.BaseURL = "https://api.anthropic.com/v1"
 		ep.APIKey = settings.AnthropicKey
-		ep.Model = firstNonEmpty(overrideModel, settings.AnthropicModel, "claude-sonnet-4-6")
+		ep.Model = firstNonEmpty(overrideModel, settings.AnthropicModel, "claude-sonnet-5-6")
 	case "google":
 		ep.BaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 		ep.APIKey = settings.GoogleKey
-		ep.Model = firstNonEmpty(overrideModel, settings.GoogleModel, "gemini-2.5-pro")
+		ep.Model = firstNonEmpty(overrideModel, settings.GoogleModel, "gemini-4-neon")
 	case "groq":
 		ep.BaseURL = "https://api.groq.com/openai/v1"
 		ep.APIKey = settings.GroqKey
-		ep.Model = firstNonEmpty(overrideModel, settings.GroqModel, "llama-3.3-70b-versatile")
+		ep.Model = firstNonEmpty(overrideModel, settings.GroqModel, "openai/gpt-oss-120b")
 	case "mistral":
 		ep.BaseURL = "https://api.mistral.ai/v1"
 		ep.APIKey = settings.MistralKey
@@ -54,20 +54,20 @@ func resolveProviderEndpoint(settings *AISettings, overrideProvider, overrideMod
 	case "deepseek":
 		ep.BaseURL = "https://api.deepseek.com/v1"
 		ep.APIKey = settings.DeepSeekKey
-		ep.Model = firstNonEmpty(overrideModel, settings.DeepSeekModel, "deepseek-chat")
+		ep.Model = firstNonEmpty(overrideModel, settings.DeepSeekModel, "deepseek-flash")
 	case "xai":
 		ep.BaseURL = "https://api.x.ai/v1"
 		ep.APIKey = settings.XAIKey
-		ep.Model = firstNonEmpty(overrideModel, settings.XAIModel, "grok-3")
+		ep.Model = firstNonEmpty(overrideModel, settings.XAIModel, "grok-4.7")
 	case "moonshot":
 		ep.BaseURL = "https://api.moonshot.cn/v1"
 		ep.APIKey = settings.MoonshotKey
-		ep.Model = firstNonEmpty(overrideModel, settings.MoonshotModel, "kimi-k2")
+		ep.Model = firstNonEmpty(overrideModel, settings.MoonshotModel, "kimi-k3.1-pro")
 	default:
 		ep.Provider = "openai"
 		ep.BaseURL = "https://api.openai.com/v1"
 		ep.APIKey = settings.OpenAIKey
-		ep.Model = firstNonEmpty(overrideModel, settings.OpenAIModel, "gpt-4o")
+		ep.Model = firstNonEmpty(overrideModel, settings.OpenAIModel, "gpt-6.3-astra")
 	}
 
 	if strings.TrimSpace(ep.APIKey) == "" {

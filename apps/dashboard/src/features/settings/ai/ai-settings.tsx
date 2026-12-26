@@ -159,32 +159,36 @@ export function AISettings() {
     <div className="space-y-6">
       {/* Your Assistant Card */}
       <section className="rounded-2xl border border-border/50 bg-card p-5 shadow-xs sm:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
               <Bot className="h-6 w-6" />
             </span>
-            <div>
-              <h2 className="font-medium text-foreground text-lg">Your assistant</h2>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-medium text-foreground text-lg">Your assistant</h2>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-medium text-xs ${
+                    isAssistantEnabled
+                      ? 'bg-emerald-500/10 text-emerald-500'
+                      : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {isAssistantEnabled ? 'Enabled' : 'Off'}
+                </span>
+              </div>
               <p className="mt-1 max-w-xl text-muted-foreground text-sm leading-6">
                 Your connected agent, your apps, your permissions. Manage its access here and build
                 event-driven flows in Automations.
               </p>
             </div>
           </div>
-          <span
-            className={`rounded-full px-3 py-1 font-medium text-xs ${
-              isAssistantEnabled
-                ? 'bg-emerald-500/10 text-emerald-500'
-                : 'bg-muted text-muted-foreground'
-            }`}
-          >
-            {isAssistantEnabled ? 'Enabled' : 'Off'}
-          </span>
-        </div>
 
-        <div className="mt-5">
-          <Button asChild size="default" className="gap-2 rounded-xl">
+          <Button
+            asChild
+            size="default"
+            className="shrink-0 gap-2 self-start rounded-lg sm:self-center"
+          >
             <Link to="/assistant">
               {isAssistantEnabled ? 'Open assistant' : 'Enable assistant'}
               <ArrowRight className="h-4 w-4" />

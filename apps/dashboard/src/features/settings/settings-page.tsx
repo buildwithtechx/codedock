@@ -8,12 +8,14 @@ import {
   Lock,
   MessageSquare,
   Network,
+  Search,
   Server,
   Settings as SettingsIcon,
   User,
   Wrench,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Input } from '@codedock/ui/input';
 import { PageFrame } from '#/components/layout/page-frame';
 import { PageHeader } from '#/components/layout/page-header';
 import { DnsSettings } from '#/features/dns/dns-settings';
@@ -98,9 +100,22 @@ const ALL_TABS = TAB_GROUPS.flatMap((g) => g.tabs);
 export const SettingsLayout = () => {
   const navigate = useNavigate();
   const aiSidebarOpen = useAiSidebarStore((s) => s.isOpen);
+  const [navSearch, setNavSearch] = useState('');
   const search = useRouterState({
     select: (state) => state.location.search as { tab?: string; view?: string; code?: string },
   });
+
+  const normalizedQuery = navSearch.trim().toLowerCase();
+  const filteredGroups = normalizedQuery
+    ? TAB_GROUPS.map((group) => ({
+        ...group,
+        tabs: group.tabs.filter(
+          (tab) =>
+            tab.label.toLowerCase().includes(normalizedQuery) ||
+            group.label.toLowerCase().includes(normalizedQuery)
+        ),
+      })).filter((group) => group.tabs.length > 0)
+    : TAB_GROUPS;
 
   const rawTab =
     search.tab === 'credentials' ? 'dns' : search.tab === 'assistant' ? 'ai' : search.tab;
@@ -189,38 +204,63 @@ export const SettingsLayout = () => {
         hideRailWhenStacked
         rail={
           <nav aria-label="Settings navigation" className="space-y-4">
-            {TAB_GROUPS.map((group) => (
-              <div key={group.label} className="space-y-0.5">
-                <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground/70">
-                  {group.label}
-                </p>
-                {group.tabs.map((tab) => {
-                  const isActive = tab.id === activeId;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveId(tab.id)}
-                      type="button"
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium text-[13px] transition-colors ${
-                        isActive
-                          ? 'bg-sidebar-accent text-sidebar-foreground'
-                          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
-                      }`}
-                    >
-                      <span
-                        className={`shrink-0 ${
-                          isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={navSearch}
+                onChange={(e) => setNavSearch(e.target.value)}
+                placeholder="Search settings…"
+                aria-label="Search settings"
+                className="h-8 rounded-lg bg-sidebar-accent/45 pl-8 text-xs"
+              />
+            </div>
+
+            {filteredGroups.length === 0 ? (
+              <div className="px-2.5 py-4 text-center text-muted-foreground text-xs">
+                <p>No matching settings.</p>
+                <button
+                  type="button"
+                  onClick={() => setNavSearch('')}
+                  className="mt-1.5 font-medium text-primary hover:underline"
+                >
+                  Clear search
+                </button>
+              </div>
+            ) : (
+              filteredGroups.map((group) => (
+                <div key={group.label} className="space-y-0.5">
+                  <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground/70">
+                    {group.label}
+                  </p>
+                  {group.tabs.map((tab) => {
+                    const isActive = tab.id === activeId;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveId(tab.id)}
+                        type="button"
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium text-[13px] transition-colors ${
+                          isActive
+                            ? 'bg-sidebar-accent text-sidebar-foreground'
+                            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
                         }`}
                       >
-                        {tab.icon}
-                      </span>
-                      <span className="truncate">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+                        <span
+                          className={`shrink-0 ${
+                            isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'
+                          }`}
+                        >
+                          {tab.icon}
+                        </span>
+                        <span className="truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
           </nav>
         }
       >

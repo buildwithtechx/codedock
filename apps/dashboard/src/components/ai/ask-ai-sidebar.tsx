@@ -160,7 +160,7 @@ export function AskAiSidebar() {
       }`}
     >
       {/* Top Header Bar */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-sidebar-border/80 border-b px-3.5">
+      <div className="flex h-13 shrink-0 items-center justify-between border-sidebar-border/60 border-b px-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -236,7 +236,7 @@ export function AskAiSidebar() {
       </div>
 
       {/* Specialist AI Persona Selector Bar */}
-      <div className="flex h-10 shrink-0 items-center justify-between border-sidebar-border/60 border-b bg-sidebar-accent/25 px-3 py-1.5 text-xs">
+      <div className="flex h-10 shrink-0 items-center border-sidebar-border/50 border-b bg-sidebar-accent/20 px-3 py-1.5 text-xs">
         <div className="flex min-w-0 items-center gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -306,9 +306,6 @@ export function AskAiSidebar() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <span className="hidden max-w-32 truncate text-[10px] text-muted-foreground sm:inline">
-          {activePersonaDef.systemHint}
-        </span>
       </div>
 
       {/* Main Content Area: Welcome State or Active Conversation with Question Backdrop */}
