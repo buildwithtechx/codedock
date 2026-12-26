@@ -105,6 +105,9 @@ func probeComponents(ctx context.Context, runner HostRunner, server *Server) ([]
 	defer cancel()
 	out, err := runner.Run(probeCtx, server, componentProbeScript)
 	if err != nil {
+		if probeCtx.Err() != nil {
+			return nil, probeCtx.Err()
+		}
 		return nil, err
 	}
 	return parseComponentProbe(out, server), nil

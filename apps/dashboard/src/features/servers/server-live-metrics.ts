@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ServerMetrics } from '#/interfaces/server';
 import { websocketUrl } from '#/lib/websocket';
+import { useAuthStore } from '#/stores/auth-store';
 
 export interface LiveMetricPoint {
   time: number;
@@ -97,7 +98,10 @@ export function useServerLiveMetrics(
   useEffect(() => {
     if (!serverId) return;
     let cancelled = false;
-    const socket = new WebSocket(websocketUrl(`/ws/servers/${serverId}/metrics`));
+    setConnected(false);
+    const token = useAuthStore.getState().token;
+    const protocols = token ? ['auth', token] : undefined;
+    const socket = new WebSocket(websocketUrl(`/ws/servers/${serverId}/metrics`), protocols);
 
     socket.onopen = () => {
       if (cancelled) {
@@ -133,7 +137,8 @@ export function useServerLiveMetrics(
 
     return () => {
       cancelled = true;
-      if (socket.readyState === WebSocket.OPEN) {
+      setConnected(false);
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
         socket.close();
       }
     };

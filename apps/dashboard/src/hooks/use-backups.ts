@@ -256,7 +256,7 @@ export const useBackupOperations = () => {
           (op.status || '').toUpperCase()
         )
       );
-      return hasActive ? 3000 : false;
+      return hasActive ? 3000 : 30_000;
     },
   });
 };

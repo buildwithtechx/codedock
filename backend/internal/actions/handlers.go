@@ -76,15 +76,78 @@ func (h *ActionsHandler) requireRepo(c echo.Context) bool {
 	return true
 }
 
+func (h *ActionsHandler) authorizeWorkflowAccess(c echo.Context, workflowID string) (*ActionWorkflow, error) {
+	if h.repo == nil {
+		return nil, echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	}
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return nil, echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+	}
+	ctx := c.Request().Context()
+	wf, err := h.repo.GetWorkflow(ctx, workflowID)
+	if err != nil {
+		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	if wf == nil {
+		return nil, echo.NewHTTPError(http.StatusNotFound, "workflow not found")
+	}
+	if role == "admin" || role == "owner" {
+		return wf, nil
+	}
+	if wf.ProjectID == "" {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
+	}
+	if role == "token" {
+		boundProjectID, _ := c.Get("project_id").(string)
+		if boundProjectID == "" || boundProjectID != wf.ProjectID {
+			return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+		}
+		return wf, nil
+	}
+	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
+		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	}
+	return wf, nil
+}
+
+func (h *ActionsHandler) canAccessWorkflow(ctx context.Context, wf *ActionWorkflow, userID, role string, boundProjectID string) bool {
+	if role == "admin" || role == "owner" {
+		return true
+	}
+	if wf == nil || wf.ProjectID == "" {
+		return false
+	}
+	if role == "token" {
+		return boundProjectID != "" && boundProjectID == wf.ProjectID
+	}
+	return h.accessChecker != nil && h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "")
+}
+
 func (h *ActionsHandler) ListWorkflows(c echo.Context) error {
 	if h.repo == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
 	}
-	list, err := h.repo.ListWorkflows(c.Request().Context())
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+	}
+	ctx := c.Request().Context()
+	list, err := h.repo.ListWorkflows(ctx)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
-	return utils.Success(c, "Workflows retrieved", list)
+	if role == "admin" || role == "owner" {
+		return utils.Success(c, "Workflows retrieved", list)
+	}
+	boundProjectID, _ := c.Get("project_id").(string)
+	filtered := make([]*ActionWorkflow, 0, len(list))
+	for _, wf := range list {
+		if h.canAccessWorkflow(ctx, wf, userID, role, boundProjectID) {
+			filtered = append(filtered, wf)
+		}
+	}
+	return utils.Success(c, "Workflows retrieved", filtered)
 }
 
 func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
@@ -120,17 +183,11 @@ func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
 }
 
 func (h *ActionsHandler) DispatchWorkflow(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	wf, err := h.authorizeWorkflowAccess(c, c.Param("id"))
+	if err != nil {
+		return err
 	}
 	ctx := c.Request().Context()
-	wf, err := h.repo.GetWorkflow(ctx, c.Param("id"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	if wf == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "workflow not found")
-	}
 	num, err := h.repo.NextRunNumber(ctx)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
@@ -158,11 +215,36 @@ func (h *ActionsHandler) ListRuns(c echo.Context) error {
 	if h.repo == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
 	}
-	list, err := h.repo.ListRuns(c.Request().Context())
+	userID, role, ok := utils.ExtractUser(c)
+	if !ok {
+		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+	}
+	ctx := c.Request().Context()
+	list, err := h.repo.ListRuns(ctx)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
-	return utils.Success(c, "Action runs retrieved", list)
+	if role == "admin" || role == "owner" {
+		return utils.Success(c, "Action runs retrieved", list)
+	}
+	wfs, err := h.repo.ListWorkflows(ctx)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	boundProjectID, _ := c.Get("project_id").(string)
+	allowed := make(map[string]bool, len(wfs))
+	for _, wf := range wfs {
+		if h.canAccessWorkflow(ctx, wf, userID, role, boundProjectID) {
+			allowed[wf.ID] = true
+		}
+	}
+	filtered := make([]*ActionRun, 0, len(list))
+	for _, run := range list {
+		if allowed[run.WorkflowID] {
+			filtered = append(filtered, run)
+		}
+	}
+	return utils.Success(c, "Action runs retrieved", filtered)
 }
 
 func (h *ActionsHandler) GetRun(c echo.Context) error {
@@ -174,17 +256,11 @@ func (h *ActionsHandler) GetRun(c echo.Context) error {
 }
 
 func (h *ActionsHandler) RetryRun(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	run, err := h.authorizeRunRead(c, c.Param("id"))
+	if err != nil {
+		return err
 	}
 	ctx := c.Request().Context()
-	run, err := h.repo.GetRun(ctx, c.Param("id"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	if run == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
-	}
 	num, err := h.repo.NextRunNumber(ctx)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
@@ -210,17 +286,11 @@ func (h *ActionsHandler) RetryRun(c echo.Context) error {
 }
 
 func (h *ActionsHandler) CancelRun(c echo.Context) error {
-	if h.repo == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
+	existing, err := h.authorizeRunRead(c, c.Param("id"))
+	if err != nil {
+		return err
 	}
 	ctx := c.Request().Context()
-	existing, err := h.repo.GetRun(ctx, c.Param("id"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	if existing == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "action run not found")
-	}
 	run, err := h.repo.CancelRun(ctx, existing.ID, time.Now().UTC().Format(time.RFC3339), "\n[Abort] Run cancelled by operator")
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())

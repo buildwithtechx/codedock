@@ -127,7 +127,7 @@ func sanitizeLogURI(rawURI string) string {
 	}
 	q := u.Query()
 	changed := false
-	for _, key := range []string{"token", "access_token", "api_key", "secret"} {
+	for _, key := range []string{"token", "access_token", "api_key", "secret", "code", "state", "totpCode"} {
 		if q.Has(key) {
 			q.Set(key, "REDACTED")
 			changed = true

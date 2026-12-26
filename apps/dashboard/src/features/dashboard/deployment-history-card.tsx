@@ -228,11 +228,16 @@ export function DeploymentHistoryCard({ deployment }: { deployment: Organization
           <button
             type="button"
             onClick={() => {
-              void navigator.clipboard.writeText(deployment.commitHash || commitHash);
-              setCopiedSha(true);
-              setTimeout(() => setCopiedSha(false), 1500);
+              void navigator.clipboard
+                ?.writeText(deployment.commitHash || commitHash)
+                .then(() => {
+                  setCopiedSha(true);
+                  setTimeout(() => setCopiedSha(false), 1500);
+                })
+                .catch(() => {});
             }}
             title="Copy commit SHA"
+            aria-label={`Copy commit SHA ${commitHash}`}
             className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 py-1 font-mono text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
           >
             <span>{commitHash}</span>

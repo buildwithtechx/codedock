@@ -63,21 +63,23 @@ function AppsPage() {
         }
         action={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={installedQuery.isFetching || catalogQuery.isFetching}
-              aria-label="Refresh apps"
-              title="Refresh apps"
-              onClick={() => {
-                void installedQuery.refetch();
-                void catalogQuery.refetch();
-              }}
-            >
-              <RefreshCw
-                className={`size-4 ${installedQuery.isFetching || catalogQuery.isFetching ? 'animate-spin' : ''}`}
-              />
-            </Button>
+            {apps.length === 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={installedQuery.isFetching || catalogQuery.isFetching}
+                aria-label="Refresh apps"
+                title="Refresh apps"
+                onClick={() => {
+                  void installedQuery.refetch();
+                  void catalogQuery.refetch();
+                }}
+              >
+                <RefreshCw
+                  className={`size-4 ${installedQuery.isFetching || catalogQuery.isFetching ? 'animate-spin' : ''}`}
+                />
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setAddCustomOpen(true)} className="gap-2">
               <Plus className="size-4" />
               Add custom app

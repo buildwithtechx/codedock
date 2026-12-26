@@ -132,7 +132,7 @@ describe('AppSidebar (Openship-style clean rail)', () => {
     );
 
     const expandBtns = screen.getAllByRole('button', { name: /Expand sidebar/i });
-    expect(expandBtns.length).toBeGreaterThan(0);
+    expect(expandBtns.length).toBe(1);
     fireEvent.click(expandBtns[0]);
     expect(onToggle).toHaveBeenCalledOnce();
   });

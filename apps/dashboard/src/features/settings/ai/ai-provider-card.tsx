@@ -151,6 +151,7 @@ export function AiProviderCard({
               autoComplete="new-password"
               data-1p-ignore="true"
               data-lpignore="true"
+              data-bwignore="true"
               data-form-type="other"
               placeholder={`API key for ${provider.name}`}
               value={currentKey}

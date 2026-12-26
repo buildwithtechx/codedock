@@ -71,16 +71,6 @@ export function ProjectDirectory() {
         }
         action={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={isRefetching}
-              aria-label="Refresh projects"
-              title="Refresh projects"
-              onClick={() => void refetch()}
-            >
-              <RefreshCw className={`size-4 ${isRefetching ? 'animate-spin' : ''}`} />
-            </Button>
             <Button asChild className="gap-2">
               <Link to="/library">
                 <Plus className="h-4 w-4" />
