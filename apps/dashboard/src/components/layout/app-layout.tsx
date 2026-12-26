@@ -31,7 +31,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-    mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [pathname]);
 
   useEffect(() => {

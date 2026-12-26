@@ -21,7 +21,6 @@ import { NotificationsSettings } from '#/features/notifications/notifications-se
 import { GithubIntegration, GitProviders } from '#/features/sources';
 import { OAuthProvidersList } from '#/features/users/oauth-providers-list';
 import { useAiSidebarStore } from '#/stores/ai-sidebar-store';
-import { useAuthStore } from '#/stores/auth-store';
 import { AISettings } from './ai/ai-settings';
 import { AppearanceEditor } from './appearance-editor/appearance-editor';
 import { ChatAppsSettings } from './chat-apps/chat-apps-settings';
@@ -98,7 +97,6 @@ const ALL_TABS = TAB_GROUPS.flatMap((g) => g.tabs);
 
 export const SettingsLayout = () => {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
   const aiSidebarOpen = useAiSidebarStore((s) => s.isOpen);
   const search = useRouterState({
     select: (state) => state.location.search as { tab?: string; view?: string; code?: string },
@@ -160,7 +158,9 @@ export const SettingsLayout = () => {
         description="Manage workspace preferences, developer integrations, AI tooling, and fleet configuration."
       />
 
-      <div className={`flex gap-1 overflow-x-auto ${aiSidebarOpen ? '2xl:hidden' : 'lg:hidden'}`}>
+      <div
+        className={`flex gap-1 overflow-x-auto pb-1 ${aiSidebarOpen ? '2xl:hidden' : 'lg:hidden'}`}
+      >
         {ALL_TABS.map((tab) => {
           const isActive = tab.id === activeId;
           return (
@@ -169,13 +169,15 @@ export const SettingsLayout = () => {
               onClick={() => setActiveId(tab.id)}
               type="button"
               aria-current={isActive ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+              className={`flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 font-medium text-[13px] transition-colors ${
                 isActive
-                  ? 'bg-primary/12 font-medium text-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  ? 'bg-sidebar-accent text-sidebar-foreground'
+                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
               }`}
             >
-              {tab.icon}
+              <span className={isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'}>
+                {tab.icon}
+              </span>
               {tab.label}
             </button>
           );
@@ -183,59 +185,43 @@ export const SettingsLayout = () => {
       </div>
 
       <PageFrame
+        railPosition="left"
         hideRailWhenStacked
-        className={
-          aiSidebarOpen
-            ? '2xl:grid-cols-[minmax(0,1fr)_280px]'
-            : 'lg:grid-cols-[minmax(0,1fr)_280px]'
-        }
         rail={
-          <div className="space-y-3">
-            <section className="rounded-2xl border border-border/50 bg-card p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground">
-                  <SettingsIcon className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-foreground text-sm">Settings</p>
-                  <p className="truncate text-muted-foreground text-xs">
-                    {user?.email || 'Instance owner'}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-3">
-              {TAB_GROUPS.map((group) => (
-                <div key={group.label} className="space-y-1">
-                  <p className="px-3 pt-2 pb-1 font-semibold text-[10px] text-muted-foreground/80 uppercase tracking-wider">
-                    {group.label}
-                  </p>
-                  {group.tabs.map((tab) => {
-                    const isActive = tab.id === activeId;
-                    return (
-                      <button
-                        key={tab.id}
-                        onClick={() => setActiveId(tab.id)}
-                        type="button"
-                        aria-current={isActive ? 'page' : undefined}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left font-medium text-[13px] transition-colors ${
-                          isActive
-                            ? 'bg-foreground/[0.08] text-foreground'
-                            : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
+          <nav aria-label="Settings navigation" className="space-y-4">
+            {TAB_GROUPS.map((group) => (
+              <div key={group.label} className="space-y-0.5">
+                <p className="px-2.5 pb-1 font-medium text-[11px] text-muted-foreground/70">
+                  {group.label}
+                </p>
+                {group.tabs.map((tab) => {
+                  const isActive = tab.id === activeId;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveId(tab.id)}
+                      type="button"
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium text-[13px] transition-colors ${
+                        isActive
+                          ? 'bg-sidebar-accent text-sidebar-foreground'
+                          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground'
+                      }`}
+                    >
+                      <span
+                        className={`shrink-0 ${
+                          isActive ? 'text-sidebar-foreground' : 'text-muted-foreground'
                         }`}
                       >
-                        <span className={isActive ? 'text-primary' : 'text-muted-foreground'}>
-                          {tab.icon}
-                        </span>
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
+                        {tab.icon}
+                      </span>
+                      <span className="truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
         }
       >
         {content[activeId]}
