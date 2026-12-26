@@ -29,6 +29,51 @@ func (h *ActionsHandler) SetAccessChecker(ac ProjectAccessChecker) {
 	h.accessChecker = ac
 }
 
+func (h *ActionsHandler) authorizeProjectAccess(ctx context.Context, projectID, userID, role, boundProjectID string) error {
+	if role == "admin" || role == "owner" {
+		return nil
+	}
+	if projectID == "" {
+		return echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
+	}
+	if role == "token" {
+		if boundProjectID == "" || boundProjectID != projectID {
+			return echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+		}
+		return nil
+	}
+	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, projectID, userID, role, "") {
+		return echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	}
+	return nil
+}
+
+func (h *ActionsHandler) filterAccessibleWorkflows(ctx context.Context, wfs []*ActionWorkflow, userID, role, boundProjectID string) []*ActionWorkflow {
+	cache := make(map[string]bool)
+	filtered := make([]*ActionWorkflow, 0, len(wfs))
+	for _, wf := range wfs {
+		if wf == nil {
+			continue
+		}
+		if role == "admin" || role == "owner" {
+			filtered = append(filtered, wf)
+			continue
+		}
+		if wf.ProjectID == "" {
+			continue
+		}
+		allowed, seen := cache[wf.ProjectID]
+		if !seen {
+			allowed = h.authorizeProjectAccess(ctx, wf.ProjectID, userID, role, boundProjectID) == nil
+			cache[wf.ProjectID] = allowed
+		}
+		if allowed {
+			filtered = append(filtered, wf)
+		}
+	}
+	return filtered
+}
+
 func (h *ActionsHandler) authorizeRunRead(c echo.Context, runID string) (*ActionRun, error) {
 	if h.repo == nil {
 		return nil, echo.NewHTTPError(http.StatusServiceUnavailable, "actions store is not initialized")
@@ -52,18 +97,13 @@ func (h *ActionsHandler) authorizeRunRead(c echo.Context, runID string) (*Action
 	if err != nil {
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
-	if wf == nil || wf.ProjectID == "" {
-		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
+	projectID := ""
+	if wf != nil {
+		projectID = wf.ProjectID
 	}
-	if role == "token" {
-		boundProjectID, _ := c.Get("project_id").(string)
-		if boundProjectID == "" || boundProjectID != wf.ProjectID {
-			return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
-		}
-		return run, nil
-	}
-	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
-		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	boundProjectID, _ := c.Get("project_id").(string)
+	if err := h.authorizeProjectAccess(ctx, projectID, userID, role, boundProjectID); err != nil {
+		return nil, err
 	}
 	return run, nil
 }
@@ -92,36 +132,11 @@ func (h *ActionsHandler) authorizeWorkflowAccess(c echo.Context, workflowID stri
 	if wf == nil {
 		return nil, echo.NewHTTPError(http.StatusNotFound, "workflow not found")
 	}
-	if role == "admin" || role == "owner" {
-		return wf, nil
-	}
-	if wf.ProjectID == "" {
-		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient permissions")
-	}
-	if role == "token" {
-		boundProjectID, _ := c.Get("project_id").(string)
-		if boundProjectID == "" || boundProjectID != wf.ProjectID {
-			return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
-		}
-		return wf, nil
-	}
-	if h.accessChecker == nil || !h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "") {
-		return nil, echo.NewHTTPError(http.StatusForbidden, "insufficient project permissions")
+	boundProjectID, _ := c.Get("project_id").(string)
+	if err := h.authorizeProjectAccess(ctx, wf.ProjectID, userID, role, boundProjectID); err != nil {
+		return nil, err
 	}
 	return wf, nil
-}
-
-func (h *ActionsHandler) canAccessWorkflow(ctx context.Context, wf *ActionWorkflow, userID, role string, boundProjectID string) bool {
-	if role == "admin" || role == "owner" {
-		return true
-	}
-	if wf == nil || wf.ProjectID == "" {
-		return false
-	}
-	if role == "token" {
-		return boundProjectID != "" && boundProjectID == wf.ProjectID
-	}
-	return h.accessChecker != nil && h.accessChecker.HasPermission(ctx, wf.ProjectID, userID, role, "")
 }
 
 func (h *ActionsHandler) ListWorkflows(c echo.Context) error {
@@ -141,13 +156,7 @@ func (h *ActionsHandler) ListWorkflows(c echo.Context) error {
 		return utils.Success(c, "Workflows retrieved", list)
 	}
 	boundProjectID, _ := c.Get("project_id").(string)
-	filtered := make([]*ActionWorkflow, 0, len(list))
-	for _, wf := range list {
-		if h.canAccessWorkflow(ctx, wf, userID, role, boundProjectID) {
-			filtered = append(filtered, wf)
-		}
-	}
-	return utils.Success(c, "Workflows retrieved", filtered)
+	return utils.Success(c, "Workflows retrieved", h.filterAccessibleWorkflows(ctx, list, userID, role, boundProjectID))
 }
 
 func (h *ActionsHandler) CreateWorkflow(c echo.Context) error {
@@ -232,11 +241,10 @@ func (h *ActionsHandler) ListRuns(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	boundProjectID, _ := c.Get("project_id").(string)
-	allowed := make(map[string]bool, len(wfs))
-	for _, wf := range wfs {
-		if h.canAccessWorkflow(ctx, wf, userID, role, boundProjectID) {
-			allowed[wf.ID] = true
-		}
+	allowedWfs := h.filterAccessibleWorkflows(ctx, wfs, userID, role, boundProjectID)
+	allowed := make(map[string]bool, len(allowedWfs))
+	for _, wf := range allowedWfs {
+		allowed[wf.ID] = true
 	}
 	filtered := make([]*ActionRun, 0, len(list))
 	for _, run := range list {
