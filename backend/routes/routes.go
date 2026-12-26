@@ -190,8 +190,8 @@ func prefersJSON(accept string) bool {
 	if strings.TrimSpace(accept) == "" {
 		return false
 	}
-	jsonQ := -1.0
-	htmlQ := -1.0
+	exactJSON, appWild, anyWild := -1.0, -1.0, -1.0
+	exactHTML, textWild := -1.0, -1.0
 	for _, part := range strings.Split(accept, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
@@ -212,17 +212,33 @@ func prefersJSON(accept string) bool {
 		}
 		switch mediaType {
 		case "application/json":
-			if q > jsonQ {
-				jsonQ = q
-			}
+			exactJSON = q
+		case "application/*":
+			appWild = q
+		case "*/*":
+			anyWild = q
 		case "text/html":
-			if q > htmlQ {
-				htmlQ = q
-			}
+			exactHTML = q
+		case "text/*":
+			textWild = q
 		}
 	}
+	effective := func(exact, typeWild float64) float64 {
+		if exact >= 0 {
+			return exact
+		}
+		if typeWild >= 0 {
+			return typeWild
+		}
+		if anyWild >= 0 {
+			return anyWild
+		}
+		return 0
+	}
+	jsonQ := effective(exactJSON, appWild)
+	htmlQ := effective(exactHTML, textWild)
 	if jsonQ <= 0 {
 		return false
 	}
-	return htmlQ < 0 || jsonQ > htmlQ
+	return jsonQ > htmlQ
 }

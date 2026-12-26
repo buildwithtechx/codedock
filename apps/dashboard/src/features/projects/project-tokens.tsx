@@ -113,7 +113,10 @@ export function ProjectTokens({ projectId }: { projectId: string }) {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setScopeError('Token name is required.');
+      return;
+    }
     if (selectedScopes.length === 0) {
       setScopeError('Select at least one scope for this API token.');
       return;

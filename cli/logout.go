@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -14,10 +16,15 @@ var logoutCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load()
 		if err != nil {
-			if clearErr := clearConfig(); clearErr != nil {
-				return fmt.Errorf("failed to load config (%v) and failed to clear credentials: %w", err, clearErr)
+			var syntaxErr *json.SyntaxError
+			var typeErr *json.UnmarshalTypeError
+			if errors.As(err, &syntaxErr) || errors.As(err, &typeErr) {
+				if clearErr := clearConfig(); clearErr != nil {
+					return fmt.Errorf("failed to load corrupted config (%w) and failed to clear credentials (%w)", err, clearErr)
+				}
+				return fmt.Errorf("config was corrupted and local credentials have been cleared: %w", err)
 			}
-			return fmt.Errorf("config was corrupted and local credentials have been cleared: %w", err)
+			return fmt.Errorf("failed to load config: %w", err)
 		}
 
 		targetProfile := firstNonEmpty(flagProfile, os.Getenv("CODEDOCK_PROFILE"), cfg.ActiveProfileName())

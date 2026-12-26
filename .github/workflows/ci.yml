@@ -140,6 +140,9 @@ jobs:
             patchelf
       - name: Check desktop Rust tests
         working-directory: apps/desktop/src-tauri
-        run: cargo check --tests
+        run: |
+          mkdir -p ../../dashboard/dist
+          test -f ../../dashboard/dist/index.html || printf '<!doctype html><title>Codedock</title>' > ../../dashboard/dist/index.html
+          cargo check --tests
 
 

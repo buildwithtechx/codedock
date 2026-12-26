@@ -63,7 +63,7 @@ export interface CreateProjectTokenResult {
   name: string;
   token: string;
   scopes: string[];
-  ipAllowlist?: string[];
+  ipAllowlist?: string[] | null;
   expiresAt?: string | null;
   createdAt: string;
 }
