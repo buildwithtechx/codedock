@@ -64,9 +64,9 @@ export function ProjectEmptyState() {
           ))}
         </div>
       </div>
-      <p className="mt-8 text-muted-foreground/60 text-xs">
-        Press <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">⌘ K</kbd> to
-        open the command palette
+      <p className="mt-8 hidden text-muted-foreground/60 text-xs sm:block">
+        Press <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd> to open
+        the command palette
       </p>
     </div>
   );

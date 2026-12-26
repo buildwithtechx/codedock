@@ -1,7 +1,9 @@
 package servers
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -136,6 +138,9 @@ func (h *Handler) GetComponents(c echo.Context) error {
 	}
 	components, err := probeComponents(c.Request().Context(), runner, server)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return utils.Error(c, http.StatusGatewayTimeout, "server component probe timed out")
+		}
 		return utils.Error(c, http.StatusBadGateway, fmt.Sprintf("failed to probe server components: %v", err))
 	}
 

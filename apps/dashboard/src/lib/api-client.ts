@@ -43,7 +43,7 @@ async function handleResponseError(response: Response): Promise<never> {
   const data = isJson ? await response.json() : await response.text();
   const errorMessage = data?.message || data?.error || response.statusText || 'An error occurred';
   if (!errorMessage.toLowerCase().includes('2fa code required')) {
-    toast.error(errorMessage);
+    toast.error(errorMessage, { id: `${response.status}:${errorMessage}` });
   }
   throw new ApiError(response.status, errorMessage, data);
 }

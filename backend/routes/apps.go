@@ -144,10 +144,11 @@ func registerMiscRoutes(router *echo.Echo, apiGroup, authGroup *echo.Group, d De
 	}
 	ingress.RegisterRoutes(authGroup, ingress.NewIngressHandler(ingressAdapter), d.AuthGuard.RequireRole("admin"))
 
+	actionsHandler := actions.NewActionsHandler(actions.NewRepository(d.DB))
+	actionsHandler.SetAccessChecker(&adapters.ProjectLookupAdapter{ProjectService: d.ProjectService})
+	actions.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), actionsHandler, apiGroup)
+
 	if config.Get().Cloud.Enabled {
-		actionsHandler := actions.NewActionsHandler(actions.NewRepository(d.DB))
-		actionsHandler.SetAccessChecker(&adapters.ProjectLookupAdapter{ProjectService: d.ProjectService})
-		actions.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), actionsHandler, apiGroup)
 		support.RegisterRoutes(authGroup, d.AuthGuard.RequireRole("admin"), support.NewSupportHandler(support.NewRepository(d.DB)))
 	}
 

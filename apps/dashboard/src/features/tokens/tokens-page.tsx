@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { PageFrame } from '#/components/layout/page-frame';
 import { PageHeader } from '#/components/layout/page-header';
 import { ApiKeysList } from '#/features/users/api-keys-list';
+import { useGetPublicSettings } from '#/hooks/use-settings';
 import { useAiSidebarStore } from '#/stores/ai-sidebar-store';
 import { CloudInitTab } from './cloud-init-tab';
 import { CloudTokensTab } from './cloud-tokens-tab';
@@ -30,12 +31,15 @@ const TOKEN_TABS: TokensTabItem[] = [
 export function TokensLayout() {
   const navigate = useNavigate();
   const aiSidebarOpen = useAiSidebarStore((s) => s.isOpen);
+  const { data: publicRes } = useGetPublicSettings();
+  const isCloud = publicRes?.data?.cloudMode ?? false;
   const search = useRouterState({
     select: (state) => state.location.search as { tab?: string },
   });
 
+  const visibleTabs = isCloud ? TOKEN_TABS : TOKEN_TABS.filter((t) => t.id !== 'cloud-tokens');
   const rawTab = search.tab as TokensTabId;
-  const activeTab: TokensTabId = TOKEN_TABS.some((t) => t.id === rawTab) ? rawTab : 'private-keys';
+  const activeTab: TokensTabId = visibleTabs.some((t) => t.id === rawTab) ? rawTab : 'private-keys';
 
   const setActiveTab = (tab: TokensTabId) => {
     void navigate({
@@ -57,12 +61,16 @@ export function TokensLayout() {
     <div className="space-y-5">
       <PageHeader
         title="Keys & Tokens"
-        description="Manage SSH keys, cloud provider credentials, integration tokens, bootstrap scripts, and API access."
+        description={
+          isCloud
+            ? 'Manage SSH keys, cloud provider credentials, integration tokens, bootstrap scripts, and API access.'
+            : 'Manage SSH keys, integration tokens, bootstrap scripts, and API access.'
+        }
       />
 
       {/* Mobile / Stacked Tab Scroller */}
       <div className={`flex gap-1 overflow-x-auto ${aiSidebarOpen ? '2xl:hidden' : 'lg:hidden'}`}>
-        {TOKEN_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const isActive = tab.id === activeTab;
           return (
             <button
@@ -108,7 +116,7 @@ export function TokensLayout() {
               <p className="px-3 pt-2 pb-1 font-semibold text-[10px] text-muted-foreground/80 uppercase tracking-wider">
                 Keys & Credentials
               </p>
-              {TOKEN_TABS.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const isActive = tab.id === activeTab;
                 return (
                   <button

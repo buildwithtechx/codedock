@@ -25,7 +25,7 @@ function SettingsRouteComponent() {
   const project = projectResponse?.data;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <h1 className="font-bold text-2xl">Project Settings</h1>
 
       {isError && (

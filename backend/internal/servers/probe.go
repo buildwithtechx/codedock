@@ -13,7 +13,7 @@ import (
 	"codedock/backend/internal/ssh"
 )
 
-const hostProbeTimeout = 15 * time.Second
+const hostProbeTimeout = 25 * time.Second
 
 type HostRunner interface {
 	Run(ctx context.Context, server *Server, cmd string) (string, error)

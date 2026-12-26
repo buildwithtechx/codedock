@@ -9,6 +9,7 @@ import { Label } from '@codedock/ui/label';
 import type { TestSSHRequest } from '@codedock/contracts';
 import type { Server } from '#/interfaces/server';
 import { useCreateServer, useTestSSH } from '#/hooks/use-servers';
+import { useGetPublicSettings } from '#/hooks/use-settings';
 import { HetznerSetupWizard } from './managed/hetzner-setup-wizard';
 import { ServerCreationGuidance } from './server-creation-guidance';
 import { type ServerCreationMode, ServerCreationModeToggle } from './server-creation-mode-toggle';
@@ -28,6 +29,8 @@ type FormMode = ServerCreationMode;
 
 export function ServerCreationPage() {
   const navigate = useNavigate();
+  const { data: publicRes } = useGetPublicSettings();
+  const isCloud = publicRes?.data?.cloudMode ?? false;
   const createServerMutation = useCreateServer();
   const testSshMutation = useTestSSH();
 
@@ -227,10 +230,10 @@ export function ServerCreationPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 xl:col-start-1 xl:row-start-1">
-          <ServerCreationModeToggle mode={formMode} onChange={setFormMode} />
+          <ServerCreationModeToggle mode={formMode} onChange={setFormMode} isCloud={isCloud} />
 
           <Card className="mt-6 p-6">
-            {formMode === 'hetzner' ? (
+            {isCloud && formMode === 'hetzner' ? (
               <HetznerSetupWizard onDone={goToServer} />
             ) : formMode === 'remote' ? (
               <ServerSshForm

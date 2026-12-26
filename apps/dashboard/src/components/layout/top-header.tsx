@@ -1,4 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import {
   Check,
   ChevronsUpDown,
@@ -60,6 +61,13 @@ export function TopHeader({ mobileOpen, onToggleMobile, onOpenCommand }: TopHead
   const activeOrgId = useOrganizationStore((s) => s.activeOrganizationId);
   const setActiveOrgId = useOrganizationStore((s) => s.setActiveOrganizationId);
   const { data: orgs } = useListOrganizations();
+
+  useEffect(() => {
+    if (!orgs?.length) return;
+    if (!activeOrgId || !orgs.some((o) => o.id === activeOrgId)) {
+      setActiveOrgId(orgs[0].id);
+    }
+  }, [orgs, activeOrgId, setActiveOrgId]);
 
   const activeOrg = orgs?.find((o) => o.id === activeOrgId);
   const teamName = activeOrg?.name || user?.name || 'Solomon Olatunji';
@@ -216,7 +224,7 @@ export function TopHeader({ mobileOpen, onToggleMobile, onOpenCommand }: TopHead
       {/* Right: Actions, Search, Terminal Dock Trigger & Theme */}
       <div className="flex items-center gap-2">
         <Button asChild size="sm" className="hidden h-8 gap-1.5 text-xs sm:inline-flex">
-          <Link to="/projects" search={{ new: 'true' } as never}>
+          <Link to="/library">
             <Plus className="size-3.5" />
             <span>New Project</span>
           </Link>
@@ -230,7 +238,7 @@ export function TopHeader({ mobileOpen, onToggleMobile, onOpenCommand }: TopHead
         >
           <Search className="size-3.5 text-muted-foreground" />
           <span className="hidden md:inline">Search...</span>
-          <kbd className="rounded border border-sidebar-border bg-sidebar px-1 py-0.2 font-mono text-[9px] text-muted-foreground">
+          <kbd className="hidden rounded border border-sidebar-border bg-sidebar px-1 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
             ⌘K
           </kbd>
         </Button>
@@ -259,7 +267,7 @@ export function TopHeader({ mobileOpen, onToggleMobile, onOpenCommand }: TopHead
           title="Toggle Terminal Panel (⌘J)"
         >
           <TerminalIcon className="size-3.5" />
-          <kbd className="rounded border border-sidebar-border px-1 py-0.2 font-mono text-[9px]">
+          <kbd className="hidden rounded border border-sidebar-border px-1 py-0.5 font-mono text-[10px] md:inline-block">
             ⌘J
           </kbd>
         </Button>

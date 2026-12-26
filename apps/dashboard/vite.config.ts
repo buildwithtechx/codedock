@@ -18,10 +18,24 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', (err) => {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code === 'EPIPE' || code === 'ECONNRESET') return;
+            console.error('[vite] proxy error:', err);
+          });
+        },
       },
       '/ws': {
         target: 'http://localhost:8080',
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', (err) => {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code === 'EPIPE' || code === 'ECONNRESET') return;
+            console.error('[vite] ws proxy error:', err);
+          });
+        },
       },
     },
   },

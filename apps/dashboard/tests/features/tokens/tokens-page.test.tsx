@@ -6,6 +6,7 @@ import { TokensLayout } from '#/features/tokens/tokens-page';
 
 const mockNavigate = vi.fn();
 let currentSearch = { tab: 'private-keys' };
+let mockCloudMode = false;
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -19,6 +20,10 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
+}));
+
+vi.mock('#/hooks/use-settings', () => ({
+  useGetPublicSettings: () => ({ data: { data: { cloudMode: mockCloudMode } } }),
 }));
 
 vi.mock('#/hooks/use-managed', () => ({
@@ -58,6 +63,7 @@ describe('TokensLayout (Right Sidebar Navigation)', () => {
     });
     vi.clearAllMocks();
     currentSearch = { tab: 'private-keys' };
+    mockCloudMode = false;
   });
 
   const renderComponent = () =>
@@ -67,33 +73,52 @@ describe('TokensLayout (Right Sidebar Navigation)', () => {
       </QueryClientProvider>
     );
 
-  it('renders Keys & Tokens header and all five credential tabs', () => {
+  it('hides Cloud Tokens in self-hosted mode and renders remaining four tabs', () => {
     renderComponent();
 
     expect(screen.getByText('Keys & Tokens')).toBeDefined();
     expect(screen.getAllByText('Private Keys').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Cloud Tokens').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Cloud Tokens')).toBeNull();
     expect(screen.getAllByText('Integration Tokens').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cloud-Init Scripts').length).toBeGreaterThan(0);
     expect(screen.getAllByText('API Tokens').length).toBeGreaterThan(0);
   });
 
-  it('renders private keys tab content by default', () => {
+  it('shows Cloud Tokens and navigates in cloud mode', () => {
+    mockCloudMode = true;
     renderComponent();
 
-    expect(screen.getByText('New private key')).toBeDefined();
-    expect(screen.getByText('Default Deploy Key')).toBeDefined();
-  });
-
-  it('navigates when clicking a right rail tab', () => {
-    renderComponent();
-
+    expect(screen.getAllByText('Cloud Tokens').length).toBeGreaterThan(0);
     const cloudTokensBtn = screen.getAllByRole('button', { name: /Cloud Tokens/i })[0];
     fireEvent.click(cloudTokensBtn);
 
     expect(mockNavigate).toHaveBeenCalledWith({
       to: '/tokens',
       search: { tab: 'cloud-tokens' },
+      replace: true,
+    });
+  });
+
+  it('renders private keys tab content by default', () => {
+    renderComponent();
+
+    expect(screen.getByText('New private key')).toBeDefined();
+    expect(
+      screen.getByText(
+        'No private keys found. Add an SSH private key to connect to destination servers.'
+      )
+    ).toBeDefined();
+  });
+
+  it('navigates when clicking a right rail tab', () => {
+    renderComponent();
+
+    const integrationTokensBtn = screen.getAllByRole('button', { name: /Integration Tokens/i })[0];
+    fireEvent.click(integrationTokensBtn);
+
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/tokens',
+      search: { tab: 'integration-tokens' },
       replace: true,
     });
   });

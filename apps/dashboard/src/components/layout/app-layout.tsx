@@ -120,9 +120,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </main>
+        <BottomDock />
       </div>
       <AskAiSidebar />
-      <BottomDock />
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
       <OrganizationOnboarding />
       <UpdateCenter />

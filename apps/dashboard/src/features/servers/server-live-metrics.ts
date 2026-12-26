@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ServerMetrics } from '#/interfaces/server';
 import { websocketUrl } from '#/lib/websocket';
-import { useAuthStore } from '#/stores/auth-store';
 
 export interface LiveMetricPoint {
   time: number;
@@ -97,14 +96,24 @@ export function useServerLiveMetrics(
 
   useEffect(() => {
     if (!serverId) return;
-    const token = useAuthStore.getState().token;
-    const wsPath = `/ws/servers/${serverId}/metrics${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    const socket = new WebSocket(websocketUrl(wsPath));
+    let cancelled = false;
+    const socket = new WebSocket(websocketUrl(`/ws/servers/${serverId}/metrics`));
 
-    socket.onopen = () => setConnected(true);
-    socket.onclose = () => setConnected(false);
-    socket.onerror = () => setConnected(false);
+    socket.onopen = () => {
+      if (cancelled) {
+        socket.close();
+        return;
+      }
+      setConnected(true);
+    };
+    socket.onclose = () => {
+      if (!cancelled) setConnected(false);
+    };
+    socket.onerror = () => {
+      if (!cancelled) setConnected(false);
+    };
     socket.onmessage = (event) => {
+      if (cancelled) return;
       try {
         const data = JSON.parse(event.data) as Partial<ServerMetrics>;
         const snapshot = snapshotOf(data);
@@ -122,7 +131,12 @@ export function useServerLiveMetrics(
       }
     };
 
-    return () => socket.close();
+    return () => {
+      cancelled = true;
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
   }, [serverId, generation]);
 
   const cpuSeries = useMemo(

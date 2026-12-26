@@ -51,7 +51,7 @@ export function DestinationModal({
             : 'gap-0 overflow-hidden p-0 sm:max-w-3xl'
         }
       >
-        <div className="flex items-center justify-between gap-3 border-border/40 border-b py-4.5 ps-6 pe-16">
+        <div className="flex items-center justify-between gap-3 border-border/40 border-b py-4.5 ps-6 pe-20">
           <div className="flex min-w-0 items-center gap-2">
             {step === 'configure' && !editing && (
               <Button
