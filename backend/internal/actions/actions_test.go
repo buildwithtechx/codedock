@@ -2,6 +2,7 @@ package actions
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -261,5 +262,57 @@ func TestActionsWorkflowAuthorization(t *testing.T) {
 				t.Fatalf("expected HTTP %d for %s, got %v", tc.code, tc.wfID, err)
 			}
 		}
+	}
+}
+
+type countingProjectAccess struct {
+	allow map[string]bool
+	calls map[string]int
+}
+
+func (s *countingProjectAccess) HasPermission(_ context.Context, projectID, userID, _, _ string) bool {
+	s.calls[projectID]++
+	return s.allow[userID+":"+projectID]
+}
+
+func TestActionsListCachesProjectPermissionLookups(t *testing.T) {
+	e := echo.New()
+	repo := newMemoryActionsRepo()
+	repo.workflows["wf-a1"] = &ActionWorkflow{ID: "wf-a1", ProjectID: "proj-a", Name: "A1"}
+	repo.workflows["wf-a2"] = &ActionWorkflow{ID: "wf-a2", ProjectID: "proj-a", Name: "A2"}
+	repo.workflows["wf-a3"] = &ActionWorkflow{ID: "wf-a3", ProjectID: "proj-a", Name: "A3"}
+	repo.workflows["wf-b1"] = &ActionWorkflow{ID: "wf-b1", ProjectID: "proj-b", Name: "B1"}
+	repo.workflows["wf-b2"] = &ActionWorkflow{ID: "wf-b2", ProjectID: "proj-b", Name: "B2"}
+	repo.runs["run-a1"] = &ActionRun{ID: "run-a1", WorkflowID: "wf-a1", Name: "RA1"}
+	repo.runs["run-b1"] = &ActionRun{ID: "run-b1", WorkflowID: "wf-b1", Name: "RB1"}
+
+	checker := &countingProjectAccess{
+		allow: map[string]bool{"member-1:proj-a": true},
+		calls: map[string]int{},
+	}
+	handler := NewActionsHandler(repo)
+	handler.SetAccessChecker(checker)
+
+	// ListWorkflows should check each distinct project ID once.
+	rec := httptest.NewRecorder()
+	c := e.NewContext(httptest.NewRequest(http.MethodGet, "/actions/workflows", nil), rec)
+	withUserClaims(c, "member-1", users.UserRoleMember)
+	if err := handler.ListWorkflows(c); err != nil {
+		t.Fatalf("unexpected ListWorkflows error: %v", err)
+	}
+	if checker.calls["proj-a"] != 1 || checker.calls["proj-b"] != 1 {
+		t.Fatalf("expected 1 lookup per project in ListWorkflows, got %+v", checker.calls)
+	}
+
+	// ListRuns should also check each distinct project ID once.
+	checker.calls = map[string]int{}
+	rec = httptest.NewRecorder()
+	c = e.NewContext(httptest.NewRequest(http.MethodGet, "/actions/runs", nil), rec)
+	withUserClaims(c, "member-1", users.UserRoleMember)
+	if err := handler.ListRuns(c); err != nil {
+		t.Fatalf("unexpected ListRuns error: %v", err)
+	}
+	if checker.calls["proj-a"] != 1 || checker.calls["proj-b"] != 1 {
+		t.Fatalf("expected 1 lookup per project in ListRuns, got %+v", checker.calls)
 	}
 }
