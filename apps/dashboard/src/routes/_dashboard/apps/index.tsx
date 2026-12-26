@@ -63,21 +63,23 @@ function AppsPage() {
         }
         action={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={installedQuery.isFetching || catalogQuery.isFetching}
-              aria-label="Refresh apps"
-              title="Refresh apps"
-              onClick={() => {
-                void installedQuery.refetch();
-                void catalogQuery.refetch();
-              }}
-            >
-              <RefreshCw
-                className={`size-4 ${installedQuery.isFetching || catalogQuery.isFetching ? 'animate-spin' : ''}`}
-              />
-            </Button>
+            {apps.length === 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={installedQuery.isFetching || catalogQuery.isFetching}
+                aria-label="Refresh apps"
+                title="Refresh apps"
+                onClick={() => {
+                  void installedQuery.refetch();
+                  void catalogQuery.refetch();
+                }}
+              >
+                <RefreshCw
+                  className={`size-4 ${installedQuery.isFetching || catalogQuery.isFetching ? 'animate-spin' : ''}`}
+                />
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setAddCustomOpen(true)} className="gap-2">
               <Plus className="size-4" />
               Add custom app
@@ -140,12 +142,8 @@ function AppsPage() {
               <Button asChild>
                 <Link to="/apps/new">
                   <Plus className="size-4" />
-                  Install App
+                  Install app
                 </Link>
-              </Button>
-              <Button variant="outline" onClick={() => setAddCustomOpen(true)} className="gap-2">
-                <Plus className="size-4" />
-                Add custom app
               </Button>
             </div>
           </div>
@@ -201,16 +199,32 @@ function AppsPage() {
           }`}
         >
           <section className="min-w-0 space-y-4" aria-label="Installed apps">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search installed apps…"
-                aria-label="Search installed apps"
-                className="h-10 bg-muted/60 pr-4 pl-10"
-              />
+            <div className="flex items-center divide-x divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xs">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search installed apps…"
+                  aria-label="Search installed apps"
+                  className="h-10 rounded-none border-0 bg-transparent pr-4 pl-10 shadow-none focus-visible:ring-0"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={installedQuery.isFetching || catalogQuery.isFetching}
+                aria-label="Refresh apps"
+                onClick={() => {
+                  void installedQuery.refetch();
+                  void catalogQuery.refetch();
+                }}
+                className="flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`size-4 ${installedQuery.isFetching || catalogQuery.isFetching ? 'animate-spin' : ''}`}
+                />
+              </button>
             </div>
             <div className="divide-y divide-border/50 rounded-2xl border border-border/50 bg-card shadow-xs">
               {filtered.length > 0 ? (

@@ -13,7 +13,7 @@ import (
 	"codedock/backend/internal/ssh"
 )
 
-const hostProbeTimeout = 15 * time.Second
+const hostProbeTimeout = 25 * time.Second
 
 type HostRunner interface {
 	Run(ctx context.Context, server *Server, cmd string) (string, error)
@@ -105,6 +105,9 @@ func probeComponents(ctx context.Context, runner HostRunner, server *Server) ([]
 	defer cancel()
 	out, err := runner.Run(probeCtx, server, componentProbeScript)
 	if err != nil {
+		if probeCtx.Err() != nil {
+			return nil, probeCtx.Err()
+		}
 		return nil, err
 	}
 	return parseComponentProbe(out, server), nil

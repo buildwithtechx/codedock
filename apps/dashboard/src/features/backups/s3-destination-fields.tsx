@@ -16,13 +16,20 @@ export function S3ProviderMark({
   const [failed, setFailed] = useState(false);
   if (!failed) {
     return (
-      <img
-        src={provider.logo}
-        alt=""
-        aria-hidden="true"
-        onError={() => setFailed(true)}
-        className={cn('shrink-0 object-contain', className)}
-      />
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center rounded-sm bg-white/95 p-0.5 ring-1 ring-black/5',
+          className
+        )}
+      >
+        <img
+          src={provider.logo}
+          alt=""
+          aria-hidden="true"
+          onError={() => setFailed(true)}
+          className="size-full object-contain"
+        />
+      </span>
     );
   }
   const FallbackIcon = provider.icon;

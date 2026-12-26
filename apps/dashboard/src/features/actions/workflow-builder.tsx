@@ -32,12 +32,12 @@ jobs:
 export function WorkflowBuilder() {
   const navigate = useNavigate();
   const createWorkflowMutation = useCreateWorkflow();
-  const [name, setName] = useState('CI');
-  const [description, setDescription] = useState('Continuous integration pipeline');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'repository' | 'standalone'>('repository');
-  const [repo, setRepo] = useState('my-org/my-app');
-  const [branch, setBranch] = useState('main');
-  const [path, setPath] = useState('.github/workflows/ci.yml');
+  const [repo, setRepo] = useState('');
+  const [branch, setBranch] = useState('');
+  const [path, setPath] = useState('');
   const [trigger, setTrigger] = useState('push, workflow_dispatch');
   const [yaml, setYaml] = useState(STARTER_CI);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,13 +45,15 @@ export function WorkflowBuilder() {
   const handleModeChange = (newMode: 'repository' | 'standalone') => {
     setMode(newMode);
     if (newMode === 'standalone') {
-      setName('Automation');
-      setPath('.codedock/workflows/automation.yml');
+      if (!name || name === 'CI') setName('');
+      if (!path || path === '.github/workflows/ci.yml') setPath('');
+      if (!description || description === 'Continuous integration pipeline') setDescription('');
       setYaml(STANDALONE_AUTOMATION);
       setTrigger('workflow_dispatch');
     } else {
-      setName('CI');
-      setPath('.github/workflows/ci.yml');
+      if (!name || name === 'Automation') setName('');
+      if (!path || path === '.codedock/workflows/automation.yml') setPath('');
+      if (!description || description === 'Automated maintenance task') setDescription('');
       setYaml(STARTER_CI);
       setTrigger('push, workflow_dispatch');
     }
@@ -111,7 +113,7 @@ export function WorkflowBuilder() {
         </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           onClick={() => navigate({ to: '/actions' as never })}
           className="rounded-xl"
         >

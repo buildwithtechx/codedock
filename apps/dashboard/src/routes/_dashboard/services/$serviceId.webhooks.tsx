@@ -58,7 +58,7 @@ function WebhooksRoute() {
   const webhookUrl = `${window.location.protocol}//${window.location.host}/api/webhooks/git/services/${serviceId}?token=${app.deployToken || '<YOUR_TOKEN>'}`;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
+    <div className="space-y-6">
       <div>
         <h2 className="font-bold text-2xl">Webhooks</h2>
         <p className="text-muted-foreground">

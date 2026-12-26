@@ -56,10 +56,13 @@ export const MaintenancePage = () => {
       : 0;
   const reclaimableGb = stats?.docker?.reclaimableGb ? stats.docker.reclaimableGb.toFixed(2) : '0';
 
-  const buildCacheReclaimableStr = stats?.docker?.buildCache?.reclaimable || '0';
-  const buildCacheGb = parseFloat(buildCacheReclaimableStr)
-    ? parseFloat(buildCacheReclaimableStr).toFixed(2)
-    : '0';
+  const buildCacheReclaimableRaw = stats?.docker?.buildCache?.reclaimable?.trim();
+  const buildCacheLabel =
+    buildCacheReclaimableRaw && buildCacheReclaimableRaw !== '0'
+      ? /[a-zA-Z]/.test(buildCacheReclaimableRaw)
+        ? buildCacheReclaimableRaw
+        : `${buildCacheReclaimableRaw} GB`
+      : '0 B';
 
   return (
     <div className="space-y-6">
@@ -136,7 +139,7 @@ export const MaintenancePage = () => {
               <div className="space-y-2">
                 <ProgressBar value={dockerPercent} colorClass="bg-yellow-500" />
                 <p className="text-muted-foreground text-xs">
-                  {buildCacheGb} GB is build cache. Safe cleanup can usually clear that.
+                  {buildCacheLabel} is build cache. Safe cleanup can usually clear that.
                 </p>
               </div>
             </div>

@@ -59,7 +59,8 @@ export function MemberRow({
   const isPending = isUpdating || isRemoving;
   const canEditRole =
     isCurrentUserOwner && member.permission !== 'owner' && Boolean(member.userId) && !isCurrentUser;
-  const initial = member.email ? member.email.slice(0, 1).toUpperCase() : 'U';
+  const displayName = member.email || (isCurrentUser ? currentUserEmail : '') || 'Unknown user';
+  const initial = displayName !== 'Unknown user' ? displayName.slice(0, 1).toUpperCase() : 'U';
 
   return (
     <div className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/30">
@@ -71,7 +72,7 @@ export function MemberRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate font-medium text-foreground text-sm">{member.email}</p>
+          <p className="truncate font-medium text-foreground text-sm">{displayName}</p>
           {isCurrentUser && (
             <span className="rounded-md bg-muted px-1.5 py-0.5 font-normal text-muted-foreground text-xs">
               You
@@ -119,10 +120,11 @@ export function MemberRow({
           disabled={
             isPending ||
             !canManageTeam ||
+            isCurrentUser ||
             (member.permission === 'owner' && (ownerCount <= 1 || !isCurrentUserOwner))
           }
           className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          aria-label={`Remove ${member.email}`}
+          aria-label={`Remove ${displayName}`}
         >
           {isRemoving ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
         </Button>

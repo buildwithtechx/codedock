@@ -249,7 +249,15 @@ export const useBackupOperations = () => {
   return useQuery({
     queryKey: ['backup-operations'],
     queryFn: () => backupsService.listOperations(),
-    refetchInterval: 3000,
+    refetchInterval: (query) => {
+      const ops = query.state.data?.data ?? [];
+      const hasActive = ops.some((op) =>
+        ['RUNNING', 'CANCELLING', 'PREPARING', 'QUEUED', 'APPLYING'].includes(
+          (op.status || '').toUpperCase()
+        )
+      );
+      return hasActive ? 3000 : 30_000;
+    },
   });
 };
 

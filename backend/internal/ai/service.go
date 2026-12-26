@@ -49,21 +49,21 @@ func (s *Service) DiagnoseLogs(ctx context.Context, logs string) (string, error)
 		apiKey = settings.AnthropicKey
 		modelName = settings.AnthropicModel
 		if modelName == "" {
-			modelName = "claude-sonnet-4-6"
+			modelName = "claude-sonnet-5-6"
 		}
 	case ProviderGoogle:
 		baseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 		apiKey = settings.GoogleKey
 		modelName = settings.GoogleModel
 		if modelName == "" {
-			modelName = "gemini-2.5-pro"
+			modelName = "gemini-4-neon"
 		}
 	case ProviderGroq:
 		baseURL = "https://api.groq.com/openai/v1"
 		apiKey = settings.GroqKey
 		modelName = settings.GroqModel
 		if modelName == "" {
-			modelName = "llama-3.3-70b-versatile"
+			modelName = "openai/gpt-oss-120b"
 		}
 	case ProviderMistral:
 		baseURL = "https://api.mistral.ai/v1"
@@ -77,7 +77,7 @@ func (s *Service) DiagnoseLogs(ctx context.Context, logs string) (string, error)
 		apiKey = settings.DeepSeekKey
 		modelName = settings.DeepSeekModel
 		if modelName == "" {
-			modelName = "deepseek-chat"
+			modelName = "deepseek-flash"
 		}
 	case ProviderXAI:
 		baseURL = "https://api.x.ai/v1"
@@ -91,7 +91,7 @@ func (s *Service) DiagnoseLogs(ctx context.Context, logs string) (string, error)
 		apiKey = settings.MoonshotKey
 		modelName = settings.MoonshotModel
 		if modelName == "" {
-			modelName = "kimi-k3"
+			modelName = "kimi-k3.1-pro"
 		}
 	case ProviderOpenAI:
 		fallthrough
@@ -100,7 +100,7 @@ func (s *Service) DiagnoseLogs(ctx context.Context, logs string) (string, error)
 		apiKey = settings.OpenAIKey
 		modelName = settings.OpenAIModel
 		if modelName == "" {
-			modelName = "gpt-6-astra"
+			modelName = "gpt-6.3-astra"
 		}
 	}
 

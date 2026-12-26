@@ -6,12 +6,10 @@ export const AI_PROVIDER_CATALOG = [
     name: 'OpenAI',
     apiKeyPlaceholder: 'sk-...',
     models: [
-      { id: 'gpt-6-astra', name: 'GPT-6 Astra' },
-      { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
+      { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' },
+      { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+      { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
       { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
-      { id: 'gpt-5.4', name: 'GPT-5.4' },
-      { id: 'gpt-5.4-mini', name: 'GPT-5.4 mini' },
-      { id: 'gpt-5.2', name: 'GPT-5.2' },
     ],
   },
   {
@@ -19,11 +17,10 @@ export const AI_PROVIDER_CATALOG = [
     name: 'Anthropic',
     apiKeyPlaceholder: 'sk-ant-...',
     models: [
-      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
-      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+      { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+      { id: 'claude-opus-5-6', name: 'Claude Opus 5.6' },
+      { id: 'claude-fable-5-2', name: 'Claude Fable 5.2' },
       { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
-      { id: 'claude-fable-5-1', name: 'Claude Fable 5.1' },
-      { id: 'claude-3-7-sonnet-latest', name: 'Claude 3.7 Sonnet' },
     ],
   },
   {
@@ -31,11 +28,11 @@ export const AI_PROVIDER_CATALOG = [
     name: 'Google',
     apiKeyPlaceholder: 'Google AI API key',
     models: [
-      { id: 'gemini-4-argon', name: 'Gemini 4 Argon' },
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+      { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+      { id: 'gemini-helium', name: 'Gemini Helium' },
       { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
-      { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash' },
-      { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro' },
-      { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash-Lite' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' },
     ],
   },
   {
@@ -44,10 +41,9 @@ export const AI_PROVIDER_CATALOG = [
     apiKeyPlaceholder: 'Mistral API key',
     models: [
       { id: 'mistral-large-latest', name: 'Mistral Large 4' },
-      { id: 'mistral-medium-latest', name: 'Mistral Medium 3.5' },
-      { id: 'codestral-latest', name: 'Codestral' },
-      { id: 'mistral-small-latest', name: 'Mistral Small 4' },
-      { id: 'ministral-8b-latest', name: 'Ministral 8B' },
+      { id: 'mistral-small-4', name: 'Mistral Small 4' },
+      { id: 'ministral-3-14b-latest', name: 'Ministral 3 14B' },
+      { id: 'ministral-3-8b-latest', name: 'Ministral 3 8B' },
     ],
   },
   {
@@ -55,10 +51,8 @@ export const AI_PROVIDER_CATALOG = [
     name: 'Groq',
     apiKeyPlaceholder: 'gsk_...',
     models: [
-      { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile' },
-      { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill Llama 70B' },
-      { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant' },
-      { id: 'qwen-2.5-32b', name: 'Qwen 2.5 32B' },
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B' },
     ],
   },
   {
@@ -66,10 +60,8 @@ export const AI_PROVIDER_CATALOG = [
     name: 'DeepSeek',
     apiKeyPlaceholder: 'DeepSeek API key',
     models: [
-      { id: 'deepseek-chat', name: 'DeepSeek Chat (V4)' },
-      { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner' },
+      { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash' },
       { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' },
-      { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
     ],
   },
   {
@@ -80,7 +72,6 @@ export const AI_PROVIDER_CATALOG = [
       { id: 'grok-4.7', name: 'Grok 4.7' },
       { id: 'grok-4.3', name: 'Grok 4.3' },
       { id: 'grok-4.3-latest', name: 'Grok 4.3 Latest' },
-      { id: 'grok-4', name: 'Grok 4' },
     ],
   },
   {
@@ -88,10 +79,10 @@ export const AI_PROVIDER_CATALOG = [
     name: 'Moonshot',
     apiKeyPlaceholder: 'Moonshot API key',
     models: [
+      { id: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
+      { id: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro Highspeed' },
       { id: 'kimi-k3', name: 'Kimi K3' },
-      { id: 'kimi-k2.7-code', name: 'Kimi K2.7 Code' },
-      { id: 'kimi-k2.7-code-highspeed', name: 'Kimi K2.7 Code Highspeed' },
-      { id: 'kimi-k2.6', name: 'Kimi K2.6' },
+      { id: 'kimi-k3.2-flash', name: 'Kimi K3.2 Flash' },
     ],
   },
 ] as const satisfies readonly AiProviderCatalogItem[];

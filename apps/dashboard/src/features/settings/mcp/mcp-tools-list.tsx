@@ -228,8 +228,8 @@ export function McpToolsList() {
 
       {view === 'tools' ? (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-2.5">
+            <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -239,7 +239,7 @@ export function McpToolsList() {
                 className="h-9 pl-9 text-xs"
               />
             </div>
-            <div className="scrollbar-none flex items-center gap-1 overflow-x-auto pb-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {categories.slice(0, 8).map((cat) => (
                 <button
                   key={cat}

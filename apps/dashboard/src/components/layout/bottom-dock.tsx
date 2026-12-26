@@ -68,7 +68,7 @@ export function BottomDock() {
   return (
     <div
       style={{ height: currentHeight }}
-      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col border-border/80 border-t bg-[#090a0c] text-neutral-100 shadow-2xl transition-[height] ${
+      className={`relative z-30 flex shrink-0 flex-col border-border/80 border-t bg-[#090a0c] text-neutral-100 shadow-2xl transition-[height] ${
         isDragging ? 'duration-0' : 'duration-150'
       }`}
     >

@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BillingConfig, PendingCheckout, TopupPack } from '#/interfaces/billing';
 import { billingService } from '#/services/billing';
 
-export function useBillingConfig() {
+export function useBillingConfig(enabled = true) {
   return useQuery<BillingConfig>({
     queryKey: ['billing', 'config'],
     queryFn: () => billingService.getConfig(),
+    enabled,
   });
 }
 
@@ -40,10 +41,11 @@ export function useCancelCheckoutSession() {
   });
 }
 
-export function useTopupPacks() {
+export function useTopupPacks(enabled = true) {
   return useQuery<TopupPack[]>({
     queryKey: ['billing', 'topups'],
     queryFn: () => billingService.getTopupPacks(),
+    enabled,
   });
 }
 

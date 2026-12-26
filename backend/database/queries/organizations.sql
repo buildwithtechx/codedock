@@ -38,10 +38,19 @@ FROM organization_members
 WHERE organization_id = $1 AND email = $2;
 
 -- name: ListOrganizationMembers :many
-SELECT id, organization_id, user_id, email, permission, status, invited_at, accepted_at
-FROM organization_members
-WHERE organization_id = $1
-ORDER BY invited_at DESC;
+SELECT
+    om.id,
+    om.organization_id,
+    om.user_id,
+    COALESCE(NULLIF(om.email, ''), u.email, '')::text AS email,
+    om.permission,
+    om.status,
+    om.invited_at,
+    om.accepted_at
+FROM organization_members om
+LEFT JOIN users u ON u.id = om.user_id
+WHERE om.organization_id = $1
+ORDER BY om.invited_at DESC;
 
 -- name: UpdateOrganizationMember :exec
 UPDATE organization_members

@@ -65,7 +65,7 @@ func (s *AnalysisService) ExplainDeploymentFailure(ctx context.Context, d *Deplo
 		apiKey = aiSettings.GroqKey
 		modelName = aiSettings.GroqModel
 		if modelName == "" {
-			modelName = "llama-3.3-70b-versatile"
+			modelName = "openai/gpt-oss-120b"
 		}
 	case ProviderMistral:
 		baseURL = "https://api.mistral.ai/v1"
@@ -79,7 +79,7 @@ func (s *AnalysisService) ExplainDeploymentFailure(ctx context.Context, d *Deplo
 		apiKey = aiSettings.DeepSeekKey
 		modelName = aiSettings.DeepSeekModel
 		if modelName == "" {
-			modelName = "deepseek-chat"
+			modelName = "deepseek-flash"
 		}
 	case ProviderXAI:
 		baseURL = "https://api.x.ai/v1"
@@ -93,7 +93,7 @@ func (s *AnalysisService) ExplainDeploymentFailure(ctx context.Context, d *Deplo
 		apiKey = aiSettings.MoonshotKey
 		modelName = aiSettings.MoonshotModel
 		if modelName == "" {
-			modelName = "kimi-k3"
+			modelName = "kimi-k3.1-pro"
 		}
 	case ProviderOpenAI:
 		fallthrough
@@ -102,7 +102,7 @@ func (s *AnalysisService) ExplainDeploymentFailure(ctx context.Context, d *Deplo
 		apiKey = aiSettings.OpenAIKey
 		modelName = aiSettings.OpenAIModel
 		if modelName == "" {
-			modelName = "gpt-6-astra"
+			modelName = "gpt-6.3-astra"
 		}
 	}
 

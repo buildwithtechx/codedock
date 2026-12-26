@@ -66,19 +66,20 @@ export function JobTriggersSection({
         <Field label="Run after">
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {otherJobs.map((o) => (
-              <button
+              <label
                 key={o.key}
-                type="button"
-                onClick={() => onToggleDependsOn(o.key)}
                 className={`flex w-full cursor-pointer items-center gap-2 rounded-xl border p-3 text-start text-sm transition-colors ${
                   dependsOn.includes(o.key)
                     ? 'border-primary/50 bg-primary/10 text-foreground'
                     : 'border-border/60 hover:bg-muted/40 text-muted-foreground'
                 }`}
               >
-                <Checkbox checked={dependsOn.includes(o.key)} className="pointer-events-none" />
+                <Checkbox
+                  checked={dependsOn.includes(o.key)}
+                  onCheckedChange={() => onToggleDependsOn(o.key)}
+                />
                 <span className="font-medium text-foreground">{o.label}</span>
-              </button>
+              </label>
             ))}
           </div>
           <p className="mt-1.5 text-muted-foreground/60 text-xs">
@@ -92,19 +93,20 @@ export function JobTriggersSection({
           {EVENT_TRIGGERS.map((tg) => {
             const checked = triggerIds.includes(tg.id);
             return (
-              <button
+              <label
                 key={tg.id}
-                type="button"
-                onClick={() => onToggleTrigger(tg.id)}
-                aria-pressed={checked}
                 className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-1 py-1 text-start text-sm hover:bg-muted/40"
               >
-                <Checkbox checked={checked} className="pointer-events-none mt-0.5" />
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={() => onToggleTrigger(tg.id)}
+                  className="mt-0.5"
+                />
                 <span className="text-sm">
                   <span className="text-foreground">{tg.label}</span>{' '}
                   <span className="text-muted-foreground/60">— {tg.description}</span>
                 </span>
-              </button>
+              </label>
             );
           })}
         </div>
@@ -159,10 +161,8 @@ export function JobNotificationsSection({
         <>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {channels.map((ch) => (
-              <button
+              <label
                 key={ch.id}
-                type="button"
-                onClick={() => onToggleChannel(ch.id)}
                 className={`flex w-full cursor-pointer items-center gap-2 rounded-xl border p-3 text-start text-sm transition-colors ${
                   notifyChannels.includes(ch.id)
                     ? 'border-primary/50 bg-primary/10 text-foreground'
@@ -171,28 +171,28 @@ export function JobNotificationsSection({
               >
                 <Checkbox
                   checked={notifyChannels.includes(ch.id)}
-                  className="pointer-events-none"
+                  onCheckedChange={() => onToggleChannel(ch.id)}
                 />
                 <span className="font-medium text-foreground">
                   {ch.label} ({ch.kind})
                 </span>
-              </button>
+              </label>
             ))}
           </div>
 
           {notifyChannels.length > 0 && (
             <div className="mt-3 flex gap-4">
               {['running', 'success', 'failed'].map((s) => (
-                <button
+                <label
                   key={s}
-                  type="button"
-                  onClick={() => onToggleState(s)}
-                  aria-pressed={notifyStates.includes(s)}
                   className="flex cursor-pointer items-center gap-1.5 text-muted-foreground text-sm"
                 >
-                  <Checkbox checked={notifyStates.includes(s)} className="pointer-events-none" />
+                  <Checkbox
+                    checked={notifyStates.includes(s)}
+                    onCheckedChange={() => onToggleState(s)}
+                  />
                   <span className="capitalize">{s}</span>
-                </button>
+                </label>
               ))}
             </div>
           )}

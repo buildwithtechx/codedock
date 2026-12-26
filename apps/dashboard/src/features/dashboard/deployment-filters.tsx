@@ -69,10 +69,10 @@ export function DeploymentFilters({
               type="button"
               aria-pressed={status === f.value}
               onClick={() => onStatusChange(f.value)}
-              className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-4 font-medium text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+              className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg px-3 font-medium text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                 status === f.value
-                  ? 'bg-foreground text-background'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  ? 'bg-sidebar-accent text-foreground shadow-xs ring-1 ring-border/60'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
               }`}
             >
               {f.label}

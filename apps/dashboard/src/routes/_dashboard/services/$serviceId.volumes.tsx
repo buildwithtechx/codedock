@@ -64,7 +64,7 @@ function ServiceVolumesRoute() {
   if (!app) return null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-bold text-2xl">Persistent Storage</h2>

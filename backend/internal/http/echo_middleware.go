@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -22,7 +23,7 @@ func configureEchoMiddleware(e *echo.Echo) {
 		LogURI:    true,
 		LogMethod: true,
 		LogValuesFunc: func(c echo.Context, v echomiddleware.RequestLoggerValues) error {
-			slog.Info("request", "method", v.Method, "uri", v.URI, "status", v.Status)
+			slog.Info("request", "method", v.Method, "uri", sanitizeLogURI(v.URI), "status", v.Status)
 			return nil
 		},
 	}))
@@ -117,4 +118,24 @@ func configureEchoIPExtractor(e *echo.Echo) {
 
 		return peerIPStr
 	}
+}
+
+func sanitizeLogURI(rawURI string) string {
+	u, err := url.ParseRequestURI(rawURI)
+	if err != nil || u.RawQuery == "" {
+		return rawURI
+	}
+	q := u.Query()
+	changed := false
+	for _, key := range []string{"token", "access_token", "api_key", "secret", "code", "state", "totpCode"} {
+		if q.Has(key) {
+			q.Set(key, "REDACTED")
+			changed = true
+		}
+	}
+	if !changed {
+		return rawURI
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
 }

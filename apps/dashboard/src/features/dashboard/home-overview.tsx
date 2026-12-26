@@ -9,6 +9,7 @@ import { HomeAppInventory } from './home-app-inventory';
 import { HomeModeCard } from './home-mode-card';
 import { HomeNextStep } from './home-next-step';
 import { HomeProjectList } from './home-project-list';
+import { HomeQuickJump } from './home-quick-jump';
 import { HomeRuntimeSummary } from './home-runtime-summary';
 import { HomeShortcuts } from './home-shortcuts';
 import { HomeSidebar } from './home-sidebar';
@@ -50,6 +51,7 @@ export function HomeOverview() {
               isLoading={isLoading}
               onCreateProject={() => void navigate({ to: '/library' })}
             />
+            {!isLoading && projects.length > 0 && <HomeQuickJump projects={projects} />}
             <HomeShortcuts />
           </div>
 

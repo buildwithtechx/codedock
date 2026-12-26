@@ -1,15 +1,25 @@
-import { PanelLeft, PanelLeftClose, Search, X } from 'lucide-react';
+import { Check, ChevronsUpDown, PanelLeft, PanelLeftClose, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@codedock/ui';
+import { useListOrganizations } from '#/hooks/use-organizations';
 import { cn } from '#/lib/utils';
+import { useAuthStore } from '#/stores/auth-store';
+import { useOrganizationStore } from '#/stores/organization-store';
 import { CodedockLogo } from './codedock-logo';
 import { NavItem } from './nav-item';
 import { getSidebarSections } from './sidebar-items';
@@ -22,6 +32,15 @@ interface AppSidebarProps {
   mobileOpen: boolean;
   onMobileClose: () => void;
   onOpenCommand: () => void;
+}
+
+function useSearchShortcut(): string {
+  const [label, setLabel] = useState('Ctrl+K');
+  useEffect(() => {
+    const isMac = /mac/i.test(navigator.platform || navigator.userAgent);
+    setLabel(isMac ? '⌘K' : 'Ctrl+K');
+  }, []);
+  return label;
 }
 
 export function AppSidebar({
@@ -37,7 +56,15 @@ export function AppSidebar({
   });
 
   const counts = useSidebarCounts();
+  const shortcutLabel = useSearchShortcut();
   const navCollapsed = collapsed && !mobileOpen;
+
+  const user = useAuthStore((s) => s.user);
+  const activeOrgId = useOrganizationStore((s) => s.activeOrganizationId);
+  const setActiveOrgId = useOrganizationStore((s) => s.setActiveOrganizationId);
+  const { data: orgs } = useListOrganizations();
+  const activeOrg = orgs?.find((o) => o.id === activeOrgId) ?? orgs?.[0];
+  const workspaceName = activeOrg?.name || user?.name || 'Workspace';
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -61,47 +88,94 @@ export function AppSidebar({
 
   const { workspaceItems, infrastructureItems, manageItems } = getSidebarSections(counts);
 
+  const sections = [
+    { label: 'Workspace', items: workspaceItems },
+    { label: 'Infrastructure', items: infrastructureItems },
+    { label: 'Manage', items: manageItems },
+  ];
+
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider delayDuration={120}>
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex h-dvh max-h-dvh flex-col border-sidebar-border border-r bg-sidebar text-sidebar-foreground transition-all duration-200 ease-in-out md:static',
-          navCollapsed ? 'w-16' : 'w-60',
+          'fixed inset-y-0 left-0 z-40 flex h-dvh max-h-dvh flex-col border-sidebar-border/60 border-r bg-sidebar text-sidebar-foreground transition-[width,transform] duration-200 ease-out md:static',
+          navCollapsed ? 'w-[60px]' : 'w-60',
           mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
         )}
       >
-        {/* Sidebar Header */}
-        <div className="flex h-13 shrink-0 items-center justify-between border-sidebar-border/70 border-b px-3">
+        {/* Top bar: brand + single collapse toggle */}
+        <div
+          className={cn(
+            'flex h-13 shrink-0 items-center px-3',
+            navCollapsed ? 'justify-center' : 'justify-between gap-2'
+          )}
+        >
           {!navCollapsed ? (
-            <div className="flex min-w-0 items-center gap-2">
-              <Avatar size="sm" className="size-6 rounded-lg shadow-xs">
-                <AvatarImage src="/favicon.svg" alt="Codedock" className="rounded-lg" />
-                <AvatarFallback className="rounded-lg bg-transparent p-0">
-                  <CodedockLogo className="size-6 rounded-lg" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="group flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent/70"
+                  aria-label="Switch workspace"
+                >
+                  <Avatar size="sm" className="size-6 shrink-0 rounded-md">
+                    <AvatarImage src="/favicon.svg" alt="Codedock" className="rounded-md" />
+                    <AvatarFallback className="rounded-md bg-transparent p-0">
+                      <CodedockLogo className="size-6 rounded-md" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="truncate font-semibold text-[13px] text-sidebar-foreground tracking-tight">
+                    {workspaceName}
+                  </span>
+                  <ChevronsUpDown className="ms-auto size-3.5 shrink-0 text-muted-foreground/70 group-hover:text-sidebar-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" sideOffset={6} className="w-60 rounded-xl p-1">
+                <DropdownMenuLabel className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+                  Workspaces
+                </DropdownMenuLabel>
+                {orgs?.map((org) => (
+                  <DropdownMenuItem
+                    key={org.id}
+                    onClick={() => setActiveOrgId(org.id)}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm"
+                  >
+                    <span className="truncate">{org.name}</span>
+                    {org.id === activeOrg?.id && (
+                      <Check className="size-3.5 shrink-0 text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem asChild>
+                  <Link
+                    to="/organizations"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm"
+                  >
+                    <Plus className="size-3.5 text-muted-foreground" />
+                    <span>Manage workspaces</span>
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex size-9 items-center justify-center" aria-hidden="true">
+              <Avatar className="size-6 rounded-md">
+                <AvatarImage src="/favicon.svg" alt="Codedock" className="rounded-md" />
+                <AvatarFallback className="rounded-md bg-transparent p-0">
+                  <CodedockLogo className="size-6 rounded-md" />
                 </AvatarFallback>
               </Avatar>
-              <span className="truncate font-semibold text-sidebar-foreground text-sm tracking-tight">
-                Codedock
-              </span>
-              <span className="rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                v0.1.0
-              </span>
             </div>
-          ) : (
-            <Avatar className="mx-auto size-7 rounded-lg shadow-xs">
-              <AvatarImage src="/favicon.svg" alt="Codedock" className="rounded-lg" />
-              <AvatarFallback className="rounded-lg bg-transparent p-0">
-                <CodedockLogo className="size-7 rounded-lg" />
-              </AvatarFallback>
-            </Avatar>
           )}
 
           {!navCollapsed && (
             <button
               type="button"
               onClick={onToggle}
-              aria-label="Collapse sidebar (⌘B)"
-              className="hidden size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:flex"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="hidden size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:flex"
             >
               <PanelLeftClose className="size-4" />
             </button>
@@ -111,108 +185,91 @@ export function AppSidebar({
             <button
               type="button"
               onClick={onMobileClose}
-              className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent md:hidden"
+              aria-label="Close navigation"
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent md:hidden"
             >
               <X className="size-4" />
             </button>
           )}
         </div>
 
-        {/* Quick Search & Collapsed Expand Toggle */}
-        <div className="p-2.5 pb-1 space-y-1.5">
+        {/* Search trigger */}
+        <div className="px-2.5 pt-1 pb-2">
           {!navCollapsed ? (
             <button
               type="button"
               onClick={onOpenCommand}
-              className="flex w-full items-center justify-between rounded-lg border border-sidebar-border/80 bg-sidebar-accent/40 px-2.5 py-1.5 text-muted-foreground text-xs transition-colors hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              className="flex h-8 w-full items-center gap-2 rounded-lg bg-sidebar-accent/45 px-2.5 text-muted-foreground text-xs transition-colors hover:bg-sidebar-accent/80 hover:text-sidebar-foreground"
             >
-              <span className="flex items-center gap-2">
-                <Search className="size-3.5 text-muted-foreground" />
-                <span>Search</span>
-              </span>
-              <kbd className="rounded border border-sidebar-border/80 bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                Ctrl+K
+              <Search className="size-3.5 shrink-0" />
+              <span className="flex-1 text-left">Search</span>
+              <kbd className="hidden rounded bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
+                {shortcutLabel}
               </kbd>
             </button>
           ) : (
-            <>
+            <div className="flex flex-col items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     onClick={onOpenCommand}
-                    className="mx-auto flex size-9 items-center justify-center rounded-lg border border-sidebar-border/80 bg-sidebar-accent/40 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                    aria-label="Search"
+                    className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
                   >
-                    <Search className="size-3.5" />
+                    <Search className="size-4" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Search (Ctrl+K)</TooltipContent>
+                <TooltipContent side="right">Search ({shortcutLabel})</TooltipContent>
               </Tooltip>
-
-              {/* Show Expand button right below search in collapsed state */}
-              <Tooltip delayDuration={150}>
+              <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     onClick={onToggle}
-                    aria-label="Expand sidebar (⌘B)"
-                    className="mx-auto flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                    aria-label="Expand sidebar"
+                    className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
                   >
                     <PanelLeft className="size-4" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Expand sidebar (⌘B)</TooltipContent>
+                <TooltipContent side="right">Expand sidebar</TooltipContent>
               </Tooltip>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Scrollable Navigation List */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2">
-          <div className="space-y-3">
-            {/* Workspace Group */}
-            <div className="space-y-0.5">
-              {!navCollapsed && (
-                <p className="px-2.5 py-1 font-semibold text-[10px] text-muted-foreground/75 uppercase tracking-wider">
-                  Workspace
-                </p>
-              )}
-              {workspaceItems.map((item) => (
-                <NavItem key={item.url + item.title} item={item} collapsed={navCollapsed} />
-              ))}
-            </div>
-
-            {/* Fleet & Infrastructure Group */}
-            <div className="space-y-0.5">
-              {!navCollapsed && (
-                <p className="px-2.5 py-1 font-semibold text-[10px] text-muted-foreground/75 uppercase tracking-wider">
-                  Infrastructure
-                </p>
-              )}
-              {infrastructureItems.map((item) => (
-                <NavItem key={item.url + item.title} item={item} collapsed={navCollapsed} />
-              ))}
-            </div>
-
-            {/* Manage Group */}
-            <div className="space-y-0.5">
-              {!navCollapsed && (
-                <p className="px-2.5 py-1 font-semibold text-[10px] text-muted-foreground/75 uppercase tracking-wider">
-                  Manage
-                </p>
-              )}
-              {manageItems.map((item) => (
-                <NavItem key={item.url + item.title} item={item} collapsed={navCollapsed} />
-              ))}
-            </div>
+        {/* Flat grouped navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-0.5"
+        >
+          <div className="space-y-2.5">
+            {sections.map((section, idx) => (
+              <div
+                key={section.label}
+                className={cn(
+                  'space-y-0.5',
+                  navCollapsed && idx > 0 && 'border-sidebar-border border-t pt-1.5'
+                )}
+              >
+                {!navCollapsed && (
+                  <p className="px-2.5 pb-0.5 font-medium text-[11px] text-muted-foreground">
+                    {section.label}
+                  </p>
+                )}
+                {section.items.map((item) => (
+                  <NavItem key={item.url + item.title} item={item} collapsed={navCollapsed} />
+                ))}
+              </div>
+            ))}
           </div>
-        </div>
+        </nav>
 
-        {/* Sidebar Footer with Active User Popover */}
-        <div className="shrink-0 border-sidebar-border/70 border-t bg-sidebar p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {/* Clean user footer (single menu, no duplicate collapse button) */}
+        <div className="shrink-0 border-sidebar-border/50 border-t px-2 py-2 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <SidebarUserPopover
             collapsed={navCollapsed}
-            onToggleCollapse={onToggle}
             autoCollapse={autoCollapse}
             onToggleAutoCollapse={handleToggleAutoCollapse}
           />

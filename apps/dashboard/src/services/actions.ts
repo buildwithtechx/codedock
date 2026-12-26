@@ -21,7 +21,7 @@ export const actionsService = {
 
   triggerWorkflow: async (id: string): Promise<ActionRun> => {
     const res = await apiClient.post<{ data: ActionRun }>(
-      `/actions/workflows/${encodeURIComponent(id)}/trigger`,
+      `/actions/workflows/${encodeURIComponent(id)}/dispatch`,
       {}
     );
     return res.data;

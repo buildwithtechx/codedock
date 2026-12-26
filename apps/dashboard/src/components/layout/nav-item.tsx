@@ -79,24 +79,22 @@ export function NavItem({
       to={item.url as never}
       search={item.search as never}
       aria-current={isActive ? 'page' : undefined}
-      className={`group relative flex items-center rounded-lg font-medium text-[13px] transition-colors ${
-        collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
+      className={`group flex items-center rounded-lg font-medium text-[13px] transition-colors ${
+        collapsed ? 'mx-auto size-8.5 justify-center' : 'h-7.5 gap-2.5 px-2.5'
       } ${
         isActive
-          ? 'bg-sidebar-accent text-sidebar-foreground font-medium'
-          : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+          : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
       }`}
       target={item.external ? '_blank' : undefined}
       rel={item.external ? 'noopener noreferrer' : undefined}
     >
-      {!collapsed && isActive && (
-        <div className="absolute top-1/2 -left-2.5 h-4 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
-      )}
-
-      <div className="relative">
+      <div className="relative flex items-center justify-center">
         <item.icon
           className={`size-4 shrink-0 transition-colors ${
-            isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-sidebar-foreground'
+            isActive
+              ? 'text-sidebar-accent-foreground'
+              : 'text-muted-foreground group-hover:text-sidebar-foreground'
           }`}
         />
         {collapsed && item.statusDot && (

@@ -18,23 +18,16 @@ export interface SSHPrivateKey {
 
 const STORAGE_KEY = 'codedock_private_keys_store';
 
-const DEFAULT_KEYS: SSHPrivateKey[] = [
-  {
-    id: 'key-default-1',
-    name: 'Default Deploy Key',
-    description: 'Auto-provisioned ED25519 key for Git deployments and server joins',
-    fingerprint: 'SHA256:7uG+K5L9pQ8zXm1VbN0w...',
-    publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFrGq8wK9zLpQm1VbN0w codedock@platform',
-    createdAt: new Date().toISOString(),
-  },
-];
+const DEFAULT_KEYS: SSHPrivateKey[] = [];
 
 export function PrivateKeysTab() {
   const [keys, setKeys] = useState<SSHPrivateKey[]>(() => {
     if (typeof window === 'undefined') return DEFAULT_KEYS;
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : DEFAULT_KEYS;
+      if (!stored) return DEFAULT_KEYS;
+      const parsed = JSON.parse(stored) as SSHPrivateKey[];
+      return Array.isArray(parsed) ? parsed.filter((k) => k.id !== 'key-default-1') : DEFAULT_KEYS;
     } catch {
       return DEFAULT_KEYS;
     }
@@ -208,7 +201,7 @@ export function PrivateKeysTab() {
           </div>
 
           <div className="flex justify-end gap-2 pt-1 border-t border-border/40">
-            <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
+            <Button type="button" variant="outline" size="sm" onClick={resetForm}>
               Cancel
             </Button>
             <Button type="submit" size="sm">
@@ -242,7 +235,7 @@ export function PrivateKeysTab() {
                     <p className="text-[11px] text-muted-foreground">{key.description}</p>
                   )}
                   <div className="flex items-center gap-2 pt-0.5">
-                    <code className="truncate max-w-sm font-mono text-[10px] text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded">
+                    <code className="truncate max-w-2xl font-mono text-xs text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded">
                       {key.publicKey}
                     </code>
                     <button

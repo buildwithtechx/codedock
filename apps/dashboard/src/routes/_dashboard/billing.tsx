@@ -33,9 +33,9 @@ function BillingPage() {
   const isCloud = publicRes?.data?.cloudMode ?? false;
 
   const user = useAuthStore((s) => s.user);
-  const { data: config } = useBillingConfig();
+  const { data: config } = useBillingConfig(isCloud);
   const { mutateAsync: createCheckoutSession, isPending } = useCreateCheckoutSession();
-  const { data: topupPacks = [] } = useTopupPacks();
+  const { data: topupPacks = [] } = useTopupPacks(isCloud);
   const purchaseTopupMutation = usePurchaseTopup();
   const createPortalSessionMutation = useCreatePortalSession();
   const [activeTab, setActiveTab] = useState<

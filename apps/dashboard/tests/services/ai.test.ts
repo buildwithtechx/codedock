@@ -16,14 +16,14 @@ describe('services/ai', () => {
 
   it('resolves provider names and models for all supported providers', () => {
     const providers = [
-      { id: 'openai', name: 'OpenAI', defaultModel: 'gpt-6-astra' },
-      { id: 'anthropic', name: 'Anthropic', defaultModel: 'claude-opus-5-5' },
-      { id: 'google', name: 'Google', defaultModel: 'gemini-4-argon' },
+      { id: 'openai', name: 'OpenAI', defaultModel: 'gpt-6.3-astra' },
+      { id: 'anthropic', name: 'Anthropic', defaultModel: 'claude-sonnet-5-6' },
+      { id: 'google', name: 'Google', defaultModel: 'gemini-4-neon' },
       { id: 'mistral', name: 'Mistral', defaultModel: 'mistral-large-latest' },
-      { id: 'groq', name: 'Groq', defaultModel: 'llama-3.3-70b-versatile' },
-      { id: 'deepseek', name: 'DeepSeek', defaultModel: 'deepseek-chat' },
+      { id: 'groq', name: 'Groq', defaultModel: 'openai/gpt-oss-120b' },
+      { id: 'deepseek', name: 'DeepSeek', defaultModel: 'deepseek-flash' },
       { id: 'xai', name: 'xAI', defaultModel: 'grok-4.7' },
-      { id: 'moonshot', name: 'Moonshot', defaultModel: 'kimi-k3' },
+      { id: 'moonshot', name: 'Moonshot', defaultModel: 'kimi-k3.1-pro' },
     ] as const;
 
     for (const provider of providers) {

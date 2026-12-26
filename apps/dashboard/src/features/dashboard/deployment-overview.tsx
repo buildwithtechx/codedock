@@ -122,19 +122,21 @@ export function DeploymentOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card xl:grid-cols-4 xl:divide-y-0">
         {metrics.map((metric) => (
           <button
             key={metric.filter}
             type="button"
             onClick={() => onFilterChange(metric.filter)}
-            className="flex flex-col items-start rounded-2xl border border-border/50 bg-card p-5 text-start transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex flex-col items-start p-5 text-start transition-colors hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
           >
             <span className="text-muted-foreground text-xs">{metric.label}</span>
-            <span className="mt-2 block font-medium text-3xl text-foreground tabular-nums">
+            <span className="mt-2 block font-semibold text-2xl text-foreground tabular-nums tracking-tight">
               {metric.value}
             </span>
-            <span className="mt-2 block text-muted-foreground text-xs">{metric.detail}</span>
+            <span className="mt-1.5 block text-muted-foreground text-xs leading-snug">
+              {metric.detail}
+            </span>
           </button>
         ))}
       </div>
@@ -199,8 +201,10 @@ export function DeploymentOverview({
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-                No deployments in this window.
+              <div className="flex h-full items-center justify-center rounded-xl border border-border/40 border-dashed bg-muted/10">
+                <span className="rounded-full border border-border/60 bg-card px-3 py-1 font-medium text-muted-foreground text-xs">
+                  No data
+                </span>
               </div>
             )}
           </div>
@@ -240,7 +244,11 @@ export function DeploymentOverview({
                 </button>
               ))
             ) : (
-              <p className="py-4 text-muted-foreground text-sm">No deployments in this window.</p>
+              <div className="flex py-6 items-center justify-center">
+                <span className="rounded-full border border-border/60 bg-muted/30 px-3 py-1 font-medium text-muted-foreground text-xs">
+                  No data
+                </span>
+              </div>
             )}
           </div>
         </div>

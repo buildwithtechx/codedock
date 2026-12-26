@@ -36,7 +36,6 @@ import { useAuthStore } from '#/stores/auth-store';
 
 interface SidebarUserPopoverProps {
   collapsed: boolean;
-  onToggleCollapse: () => void;
   autoCollapse?: boolean;
   onToggleAutoCollapse?: () => void;
 }
@@ -50,7 +49,6 @@ const THEME_OPTIONS = [
 
 export function SidebarUserPopover({
   collapsed,
-  onToggleCollapse,
   autoCollapse = false,
   onToggleAutoCollapse,
 }: SidebarUserPopoverProps) {
@@ -59,9 +57,9 @@ export function SidebarUserPopover({
   const logout = useAuthStore((s) => s.logout);
   const [open, setOpen] = useState(false);
 
-  const userName = user?.name || user?.email?.split('@')[0] || 'Solomon Olatunji';
-  const userEmail = user?.email || 'iamsolomonolatunji@gmail.com';
-  const userInitial = userName.charAt(0).toUpperCase() || 'S';
+  const userName = user?.name || user?.email?.split('@')[0] || 'User';
+  const userEmail = user?.email || '';
+  const userInitial = userName.charAt(0).toUpperCase() || 'U';
 
   return (
     <div className="flex w-full items-center gap-1">
@@ -259,17 +257,6 @@ export function SidebarUserPopover({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {!collapsed && (
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          aria-label="Collapse sidebar (⌘B)"
-          className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        >
-          <PanelLeftClose className="size-3.5" />
-        </button>
-      )}
     </div>
   );
 }

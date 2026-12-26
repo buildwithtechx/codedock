@@ -66,37 +66,34 @@ export function JobServersSection({
       <div className="space-y-2">
         {servers.length === 0 ? (
           isCloud ? (
-            <button
-              type="button"
-              onClick={() => onToggleServer('production')}
-              className="flex w-full items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-3 text-start transition-colors hover:bg-muted/40"
-            >
+            <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-3 text-start transition-colors hover:bg-muted/40">
               <Checkbox
                 checked={serverIds.includes('production')}
-                className="pointer-events-none"
+                onCheckedChange={() => onToggleServer('production')}
               />
               <Server className="size-4 text-muted-foreground" />
               <span className="font-medium text-foreground text-sm">Production</span>
-            </button>
+            </label>
           ) : (
             <p className="text-muted-foreground text-sm">No connected servers found.</p>
           )
         ) : (
           servers.map((srv) => (
-            <button
+            <label
               key={srv.id}
-              type="button"
-              onClick={() => onToggleServer(srv.id)}
-              className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-start transition-colors ${
+              className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-start transition-colors ${
                 serverIds.includes(srv.id)
                   ? 'border-primary/50 bg-primary/5 text-foreground'
                   : 'border-border/60 bg-background hover:bg-muted/40 text-muted-foreground'
               }`}
             >
-              <Checkbox checked={serverIds.includes(srv.id)} className="pointer-events-none" />
+              <Checkbox
+                checked={serverIds.includes(srv.id)}
+                onCheckedChange={() => onToggleServer(srv.id)}
+              />
               <Server className="size-4 text-muted-foreground" />
               <span className="font-medium text-foreground text-sm">{srv.name}</span>
-            </button>
+            </label>
           ))
         )}
       </div>

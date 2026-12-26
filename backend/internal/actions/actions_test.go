@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/labstack/echo/v4"
+
+	"codedock/backend/internal/users"
 )
 
 func TestActionsHandler_Lifecycle(t *testing.T) {
@@ -18,6 +20,7 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/actions/workflows", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
+	withUserClaims(c, "owner-1", users.UserRoleOwner)
 	if err := handler.ListWorkflows(c); err != nil {
 		t.Fatalf("unexpected ListWorkflows error: %v", err)
 	}
@@ -59,6 +62,7 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	c = e.NewContext(req, rec)
 	c.SetParamNames("id")
 	c.SetParamValues(createdWf.Data.ID)
+	withUserClaims(c, "owner-1", users.UserRoleOwner)
 	if err := handler.DispatchWorkflow(c); err != nil {
 		t.Fatalf("unexpected DispatchWorkflow error: %v", err)
 	}
@@ -67,6 +71,7 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/actions/runs", nil)
 	rec = httptest.NewRecorder()
 	c = e.NewContext(req, rec)
+	withUserClaims(c, "owner-1", users.UserRoleOwner)
 	if err := handler.ListRuns(c); err != nil {
 		t.Fatalf("unexpected ListRuns error: %v", err)
 	}
@@ -85,6 +90,7 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	c = e.NewContext(req, rec)
 	c.SetParamNames("id")
 	c.SetParamValues(runID)
+	withUserClaims(c, "owner-1", users.UserRoleOwner)
 	if err := handler.RetryRun(c); err != nil {
 		t.Fatalf("unexpected RetryRun error: %v", err)
 	}
@@ -103,6 +109,7 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	c = e.NewContext(req, rec)
 	c.SetParamNames("id")
 	c.SetParamValues(newRunID)
+	withUserClaims(c, "owner-1", users.UserRoleOwner)
 	if err := handler.CancelRun(c); err != nil {
 		t.Fatalf("unexpected CancelRun error: %v", err)
 	}
@@ -179,5 +186,80 @@ func TestActionsHandler_Lifecycle(t *testing.T) {
 	c.SetParamValues(runID)
 	if err := handler.DeleteRun(c); err != nil {
 		t.Fatalf("unexpected DeleteRun error: %v", err)
+	}
+}
+
+func TestActionsWorkflowAuthorization(t *testing.T) {
+	e := echo.New()
+	repo := newMemoryActionsRepo()
+	repo.workflows["wf-proj-1"] = &ActionWorkflow{ID: "wf-proj-1", ProjectID: "proj-1", Name: "Allowed WF"}
+	repo.workflows["wf-proj-2"] = &ActionWorkflow{ID: "wf-proj-2", ProjectID: "proj-2", Name: "Denied WF"}
+	repo.workflows["wf-global"] = &ActionWorkflow{ID: "wf-global", ProjectID: "", Name: "Global WF"}
+	repo.runs["run-1"] = &ActionRun{ID: "run-1", WorkflowID: "wf-proj-1", Name: "Allowed Run"}
+	repo.runs["run-2"] = &ActionRun{ID: "run-2", WorkflowID: "wf-proj-2", Name: "Denied Run"}
+	repo.runs["run-g"] = &ActionRun{ID: "run-g", WorkflowID: "wf-global", Name: "Global Run"}
+
+	handler := NewActionsHandler(repo)
+	handler.SetAccessChecker(stubProjectAccess{allow: map[string]bool{"member-1:proj-1": true}})
+
+	// ListWorkflows filters to only proj-1 for member-1
+	rec := httptest.NewRecorder()
+	c := e.NewContext(httptest.NewRequest(http.MethodGet, "/actions/workflows", nil), rec)
+	withUserClaims(c, "member-1", users.UserRoleMember)
+	if err := handler.ListWorkflows(c); err != nil {
+		t.Fatalf("unexpected ListWorkflows error: %v", err)
+	}
+	var wfResp struct {
+		Data []*ActionWorkflow `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wfResp); err != nil {
+		t.Fatalf("failed to decode workflows: %v", err)
+	}
+	if len(wfResp.Data) != 1 || wfResp.Data[0].ID != "wf-proj-1" {
+		t.Fatalf("expected only wf-proj-1, got %+v", wfResp.Data)
+	}
+
+	// ListRuns filters to only run-1 for member-1
+	rec = httptest.NewRecorder()
+	c = e.NewContext(httptest.NewRequest(http.MethodGet, "/actions/runs", nil), rec)
+	withUserClaims(c, "member-1", users.UserRoleMember)
+	if err := handler.ListRuns(c); err != nil {
+		t.Fatalf("unexpected ListRuns error: %v", err)
+	}
+	var runResp struct {
+		Data []*ActionRun `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &runResp); err != nil {
+		t.Fatalf("failed to decode runs: %v", err)
+	}
+	if len(runResp.Data) != 1 || runResp.Data[0].ID != "run-1" {
+		t.Fatalf("expected only run-1, got %+v", runResp.Data)
+	}
+
+	// DispatchWorkflow denies wf-proj-2 and wf-global, allows wf-proj-1
+	for _, tc := range []struct {
+		wfID string
+		code int
+	}{
+		{"wf-proj-2", http.StatusForbidden},
+		{"wf-global", http.StatusForbidden},
+		{"wf-proj-1", http.StatusOK},
+	} {
+		rec = httptest.NewRecorder()
+		c = e.NewContext(httptest.NewRequest(http.MethodPost, "/actions/workflows/"+tc.wfID+"/dispatch", nil), rec)
+		c.SetParamNames("id")
+		c.SetParamValues(tc.wfID)
+		withUserClaims(c, "member-1", users.UserRoleMember)
+		err := handler.DispatchWorkflow(c)
+		if tc.code == http.StatusOK {
+			if err != nil {
+				t.Fatalf("expected dispatch of %s to succeed, got %v", tc.wfID, err)
+			}
+		} else {
+			he, ok := err.(*echo.HTTPError)
+			if !ok || he.Code != tc.code {
+				t.Fatalf("expected HTTP %d for %s, got %v", tc.code, tc.wfID, err)
+			}
+		}
 	}
 }

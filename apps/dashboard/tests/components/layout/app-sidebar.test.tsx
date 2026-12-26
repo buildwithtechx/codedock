@@ -13,8 +13,33 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('#/stores/auth-store', () => ({
-  useAuthStore: (selector: (s: { user: { email: string; name: string } }) => unknown) =>
-    selector({ user: { email: 'daniel@takentrade.com', name: 'Daniel Uko' } }),
+  useAuthStore: Object.assign(
+    (selector: (s: { user: { id: string; email: string; name: string } }) => unknown) =>
+      selector({ user: { id: 'user-1', email: 'daniel@takentrade.com', name: 'Daniel Uko' } }),
+    {
+      getState: () => ({ user: { id: 'user-1', email: 'daniel@takentrade.com', name: 'Daniel Uko' } }),
+      subscribe: () => () => {},
+    }
+  ),
+}));
+
+vi.mock('#/stores/organization-store', () => ({
+  useOrganizationStore: (
+    selector: (s: {
+      activeOrganizationId: string;
+      setActiveOrganizationId: (id: string) => void;
+    }) => unknown
+  ) =>
+    selector({
+      activeOrganizationId: 'org-1',
+      setActiveOrganizationId: vi.fn(),
+    }),
+}));
+
+vi.mock('#/hooks/use-organizations', () => ({
+  useListOrganizations: () => ({
+    data: [{ id: 'org-1', name: 'Daniel Workspace' }],
+  }),
 }));
 
 vi.mock('#/stores/dock-store', () => ({
@@ -31,7 +56,7 @@ vi.mock('#/components/layout/use-sidebar-counts', () => ({
   }),
 }));
 
-describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
+describe('AppSidebar (Openship-style clean rail)', () => {
   const onToggle = vi.fn();
   const onMobileClose = vi.fn();
   const onOpenCommand = vi.fn();
@@ -40,7 +65,7 @@ describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
     vi.clearAllMocks();
   });
 
-  it('renders brand header, version badge, and quick search trigger', () => {
+  it('renders workspace switcher header and quick search trigger', () => {
     render(
       <AppSidebar
         collapsed={false}
@@ -51,10 +76,10 @@ describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
       />
     );
 
-    expect(screen.getByText('Codedock')).toBeDefined();
-    expect(screen.getByText('v0.1.0')).toBeDefined();
+    expect(screen.getByText('Daniel Workspace')).toBeDefined();
     expect(screen.getByText('Search')).toBeDefined();
     expect(screen.getByText('Ctrl+K')).toBeDefined();
+    expect(screen.getAllByRole('button', { name: /Collapse sidebar/i }).length).toBe(1);
   });
 
   it('renders Workspace, Infrastructure, and Manage navigation groups', () => {
@@ -75,8 +100,8 @@ describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
     expect(screen.getByText('Apps')).toBeDefined();
     expect(screen.getByText('Deployments')).toBeDefined();
     expect(screen.getByText('Actions')).toBeDefined();
-    expect(screen.getByText('Analytics')).toBeDefined();
-    expect(screen.getByText('Agents')).toBeDefined();
+    expect(screen.getByText('Monitoring')).toBeDefined();
+    expect(screen.getByText('AI Agents')).toBeDefined();
     expect(screen.queryByText('Terminal')).toBeNull();
 
     // Infrastructure
@@ -85,14 +110,13 @@ describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
     expect(screen.getByText('Domains')).toBeDefined();
     expect(screen.getByText('Emails')).toBeDefined();
     expect(screen.getByText('Backups')).toBeDefined();
-    expect(screen.getByText('Cron Jobs')).toBeDefined();
+    expect(screen.getByText('Jobs')).toBeDefined();
 
     // Manage
     expect(screen.getByText('Manage')).toBeDefined();
     expect(screen.getByText('Team')).toBeDefined();
     expect(screen.getByText('Keys & Tokens')).toBeDefined();
     expect(screen.queryByText('Audit Logs')).toBeNull();
-    expect(screen.queryByText('Terminal')).toBeNull();
     expect(screen.getByText('Settings')).toBeDefined();
   });
 
@@ -107,9 +131,9 @@ describe('AppSidebar (Coolify & Dokploy Developer Design)', () => {
       />
     );
 
-    const expandBtn = screen.getByRole('button', { name: /Expand sidebar/i });
-    expect(expandBtn).toBeDefined();
-    fireEvent.click(expandBtn);
+    const expandBtns = screen.getAllByRole('button', { name: /Expand sidebar/i });
+    expect(expandBtns.length).toBe(1);
+    fireEvent.click(expandBtns[0]);
     expect(onToggle).toHaveBeenCalledOnce();
   });
 

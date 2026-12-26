@@ -31,7 +31,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-    mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [pathname]);
 
   useEffect(() => {
@@ -120,9 +122,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </main>
+        <BottomDock />
       </div>
       <AskAiSidebar />
-      <BottomDock />
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
       <OrganizationOnboarding />
       <UpdateCenter />

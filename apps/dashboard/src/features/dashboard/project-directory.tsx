@@ -71,16 +71,6 @@ export function ProjectDirectory() {
         }
         action={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={isRefetching}
-              aria-label="Refresh projects"
-              title="Refresh projects"
-              onClick={() => void refetch()}
-            >
-              <RefreshCw className={`size-4 ${isRefetching ? 'animate-spin' : ''}`} />
-            </Button>
             <Button asChild className="gap-2">
               <Link to="/library">
                 <Plus className="h-4 w-4" />
@@ -127,7 +117,7 @@ export function ProjectDirectory() {
           }`}
         >
           <div
-            className={`flex min-w-0 items-center gap-3 ${
+            className={`flex min-w-0 items-center divide-x divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xs ${
               aiSidebarOpen ? '2xl:col-start-1 2xl:row-start-1' : 'lg:col-start-1 lg:row-start-1'
             }`}
           >
@@ -135,14 +125,26 @@ export function ProjectDirectory() {
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Search projects"
+                placeholder="Search projects…"
                 aria-label="Search projects"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="h-10 bg-muted/60 ps-10 pe-4"
+                className="h-10 rounded-none border-0 bg-transparent ps-10 pe-4 shadow-none focus-visible:ring-0"
               />
             </div>
-            <ProjectViewToggle value={view} onChange={changeView} />
+            <div className="px-1.5">
+              <ProjectViewToggle value={view} onChange={changeView} />
+            </div>
+            <button
+              type="button"
+              disabled={isRefetching}
+              aria-label="Refresh projects"
+              title="Refresh projects"
+              onClick={() => void refetch()}
+              className="flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${isRefetching ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
           <div

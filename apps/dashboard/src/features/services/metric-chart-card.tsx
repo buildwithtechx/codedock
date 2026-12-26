@@ -33,6 +33,16 @@ export function MetricChartCard({
   formatTooltip,
 }: MetricChartCardProps) {
   const gradId = `grad-${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+  const isShortRange =
+    data.length >= 2 && data[data.length - 1].time - data[0].time < 2 * 60 * 1000;
+  const formatTick = (ms: number) =>
+    isShortRange
+      ? new Date(ms).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      : formatTimestamp(ms);
 
   return (
     <Card className="overflow-hidden">
@@ -71,11 +81,11 @@ export function MetricChartCard({
               />
               <XAxis
                 dataKey="time"
-                tickFormatter={formatTimestamp}
+                tickFormatter={formatTick}
                 tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
                 tickLine={false}
                 axisLine={false}
-                minTickGap={40}
+                minTickGap={48}
               />
               <YAxis
                 tickFormatter={formatY}
@@ -92,7 +102,7 @@ export function MetricChartCard({
                   color: 'var(--foreground)',
                   fontSize: '12px',
                 }}
-                labelFormatter={(v) => formatTimestamp(v as number)}
+                labelFormatter={(v) => formatTick(v as number)}
                 formatter={(v) => [formatTooltip(v as number), title]}
               />
               <Area
@@ -103,6 +113,7 @@ export function MetricChartCard({
                 fill={`url(#${gradId})`}
                 dot={false}
                 activeDot={{ r: 4, strokeWidth: 0 }}
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>
